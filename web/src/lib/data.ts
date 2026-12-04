@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { BUILT_IN } from './exercises';
-import type { Exercise, WSet, Workout } from './types';
+import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
 
@@ -28,7 +28,7 @@ export function useHistory(uid: string) {
   const [items, setItems] = useState<Workout[] | null>(null);
   useEffect(
     () =>
-      onSnapshot(query(userCol(uid, 'workouts'), orderBy('endedAt', 'desc'), limit(200)), (snap) =>
+      onSnapshot(query(userCol(uid, 'workouts'), orderBy('endedAt', 'desc'), limit(500)), (snap) =>
         setItems(snap.docs.map((d) => ({ ...(d.data() as Workout), id: d.id }))),
       ),
     [uid],
@@ -99,3 +99,87 @@ export function formatDuration(ms: number) {
 }
 
 export const fmtKg = (n: number) => `${Math.round(n * 10) / 10}`;
+
+/** Live list of a user collection, ordered by one field. */
+function useList<T>(uid: string, name: string, field: string, dir: 'asc' | 'desc') {
+  const [items, setItems] = useState<T[] | null>(null);
+  useEffect(
+    () =>
+      onSnapshot(query(userCol(uid, name), orderBy(field, dir)), (snap) =>
+        setItems(snap.docs.map((d) => ({ ...(d.data() as T), id: d.id }))),
+      ),
+    [uid, name, field, dir],
+  );
+  return items;
+}
+
+export const useRoutines = (uid: string) => useList<Routine>(uid, 'routines', 'name', 'asc');
+
+export function saveRoutine(uid: string, r: Routine) {
+  const { id, ...data } = { ...r, updatedAt: Date.now() };
+  return id ? setDoc(doc(db, 'users', uid, 'routines', id), clean(data)) : addDoc(userCol(uid, 'routines'), clean(data));
+}
+
+export const deleteRoutine = (uid: string, id: string) => deleteDoc(doc(db, 'users', uid, 'routines', id));
+
+/** Turns a finished workout into a routine (same exercises and sets, no ticks). */
+export const routineFromWorkout = (w: Workout): Routine => ({
+  name: w.name,
+  notes: '',
+  updatedAt: Date.now(),
+  exercises: w.exercises.map((e) => ({
+    id: uid4(),
+    exerciseId: e.exerciseId,
+    name: e.name,
+    restSeconds: e.restSeconds,
+    sets: e.sets.map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
+  })),
+});
+
+/** Starts a workout from a routine; blank targets fall back to last time's numbers. */
+export function workoutFromRoutine(r: Routine, history: Workout[] | null): Workout {
+  return {
+    name: r.name,
+    startedAt: Date.now(),
+    notes: '',
+    source: 'web',
+    routineId: r.id,
+    exercises: r.exercises.map((e) => {
+      const prev = previousSets(history, e.exerciseId);
+      return {
+        id: uid4(),
+        exerciseId: e.exerciseId,
+        name: e.name,
+        note: '',
+        restSeconds: e.restSeconds,
+        sets: e.sets.map((s, i) => ({
+          id: uid4(),
+          kind: s.kind,
+          kg: s.kg ?? prev[i]?.kg ?? null,
+          reps: s.reps ?? prev[i]?.reps ?? null,
+          rpe: null,
+          done: false,
+        })),
+      };
+    }),
+  };
+}
+
+export const useMeasurements = (uid: string) => useList<Measurement>(uid, 'measurements', 'date', 'desc');
+
+export const addMeasurement = (uid: string, m: Measurement) => addDoc(userCol(uid, 'measurements'), clean(m));
+
+export const deleteMeasurement = (uid: string, id: string) => deleteDoc(doc(db, 'users', uid, 'measurements', id));
+
+/** Estimated one-rep max (Epley). */
+export const e1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30));
+
+/** Start of the week (Monday 00:00 local) for a time. */
+export function weekStart(t: number) {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+}
+
+export const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });

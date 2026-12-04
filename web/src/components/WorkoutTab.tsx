@@ -11,26 +11,17 @@ import {
   uid4,
   useExercises,
   useHistory,
+  useRoutines,
+  workoutFromRoutine,
+  shortDate,
   volume,
 } from '../lib/data';
-import type { Exercise, SetKind, WExercise, WSet, Workout } from '../lib/types';
+import type { Exercise, Routine, WExercise, WSet, Workout } from '../lib/types';
+import { RoutineEditor } from './RoutineEditor';
+import { ExerciseDetail } from './ExerciseDetail';
 import { ExercisePicker } from './ExercisePicker';
 import { RestTimer, type Rest } from './RestTimer';
-
-const KIND_LABEL: Record<SetKind, string> = { warmup: 'W', normal: '', drop: 'D', failure: 'F' };
-const KIND_ORDER: SetKind[] = ['normal', 'warmup', 'drop', 'failure'];
-const REST_CHOICES = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
-
-const newSet = (from?: WSet): WSet => ({
-  id: uid4(),
-  kind: from?.kind === 'warmup' ? 'normal' : (from?.kind ?? 'normal'),
-  kg: from?.kg ?? null,
-  reps: from?.reps ?? null,
-  rpe: null,
-  done: false,
-});
-
-const restLabel = (s: number) => (s === 0 ? 'Off' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}min${s % 60 ? ` ${s % 60}s` : ''}`);
+import { KIND_LABEL, KIND_ORDER, NumInput, REST_CHOICES, newSet, restLabel } from './shared';
 
 export function WorkoutTab({ user }: { user: User }) {
   const uid = user.uid;
@@ -39,6 +30,9 @@ export function WorkoutTab({ user }: { user: User }) {
   const [w, setW] = useState<Workout | null | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [rest, setRest] = useState<Rest | null>(null);
+  const routines = useRoutines(uid);
+  const [editing, setEditing] = useState<Routine | null>(null);
+  const [detail, setDetail] = useState<Exercise | null>(null);
   const [, tick] = useState(0);
   const saveTimer = useRef<number | undefined>(undefined);
 
@@ -67,17 +61,42 @@ export function WorkoutTab({ user }: { user: User }) {
     return (
       <>
         <h1>Workout</h1>
-        <section className="card">
-          <h2>Quick start</h2>
-          <button
-            onClick={() =>
-              update({ name: defaultName(), startedAt: Date.now(), notes: '', source: 'web', exercises: [] })
-            }
-          >
-            + Start empty workout
+        <button
+          onClick={() => update({ name: defaultName(), startedAt: Date.now(), notes: '', source: 'web', exercises: [] })}
+        >
+          + Start empty workout
+        </button>
+
+        <div className="ex-head section-head">
+          <h2>Routines</h2>
+          <button className="secondary small-btn" onClick={() => setEditing({ name: '', notes: '', exercises: [], updatedAt: 0 })}>
+            + New routine
           </button>
-          <p className="muted small">Routines come in the next update.</p>
-        </section>
+        </div>
+        {routines?.length === 0 && (
+          <p className="muted">
+            No routines yet. Make one here, or open a past workout in History and tap “Save as routine”.
+          </p>
+        )}
+        {routines?.map((r) => {
+          const last = history?.find((h) => h.routineId === r.id);
+          return (
+            <section key={r.id} className="card">
+              <div className="ex-head">
+                <h3>{r.name}</h3>
+                <button className="secondary small-btn" onClick={() => setEditing(r)}>
+                  Edit
+                </button>
+              </div>
+              <p className="muted small">
+                {r.exercises.map((e) => e.name.replace(/ \(.*\)$/, '')).join(', ')}
+              </p>
+              {last && <p className="muted small">Last done {shortDate(last.startedAt)}</p>}
+              <button onClick={() => update(workoutFromRoutine(r, history))}>Start routine</button>
+            </section>
+          );
+        })}
+        {editing && <RoutineEditor uid={uid} routine={editing} exercises={exercises} onClose={() => setEditing(null)} />}
       </>
     );
   }
@@ -140,7 +159,9 @@ export function WorkoutTab({ user }: { user: User }) {
         return (
           <section key={ex.id} className="card exercise">
             <div className="ex-head">
-              <h2>{ex.name}</h2>
+              <h2 className="link" onClick={() => setDetail(exercises.find((e) => e.id === ex.exerciseId) ?? null)}>
+                {ex.name}
+              </h2>
               <button
                 className="icon-btn"
                 title="Remove exercise"
@@ -251,39 +272,8 @@ export function WorkoutTab({ user }: { user: User }) {
 
       {picking && <ExercisePicker exercises={exercises} multi onPick={addExercises} onClose={() => setPicking(false)} />}
       {rest && <RestTimer rest={rest} onChange={setRest} />}
+      {detail && <ExerciseDetail exercise={detail} history={history} onClose={() => setDetail(null)} />}
     </>
-  );
-}
-
-function NumInput({
-  value,
-  placeholder,
-  decimal,
-  onChange,
-}: {
-  value: number | null;
-  placeholder?: number | null;
-  decimal?: boolean;
-  onChange: (v: number | null) => void;
-}) {
-  const [text, setText] = useState(value == null ? '' : String(value));
-  // Sync from outside (e.g. tapping Previous) without fighting the user's typing ("80." stays "80.").
-  useEffect(() => {
-    setText((t) => ((t === '' ? null : Number(t)) === value ? t : value == null ? '' : String(value)));
-  }, [value]);
-  return (
-    <input
-      className="num"
-      inputMode={decimal ? 'decimal' : 'numeric'}
-      placeholder={placeholder == null ? '' : String(placeholder)}
-      value={text}
-      onChange={(e) => {
-        const t = e.target.value.replace(',', '.');
-        setText(t);
-        const v = t === '' ? null : Number(t);
-        if (v === null || !Number.isNaN(v)) onChange(v);
-      }}
-    />
   );
 }
 

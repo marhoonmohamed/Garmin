@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { deleteWorkout, doneSets, fmtKg, formatDuration, useHistory, volume } from '../lib/data';
-import type { Workout } from '../lib/types';
+import { deleteWorkout, doneSets, fmtKg, formatDuration, routineFromWorkout, useExercises, useHistory, volume } from '../lib/data';
+import type { Routine, Workout } from '../lib/types';
+import { RoutineEditor } from './RoutineEditor';
 
 export function HistoryTab({ uid }: { uid: string }) {
   const history = useHistory(uid);
   const [open, setOpen] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Routine | null>(null);
+  const exercises = useExercises(uid);
   if (!history) return <p className="muted">Loading…</p>;
   return (
     <>
@@ -14,7 +17,10 @@ export function HistoryTab({ uid }: { uid: string }) {
         <section key={w.id} className="card" onClick={() => setOpen(open === w.id ? null : w.id!)}>
           <div className="ex-head">
             <h2>{w.name}</h2>
-            <span className="muted small">{new Date(w.startedAt).toLocaleDateString()}</span>
+            <span className="muted small">
+              {new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+              {w.source === 'watch' && <span className="tag">watch</span>}
+            </span>
           </div>
           <div className="stats compact">
             <div>
@@ -30,9 +36,10 @@ export function HistoryTab({ uid }: { uid: string }) {
               <b>{doneSets(w)}</b>
             </div>
           </div>
-          {open === w.id ? <Details w={w} uid={uid} /> : <Summary w={w} />}
+          {open === w.id ? <Details w={w} uid={uid} onSaveRoutine={() => setDraft(routineFromWorkout(w))} /> : <Summary w={w} />}
         </section>
       ))}
+      {draft && <RoutineEditor uid={uid} routine={draft} exercises={exercises} onClose={() => setDraft(null)} />}
     </>
   );
 }
@@ -49,7 +56,7 @@ function Summary({ w }: { w: Workout }) {
   );
 }
 
-function Details({ w, uid }: { w: Workout; uid: string }) {
+function Details({ w, uid, onSaveRoutine }: { w: Workout; uid: string; onSaveRoutine: () => void }) {
   return (
     <div onClick={(e) => e.stopPropagation()}>
       {w.exercises.map((e) => (
@@ -68,9 +75,14 @@ function Details({ w, uid }: { w: Workout; uid: string }) {
         </div>
       ))}
       {w.notes && <p className="muted">{w.notes}</p>}
-      <button className="secondary danger" onClick={() => confirm('Delete this workout for good?') && deleteWorkout(uid, w.id!)}>
-        Delete workout
-      </button>
+      <div className="row">
+        <button className="secondary" onClick={onSaveRoutine}>
+          Save as routine
+        </button>
+        <button className="secondary danger" onClick={() => confirm('Delete this workout for good?') && deleteWorkout(uid, w.id!)}>
+          Delete workout
+        </button>
+      </div>
     </div>
   );
 }

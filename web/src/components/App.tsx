@@ -6,11 +6,13 @@ import { WorkoutTab } from './WorkoutTab';
 import { HistoryTab } from './HistoryTab';
 import { ExercisesTab } from './ExercisesTab';
 import { SettingsTab } from './SettingsTab';
+import { ProgressTab } from './ProgressTab';
 
-type Tab = 'workout' | 'history' | 'exercises' | 'settings';
+type Tab = 'workout' | 'history' | 'progress' | 'exercises' | 'settings';
 const TABS: [Tab, string][] = [
   ['workout', 'Workout'],
   ['history', 'History'],
+  ['progress', 'Progress'],
   ['exercises', 'Exercises'],
   ['settings', 'Settings'],
 ];
@@ -31,6 +33,7 @@ export function App() {
           <WorkoutTab user={user} />
         </div>
         {tab === 'history' && <HistoryTab uid={user.uid} />}
+        {tab === 'progress' && <ProgressTab uid={user.uid} />}
         {tab === 'exercises' && <ExercisesTab uid={user.uid} />}
         {tab === 'settings' && <SettingsTab user={user} />}
       </main>

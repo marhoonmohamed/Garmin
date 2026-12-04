@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { addCustomExercise, useExercises } from '../lib/data';
-import { EQUIPMENT, MUSCLES, type Equipment, type Muscle } from '../lib/types';
+import { addCustomExercise, useExercises, useHistory } from '../lib/data';
+import { EQUIPMENT, MUSCLES, type Equipment, type Exercise, type Muscle } from '../lib/types';
+import { ExerciseDetail } from './ExerciseDetail';
 import { ExerciseFilter } from './ExercisePicker';
 
 export function ExercisesTab({ uid }: { uid: string }) {
   const exercises = useExercises(uid);
   const [adding, setAdding] = useState(false);
+  const history = useHistory(uid);
+  const [open, setOpen] = useState<Exercise | null>(null);
+  const logged = new Set(history?.flatMap((w) => w.exercises.map((e) => e.exerciseId)));
   return (
     <>
       <h1>Exercises</h1>
@@ -20,10 +24,11 @@ export function ExercisesTab({ uid }: { uid: string }) {
         {(list) => (
           <ul className="ex-list">
             {list.map((e) => (
-              <li key={e.id}>
+              <li key={e.id} onClick={() => setOpen(e)}>
                 <span>
                   {e.name}
                   {e.custom && <span className="tag">custom</span>}
+                  {logged.has(e.id) && <span className="dot-mark" title="You've done this" />}
                 </span>
                 <span className="muted small">{e.muscle}</span>
               </li>
@@ -31,6 +36,7 @@ export function ExercisesTab({ uid }: { uid: string }) {
           </ul>
         )}
       </ExerciseFilter>
+      {open && <ExerciseDetail exercise={open} history={history} onClose={() => setOpen(null)} />}
     </>
   );
 }

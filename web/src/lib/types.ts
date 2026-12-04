@@ -49,5 +49,44 @@ export interface Workout {
   endedAt?: number;
   notes: string;
   source: 'web' | 'watch';
+  /** Set when the workout was started from a routine. */
+  routineId?: string;
   exercises: WExercise[];
 }
+
+/** A planned set in a routine: target kg/reps (blank = use last time). */
+export interface RSet {
+  kind: SetKind;
+  kg: number | null;
+  reps: number | null;
+}
+
+export interface RExercise {
+  id: string;
+  exerciseId: string;
+  name: string;
+  restSeconds: number;
+  sets: RSet[];
+}
+
+export interface Routine {
+  id?: string;
+  name: string;
+  notes: string;
+  exercises: RExercise[];
+  updatedAt: number;
+}
+
+/** Body weight and tape measurements (kg / cm / %). One entry per check-in. */
+export const MEASURES = [
+  ['weight', 'Body weight', 'kg'],
+  ['bodyFat', 'Body fat', '%'],
+  ['waist', 'Waist', 'cm'],
+  ['chest', 'Chest', 'cm'],
+  ['arm', 'Arm', 'cm'],
+  ['thigh', 'Thigh', 'cm'],
+  ['neck', 'Neck', 'cm'],
+] as const;
+export type MeasureKey = (typeof MEASURES)[number][0];
+
+export type Measurement = { id?: string; date: number } & Partial<Record<MeasureKey, number>>;
