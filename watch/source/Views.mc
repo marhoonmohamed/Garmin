@@ -26,11 +26,11 @@ class StatusView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         dc.setColor(0x36C48F, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.22, Graphics.FONT_MEDIUM, _title, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, h * 0.18, Graphics.FONT_MEDIUM, _title, Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.42, Graphics.FONT_SMALL, _hint, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, h * 0.34, Graphics.FONT_TINY, _hint, Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.68, Graphics.FONT_XTINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, h * 0.74, Graphics.FONT_XTINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
