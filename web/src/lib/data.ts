@@ -13,6 +13,10 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { BUILT_IN } from './exercises';
+import { alternativesFor } from './alternatives';
+import drawings from './drawings.json';
+
+const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
@@ -224,7 +228,7 @@ export function useActive(uid: string) {
  * planned kg/reps (routine target, else last time) and the exercise's records.
  * Written only when it changes.
  */
-export function syncWatchPayload(uid: string, routines: Routine[], history: Workout[]) {
+export function syncWatchPayload(uid: string, routines: Routine[], history: Workout[], exercises: Exercise[]) {
   const best = (id: string) => {
     let b: number[] | null = null;
     for (const w of history)
@@ -237,25 +241,47 @@ export function syncWatchPayload(uid: string, routines: Routine[], history: Work
           }
     return b;
   };
+  // Last time's sets as "80x6,80x6,75x8" (empty kg or reps as "").
+  const prevText = (id: string) =>
+    previousSets(history, id)
+      .map((s) => `${s.kg ?? ''}x${s.reps ?? ''}`)
+      .join(',');
+  const ids = new Set<string>();
   const payload = {
     routines: routines.map((r) => ({
       id: r.id,
       name: r.name,
       ex: r.exercises.map((e) => {
         const prev = previousSets(history, e.exerciseId);
+        ids.add(e.exerciseId);
         return {
           e: e.exerciseId,
           n: e.name,
           r: e.restSeconds,
           s: e.sets.map((s, i) => ({ k: s.kind, w: s.kg ?? prev[i]?.kg ?? null, r: s.reps ?? prev[i]?.reps ?? null })),
           b: best(e.exerciseId),
+          p: prevText(e.exerciseId),
+          a: alternativesFor(e.exerciseId, exercises, 6).map((x) => x.id).join(','),
         };
       }),
     })),
   };
-  const json = JSON.stringify(payload);
-  const key = `liftlog.watch.${uid}`;
-  if (localStorage.getItem(key) === json) return;
-  localStorage.setItem(key, json);
-  setDoc(doc(db, 'users', uid, 'state', 'watch'), { ...payload, updatedAt: Date.now() }).catch(() => localStorage.removeItem(key));
+  // Library for "replace" and "add exercise": one string per muscle group,
+  // entries "id|Name|drawing|previous|best" separated by ";".
+  const groups: Record<string, string> = {};
+  for (const x of exercises) {
+    const b = best(x.id);
+    const entry = [x.id, x.name.replace(/[|;]/g, ' '), DRAWINGS[x.id] ?? '', prevText(x.id), b ? b.join('/') : ''].join('|');
+    groups[x.muscle] = groups[x.muscle] ? `${groups[x.muscle]};${entry}` : entry;
+  }
+  const lib = { groups };
+  const put = (name: string, data: object) => {
+    const json = JSON.stringify(data);
+    const key = `liftlog.${name}.${uid}`;
+    if (localStorage.getItem(key) === json) return;
+    localStorage.setItem(key, json);
+    setDoc(doc(db, 'users', uid, 'state', name), { ...data, updatedAt: Date.now() }).catch(() => localStorage.removeItem(key));
+  };
+  put('watch', payload);
+  put('watchlib', lib);
 }

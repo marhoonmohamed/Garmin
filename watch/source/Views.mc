@@ -295,6 +295,7 @@ class HomeView extends WatchUi.View {
         var s = getApp().session;
         status = "Updating...";
         s.fetchPayload(method(:onPayload));
+        s.fetchLib();
         s.pull(method(:onPulled));
         s.flushOutbox();
         WatchUi.requestUpdate();
@@ -412,8 +413,67 @@ class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
 }
 
 // ============================================================================
-// Workout: one set at a time
+// Workout: one set at a time (layout like the Hevy watch app)
 // ============================================================================
+
+const KG_STEP = 2.5;
+
+function clockText() {
+    var ct = System.getClockTime();
+    var h = ct.hour;
+    if (!System.getDeviceSettings().is24Hour) {
+        h = h % 12;
+        if (h == 0) {
+            h = 12;
+        }
+    }
+    return h + ":" + ct.min.format("%02d");
+}
+
+// Picks the biggest font that fits, then shortens the text if needed.
+function fitText(dc, s, maxW, fonts) {
+    for (var i = 0; i < fonts.size(); i++) {
+        if (dc.getTextWidthInPixels(s, fonts[i]) <= maxW) {
+            return [fonts[i], s];
+        }
+    }
+    var f = fonts[fonts.size() - 1];
+    var t = s;
+    while (t.length() > 3 && dc.getTextWidthInPixels(t + "..", f) > maxW) {
+        t = t.substring(0, t.length() - 1);
+    }
+    return [f, t + ".."];
+}
+
+function drawFit(dc, x, y, s, maxW, fonts, color, justify) {
+    var r = fitText(dc, s, maxW, fonts);
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x, y, r[0], r[1], justify | Graphics.TEXT_JUSTIFY_VCENTER);
+}
+
+function drawHeart(dc, x, y, r) {
+    dc.setColor(0xFF453A, Graphics.COLOR_TRANSPARENT);
+    dc.fillCircle(x - r / 2, y - r / 4, r / 2 + 1);
+    dc.fillCircle(x + r / 2, y - r / 4, r / 2 + 1);
+    dc.fillPolygon([[x - r - 1, y - r / 6], [x + r + 1, y - r / 6], [x, y + r]]);
+}
+
+function drawChevron(dc, x, y, r, left) {
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(5);
+    var d = left ? r / 2 : -r / 2;
+    dc.drawLine(x + d / 2, y - r / 2, x - d / 2, y);
+    dc.drawLine(x - d / 2, y, x + d / 2, y + r / 2);
+    dc.setPenWidth(1);
+}
+
+function drawCheck(dc, x, y, r) {
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(6);
+    dc.drawLine(x - r, y, x - r / 3, y + r * 2 / 3);
+    dc.drawLine(x - r / 3, y + r * 2 / 3, x + r, y - r * 2 / 3);
+    dc.setPenWidth(1);
+}
 
 class WorkoutView extends WatchUi.View {
     function initialize() {
@@ -426,6 +486,9 @@ class WorkoutView extends WatchUi.View {
         if (app.session.w != null) {
             app.session.recorder.start();
         }
+        if (app.session.groupNames().size() == 0) {
+            app.session.fetchLib();
+        }
     }
 
     function onHide() {
@@ -437,66 +500,145 @@ class WorkoutView extends WatchUi.View {
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var s = getApp().session;
+        var app = getApp();
+        var s = app.session;
         clear(dc);
         if (s.w == null) {
             text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Workout ended");
             return;
         }
-        // Top: time and heart rate
-        var hr = Recorder.heartRate();
-        var top = fmtTime(s.elapsedSec()) + (hr == null ? "" : "   " + hr + " bpm");
-        text(dc, w / 2, h * 0.1, Graphics.FONT_XTINY, C.GRAY, top);
+
+        // Clock, with a list icon to its left (tap the top to see all exercises)
+        var clock = clockText();
+        text(dc, w / 2, h * 0.075, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clock);
+        var lx = w / 2 - dc.getTextWidthInPixels(clock, Graphics.FONT_TINY) / 2 - 26;
+        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+        for (var i = -1; i <= 1; i++) {
+            dc.fillRoundedRectangle(lx - 9, h * 0.075 + i * 7 - 1.5, 18, 3, 1);
+        }
 
         var e = s.curEx();
         var set = s.curSet();
         if (e == null || set == null) {
-            text(dc, w / 2, h * 0.45, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "No exercises.\nAdd them on the phone.");
+            text(dc, w / 2, h * 0.45, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "No exercises.\nTap the top to add one.");
             return;
         }
-        text(dc, w / 2, h * 0.2, Graphics.FONT_SMALL, C.BLUE, e["name"]);
-        text(dc, w / 2, h * 0.29, Graphics.FONT_XTINY, Graphics.COLOR_WHITE,
-            s.setNumberLabel() + "   (" + (s.ei + 1) + "/" + s.exercises().size() + ")");
 
-        // Weight and reps, each tappable
+        // Exercise name, never cut off
+        drawFit(dc, w / 2, h * 0.165, e["name"], w * 0.72, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+
+        // Set 1/3   heart 75   0:42
+        var f = Graphics.FONT_XTINY;
+        var setTxt = s.setShortLabel();
+        var hr = Recorder.heartRate();
+        var hrTxt = hr == null ? "--" : hr.toString();
+        var timeTxt = fmtTime(s.elapsedSec());
+        var gap = 18;
+        var heartW = 22;
+        var total = dc.getTextWidthInPixels(setTxt, f) + gap + heartW + 6 + dc.getTextWidthInPixels(hrTxt, f) + gap + dc.getTextWidthInPixels(timeTxt, f);
+        var x = w / 2 - total / 2;
+        var y = h * 0.25;
+        dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, f, setTxt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        x += dc.getTextWidthInPixels(setTxt, f) + gap;
+        drawHeart(dc, x + heartW / 2, y, 10);
+        x += heartW + 6;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, f, hrTxt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        x += dc.getTextWidthInPixels(hrTxt, f) + gap;
+        dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, f, timeTxt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Kg and Reps wheels
+        var kgSel = app.selected == :kg;
         var done = set["done"] == true;
-        if (done) {
-            dc.setColor(C.DONE, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(w * 0.1, h * 0.36, w * 0.8, h * 0.28, h * 0.05);
-        } else {
-            dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(w * 0.1, h * 0.36, w * 0.38, h * 0.28, h * 0.05);
-            dc.fillRoundedRectangle(w * 0.52, h * 0.36, w * 0.38, h * 0.28, h * 0.05);
-        }
-        text(dc, w * 0.29, h * 0.47, Graphics.FONT_NUMBER_MILD, Graphics.COLOR_WHITE, fmtKg(set["kg"]));
-        text(dc, w * 0.29, h * 0.585, Graphics.FONT_XTINY, C.GRAY, "kg");
-        text(dc, w * 0.71, h * 0.47, Graphics.FONT_NUMBER_MILD, Graphics.COLOR_WHITE, set["reps"] == null ? "--" : set["reps"].toString());
-        text(dc, w * 0.71, h * 0.585, Graphics.FONT_XTINY, C.GRAY, "reps");
+        text(dc, w * 0.28, h * 0.335, Graphics.FONT_XTINY, kgSel ? C.BLUE : Graphics.COLOR_WHITE, "Kg");
+        text(dc, w * 0.72, h * 0.335, Graphics.FONT_XTINY, kgSel ? Graphics.COLOR_WHITE : C.BLUE, "Reps");
+        var kg = set["kg"];
+        drawWheel(dc, w * 0.1, h * 0.37, w * 0.46, h * 0.6,
+            fmtKg(kg),
+            kg == null || kg.toFloat() - KG_STEP < 0 ? "" : fmtKg(kg.toFloat() - KG_STEP),
+            kg == null ? "" : fmtKg(kg.toFloat() + KG_STEP),
+            kgSel, done);
+        var reps = set["reps"];
+        drawWheel(dc, w * 0.54, h * 0.37, w * 0.9, h * 0.6,
+            reps == null ? "--" : reps.toString(),
+            reps == null || reps < 1 ? "" : (reps - 1).toString(),
+            reps == null ? "" : (reps + 1).toString(),
+            !kgSel, done);
 
-        var info = s.doneCount() + " sets  " + s.volume().toNumber() + " kg";
-        if (s.outboxCount() > 0 || s.isDirty()) {
-            info += "  *";
-        }
-        text(dc, w / 2, h * 0.69, Graphics.FONT_XTINY, C.GRAY, info);
+        // Previous
+        var p = s.previousFor(e["exerciseId"], s.si);
+        var prevTxt = p == null ? "No previous" : "Previous: " + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
+        drawFit(dc, w / 2, h * 0.645, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
 
-        if (s.allDone()) {
-            bottomButton(dc, "Finish", C.BLUE);
+        // < done >
+        var by = h * 0.78;
+        var r = w * 0.075;
+        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(w * 0.265, by, r);
+        dc.fillCircle(w * 0.735, by, r);
+        drawChevron(dc, w * 0.265, by, r * 0.6, true);
+        drawChevron(dc, w * 0.735, by, r * 0.6, false);
+        var finishNow = done && s.allDone();
+        dc.setColor(finishNow ? C.BLUE : (done ? C.GREEN : C.BLUE), Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.37, by - r, w * 0.26, r * 2, r);
+        if (finishNow) {
+            text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Finish");
         } else {
-            bottomButton(dc, done ? "Undo" : "Done", done ? C.DARK : C.GREEN);
+            drawCheck(dc, w / 2, by, r * 0.45);
         }
+    }
+
+    private function drawWheel(dc, x0, y0, x1, y1, cur, above, below, selected, done) {
+        var bw = x1 - x0;
+        var bh = y1 - y0;
+        var rad = bh * 0.22;
+        dc.setColor(done ? C.DONE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x0, y0, bw, bh, rad);
+        dc.setPenWidth(3);
+        dc.setColor(selected ? C.BLUE : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(x0, y0, bw, bh, rad);
+        dc.setPenWidth(1);
+        var cx = x0 + bw / 2;
+        var cy = y0 + bh / 2;
+        dc.setClip(x0 + 3, y0 + 3, bw - 6, bh - 6);
+        var dim = done ? 0x9ED9AE : 0x5A5A5E;
+        text(dc, cx, cy - bh * 0.36, Graphics.FONT_TINY, dim, above);
+        text(dc, cx, cy + bh * 0.36, Graphics.FONT_TINY, dim, below);
+        var r = fitText(dc, cur, bw - 16, [Graphics.FONT_NUMBER_MILD, Graphics.FONT_MEDIUM]);
+        dc.setColor(selected && !done ? C.BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, cy, r[0], r[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.clearClip();
     }
 }
 
 class WorkoutDelegate extends WatchUi.BehaviorDelegate {
     private var _view;
+    private var _drag = null;      // :kg or :reps while dragging a wheel
+    private var _y0 = 0;
+    private var _base = 0;
+    private var _steps = 0;
+    private var _dragged = false;
 
     function initialize(view) {
         BehaviorDelegate.initialize();
         _view = view;
     }
 
+    private function inWheel(x, y) {
+        var dev = System.getDeviceSettings();
+        var w = dev.screenWidth;
+        var h = dev.screenHeight;
+        if (y < h * 0.31 || y > h * 0.62) {
+            return null;
+        }
+        return x < w / 2 ? :kg : :reps;
+    }
+
     function onTap(evt) {
-        var s = getApp().session;
+        var app = getApp();
+        var s = app.session;
         if (s.w == null) {
             goHome();
             return true;
@@ -505,19 +647,95 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         var dev = System.getDeviceSettings();
         var w = dev.screenWidth;
         var h = dev.screenHeight;
-        var x = xy[0];
-        var y = xy[1];
-        if (y > h * 0.34 && y < h * 0.66 && s.curSet() != null) {
-            openValuePicker(x < w / 2);
+        if (xy[1] < h * 0.21) {
+            openOverview(false);
             return true;
         }
-        if (y > h * 0.72) {
-            return onSelect();
+        var which = inWheel(xy[0], xy[1]);
+        if (which != null && s.curSet() != null) {
+            if (app.selected == which) {
+                openValuePicker(which == :kg);
+            } else {
+                app.selected = which;
+                WatchUi.requestUpdate();
+            }
+            return true;
+        }
+        if (xy[1] > h * 0.68) {
+            if (xy[0] < w * 0.35) {
+                s.prevSet();
+            } else if (xy[0] > w * 0.65) {
+                s.nextSet();
+            } else {
+                return onSelect();
+            }
+            WatchUi.requestUpdate();
         }
         return true;
     }
 
-    // Start button / Done
+    // Drag a wheel up or down to change kg or reps.
+    function onDrag(evt) {
+        var s = getApp().session;
+        var set = s.curSet();
+        var xy = evt.getCoordinates();
+        var t = evt.getType();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            _drag = set == null ? null : inWheel(xy[0], xy[1]);
+            _dragged = false;
+            if (_drag != null) {
+                getApp().selected = _drag;
+                _y0 = xy[1];
+                _steps = 0;
+                var cur = set[_drag == :kg ? "kg" : "reps"];
+                _base = cur == null ? (_drag == :kg ? 20.0 : 8) : cur;
+            }
+            return _drag != null;
+        }
+        if (_drag == null) {
+            return false;
+        }
+        if (t == WatchUi.DRAG_TYPE_STOP) {
+            if (_dragged) {
+                s.commitEdit();
+            }
+            _drag = null;
+            WatchUi.requestUpdate();
+            return true;
+        }
+        var stepPx = System.getDeviceSettings().screenHeight * 0.06;
+        var steps = ((_y0 - xy[1]) / stepPx).toNumber();
+        if (steps != _steps) {
+            _steps = steps;
+            _dragged = true;
+            if (_drag == :kg) {
+                var kgV = _base.toFloat() + steps * KG_STEP;
+                s.previewValue(true, kgV < 0 ? 0.0 : kgV);
+            } else {
+                var repsV = _base.toNumber() + steps;
+                s.previewValue(false, repsV < 0 ? 0 : repsV);
+            }
+            WatchUi.requestUpdate();
+        }
+        return true;
+    }
+
+    function onSwipe(evt) {
+        if (_dragged) {
+            _dragged = false;
+            return true;
+        }
+        var d = evt.getDirection();
+        if (d == WatchUi.SWIPE_LEFT) {
+            getApp().session.nextSet();
+        } else if (d == WatchUi.SWIPE_RIGHT) {
+            getApp().session.prevSet();
+        }
+        WatchUi.requestUpdate();
+        return true;
+    }
+
+    // Start button: tick the set
     function onSelect() {
         var s = getApp().session;
         if (s.w == null) {
@@ -525,13 +743,14 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (s.allDone() && s.curSet() != null && s.curSet()["done"] == true) {
-            openFinishMenu();
+            openConfirm(:finish, false);
             return true;
         }
         var restFor = s.curEx() == null ? 0 : s.curEx()["restSeconds"];
         var wasDone = s.curSet() != null && s.curSet()["done"] == true;
         var prs = s.completeSet();
         if (!wasDone) {
+            getApp().selected = :kg;
             getApp().startRest(restFor, prs);
             if (prs.size() > 0) {
                 vibrate(600, 2);
@@ -544,7 +763,7 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Swipe up / down: next and previous set
+    // Lower button: next set; buttons are a backup for the arrows.
     function onNextPage() {
         getApp().session.nextSet();
         WatchUi.requestUpdate();
@@ -557,51 +776,162 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Back opens the menu so a workout isn't closed by accident.
+    // Back shows the exercise list, so a workout isn't closed by accident.
     function onBack() {
-        openWorkoutMenu();
+        openOverview(false);
         return true;
     }
 
     function onMenu() {
-        openWorkoutMenu();
+        openOverview(false);
         return true;
     }
 }
 
-function openWorkoutMenu() {
+// ---- Exercise list ---------------------------------------------------------------
+
+class MenuTitle extends WatchUi.Drawable {
+    private var _title;
+    private var _sub;
+
+    function initialize(title, sub) {
+        Drawable.initialize({});
+        _title = title;
+        _sub = sub;
+    }
+
+    function draw(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var s = getApp().session;
+        var sub = _sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        drawFit(dc, w / 2, h * (sub == null ? 0.6 : 0.45), _title, w * 0.6, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        if (sub != null) {
+            text(dc, w / 2, h * 0.8, Graphics.FONT_XTINY, C.BLUE, sub);
+        }
+    }
+}
+
+// A card: drawing in a white circle, name, and a small line under it.
+class ExItem extends WatchUi.CustomMenuItem {
+    private var _name;
+    private var _sub;
+    private var _drawing;
+    private var _current;
+
+    function initialize(id, name, sub, drawing, current) {
+        CustomMenuItem.initialize(id, {});
+        _name = name;
+        _sub = sub;
+        _drawing = drawing;
+        _current = current;
+    }
+
+    function draw(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var x0 = w * 0.1;
+        var cw = w * 0.8;
+        dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x0, 4, cw, h - 8, (h - 8) * 0.3);
+        if (_current) {
+            dc.setPenWidth(3);
+            dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.drawRoundedRectangle(x0, 4, cw, h - 8, (h - 8) * 0.3);
+            dc.setPenWidth(1);
+        }
+        var r = (h - 8) * 0.38;
+        var cx = x0 + 10 + r;
+        var cy = h / 2;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx, cy, r);
+        var bmp = getApp().thumbs.get(_drawing, (r * 1.6).toNumber());
+        if (bmp != null) {
+            dc.drawBitmap(cx - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
+        }
+        var tx = cx + r + 12;
+        var maxW = x0 + cw - tx - 12;
+        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        if (_sub != null) {
+            drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
+        }
+    }
+}
+
+class TextItem extends WatchUi.CustomMenuItem {
+    private var _label;
+    private var _color;
+
+    function initialize(id, label, color) {
+        CustomMenuItem.initialize(id, {});
+        _label = label;
+        _color = color;
+    }
+
+    function draw(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        if (_color == null) {
+            // Section heading
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w * 0.13, h * 0.6, Graphics.FONT_SMALL, _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            return;
+        }
+        dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.1, 4, w * 0.8, h - 8, (h - 8) * 0.3);
+        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [Graphics.FONT_SMALL, Graphics.FONT_TINY], _color, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+}
+
+function itemHeight() {
+    return (System.getDeviceSettings().screenHeight * 0.2).toNumber();
+}
+
+function showMenu(view, delegate, replace) {
+    if (replace) {
+        WatchUi.switchToView(view, delegate, WatchUi.SLIDE_IMMEDIATE);
+    } else {
+        WatchUi.pushView(view, delegate, WatchUi.SLIDE_UP);
+    }
+}
+
+function openOverview(replace) {
     var s = getApp().session;
     if (s.w == null) {
         goHome();
         return;
     }
-    var menu = new WatchUi.Menu2({:title => s.w["name"]});
-    if (s.curSet() != null) {
-        menu.addItem(new WatchUi.MenuItem("Weight", fmtKg(s.curSet()["kg"]) + " kg", :kg, null));
-        menu.addItem(new WatchUi.MenuItem("Reps", s.curSet()["reps"] == null ? "--" : s.curSet()["reps"].toString(), :reps, null));
-    }
+    var menu = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :elapsed)});
     var exs = s.exercises();
-    if (s.ei < exs.size() - 1) {
-        menu.addItem(new WatchUi.MenuItem("Next exercise", exs[s.ei + 1]["name"], :nextEx, null));
+    for (var i = 0; i < exs.size(); i++) {
+        var sets = exs[i]["sets"];
+        var d = 0;
+        for (var j = 0; j < sets.size(); j++) {
+            if (sets[j]["done"] == true) {
+                d += 1;
+            }
+        }
+        menu.addItem(new ExItem(i, exs[i]["name"], d + "/" + sets.size() + " sets", s.drawingFor(exs[i]["exerciseId"]), i == s.ei));
     }
-    if (s.ei > 0) {
-        menu.addItem(new WatchUi.MenuItem("Previous exercise", exs[s.ei - 1]["name"], :prevEx, null));
-    }
-    if (exs.size() > 1) {
-        menu.addItem(new WatchUi.MenuItem("All exercises", null, :list, null));
-    }
+    menu.addItem(new TextItem(:head, "Actions", null));
+    menu.addItem(new TextItem(:addEx, "Add Exercise", C.BLUE));
     if (s.curEx() != null) {
-        menu.addItem(new WatchUi.MenuItem("Add set", null, :addSet, null));
+        menu.addItem(new TextItem(:addSet, "Add Set", C.BLUE));
         if (s.curEx()["sets"].size() > 1) {
-            menu.addItem(new WatchUi.MenuItem("Remove this set", null, :removeSet, null));
+            menu.addItem(new TextItem(:removeSet, "Remove Set", Graphics.COLOR_WHITE));
         }
     }
-    menu.addItem(new WatchUi.MenuItem("Finish workout", "Save to phone and Garmin", :finish, null));
-    menu.addItem(new WatchUi.MenuItem("Discard workout", null, :discard, null));
-    WatchUi.pushView(menu, new WorkoutMenuDelegate(), WatchUi.SLIDE_UP);
+    menu.addItem(new TextItem(:finish, "Finish Workout", C.GREEN));
+    menu.addItem(new TextItem(:discard, "Discard Workout", 0xFF453A));
+    if (!replace && exs.size() > 0) {
+        menu.setFocus(s.ei);
+    }
+    showMenu(menu, new OverviewDelegate(), replace);
 }
 
-class WorkoutMenuDelegate extends WatchUi.Menu2InputDelegate {
+class OverviewDelegate extends WatchUi.Menu2InputDelegate {
     function initialize() {
         Menu2InputDelegate.initialize();
     }
@@ -609,39 +939,170 @@ class WorkoutMenuDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var id = item.getId();
         var s = getApp().session;
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-        if (id == :kg) {
-            openValuePicker(true);
-        } else if (id == :reps) {
-            openValuePicker(false);
-        } else if (id == :nextEx) {
-            s.nextExercise();
-        } else if (id == :prevEx) {
-            s.prevExercise();
-        } else if (id == :list) {
-            openExerciseList();
+        if (id instanceof Number) {
+            openExerciseActions(id);
+        } else if (id == :addEx) {
+            openGroups(:add, -1);
         } else if (id == :addSet) {
             s.addSet();
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
         } else if (id == :removeSet) {
             s.removeSet();
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
         } else if (id == :finish) {
-            openFinishMenu();
+            openConfirm(:finish, true);
         } else if (id == :discard) {
-            var m = new WatchUi.Menu2({:title => "Discard?"});
-            m.addItem(new WatchUi.MenuItem("Keep going", null, :no, null));
-            m.addItem(new WatchUi.MenuItem("Discard workout", "Nothing is saved", :yes, null));
-            WatchUi.pushView(m, new ConfirmDelegate(:discard), WatchUi.SLIDE_UP);
+            openConfirm(:discard, true);
         }
-        WatchUi.requestUpdate();
     }
 }
 
-function openFinishMenu() {
+// Sub-menus replace each other, so Back always returns to the exercise list.
+class SubMenuDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
+        Menu2InputDelegate.initialize();
+    }
+
+    function onBack() {
+        openOverview(true);
+    }
+}
+
+function openExerciseActions(i) {
     var s = getApp().session;
-    var m = new WatchUi.Menu2({:title => "Finish?"});
-    m.addItem(new WatchUi.MenuItem("Save workout", s.doneCount() + " sets done", :yes, null));
-    m.addItem(new WatchUi.MenuItem("Keep going", null, :no, null));
-    WatchUi.pushView(m, new ConfirmDelegate(:finish), WatchUi.SLIDE_UP);
+    var e = s.exercises()[i];
+    var m = new WatchUi.Menu2({:title => e["name"]});
+    m.addItem(new WatchUi.MenuItem("Go to exercise", null, :go, null));
+    m.addItem(new WatchUi.MenuItem("Replace exercise", "Same muscles first", :replace, null));
+    if (s.exercises().size() > 1) {
+        m.addItem(new WatchUi.MenuItem("Remove exercise", null, :remove, null));
+    }
+    showMenu(m, new ExerciseActionsDelegate(i), true);
+}
+
+class ExerciseActionsDelegate extends SubMenuDelegate {
+    private var _i;
+
+    function initialize(i) {
+        SubMenuDelegate.initialize();
+        _i = i;
+    }
+
+    function onSelect(item) {
+        var id = item.getId();
+        var s = getApp().session;
+        if (id == :go) {
+            s.goToExercise(_i);
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :replace) {
+            var e = s.exercises()[_i];
+            openPicker(:replace, _i, s.altsFor(e["exerciseId"]), "Replace", true);
+        } else if (id == :remove) {
+            s.removeExercise(_i);
+            openOverview(true);
+        }
+    }
+}
+
+// mode :replace (exercise index i) or :add
+function openPicker(mode, i, entries, title, withOther) {
+    var s = getApp().session;
+    var menu = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK,
+        {:title => new MenuTitle(title, withOther ? "Same muscles" : null)});
+    for (var k = 0; k < entries.size(); k++) {
+        var e = entries[k];
+        var p = s.previousFor(e[0], 0);
+        var sub = p == null ? null : "Last: " + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
+        menu.addItem(new ExItem(k, e[1], sub, e.size() > 2 && e[2].length() > 0 ? e[2] : null, false));
+    }
+    if (withOther) {
+        menu.addItem(new TextItem(:other, "Other exercise", C.BLUE));
+    }
+    if (entries.size() == 0 && !withOther) {
+        menu.addItem(new TextItem(:none, "Open the phone app to load exercises", C.GRAY));
+    }
+    showMenu(menu, new PickerMenuDelegate(mode, i, entries), true);
+}
+
+class PickerMenuDelegate extends SubMenuDelegate {
+    private var _mode;
+    private var _i;
+    private var _entries;
+
+    function initialize(mode, i, entries) {
+        SubMenuDelegate.initialize();
+        _mode = mode;
+        _i = i;
+        _entries = entries;
+    }
+
+    function onSelect(item) {
+        var id = item.getId();
+        var s = getApp().session;
+        if (id instanceof Number) {
+            var e = _entries[id];
+            if (_mode == :replace) {
+                s.replaceExercise(_i, e[0], e[1]);
+            } else {
+                s.addExercise(e[0], e[1]);
+            }
+            vibrate(60, 1);
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :other) {
+            openGroups(_mode, _i);
+        }
+    }
+}
+
+function openGroups(mode, i) {
+    var s = getApp().session;
+    var names = s.groupNames();
+    var m = new WatchUi.Menu2({:title => "Muscle"});
+    for (var k = 0; k < names.size(); k++) {
+        m.addItem(new WatchUi.MenuItem(names[k], null, names[k], null));
+    }
+    if (names.size() == 0) {
+        s.fetchLib();
+        m.addItem(new WatchUi.MenuItem("Loading...", "Try again in a moment", :none, null));
+    }
+    showMenu(m, new GroupsDelegate(mode, i), true);
+}
+
+class GroupsDelegate extends SubMenuDelegate {
+    private var _mode;
+    private var _i;
+
+    function initialize(mode, i) {
+        SubMenuDelegate.initialize();
+        _mode = mode;
+        _i = i;
+    }
+
+    function onSelect(item) {
+        var id = item.getId();
+        if (id instanceof String) {
+            openPicker(_mode, _i, getApp().session.groupEntries(id), id, false);
+        } else {
+            openGroups(_mode, _i);
+        }
+    }
+}
+
+// ---- Finish / discard ------------------------------------------------------------
+
+function openConfirm(what, replace) {
+    var s = getApp().session;
+    var m;
+    if (what == :finish) {
+        m = new WatchUi.Menu2({:title => "Finish?"});
+        m.addItem(new WatchUi.MenuItem("Save workout", s.doneCount() + " sets done", :yes, null));
+        m.addItem(new WatchUi.MenuItem("Keep going", null, :no, null));
+    } else {
+        m = new WatchUi.Menu2({:title => "Discard?"});
+        m.addItem(new WatchUi.MenuItem("Keep going", null, :no, null));
+        m.addItem(new WatchUi.MenuItem("Discard workout", "Nothing is saved", :yes, null));
+    }
+    showMenu(m, new ConfirmDelegate(what), replace);
 }
 
 class ConfirmDelegate extends WatchUi.Menu2InputDelegate {
@@ -673,35 +1134,6 @@ class ConfirmDelegate extends WatchUi.Menu2InputDelegate {
             s.discard();
             goHome();
         }
-    }
-}
-
-function openExerciseList() {
-    var s = getApp().session;
-    var exs = s.exercises();
-    var m = new WatchUi.Menu2({:title => "Exercises"});
-    for (var i = 0; i < exs.size(); i++) {
-        var sets = exs[i]["sets"];
-        var d = 0;
-        for (var j = 0; j < sets.size(); j++) {
-            if (sets[j]["done"] == true) {
-                d += 1;
-            }
-        }
-        m.addItem(new WatchUi.MenuItem(exs[i]["name"], d + "/" + sets.size() + " sets done", i, null));
-    }
-    WatchUi.pushView(m, new ExerciseListDelegate(), WatchUi.SLIDE_UP);
-}
-
-class ExerciseListDelegate extends WatchUi.Menu2InputDelegate {
-    function initialize() {
-        Menu2InputDelegate.initialize();
-    }
-
-    function onSelect(item) {
-        getApp().session.goToExercise(item.getId());
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-        WatchUi.requestUpdate();
     }
 }
 

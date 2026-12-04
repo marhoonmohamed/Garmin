@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ExThumb } from './ui';
+import { alternativesFor } from '../lib/alternatives';
 import { EQUIPMENT, MUSCLES, type Equipment, type Exercise, type Muscle } from '../lib/types';
 
 export function ExerciseFilter({
@@ -47,16 +48,19 @@ export function ExercisePicker({
   exercises,
   multi,
   title = 'Add Exercise',
+  replacing,
   onPick,
   onClose,
 }: {
   exercises: Exercise[];
   multi?: boolean;
+  replacing?: string;
   title?: string;
   onPick: (e: Exercise[]) => void;
   onClose: () => void;
 }) {
   const [picked, setPicked] = useState<Exercise[]>([]);
+  const alts = useMemo(() => (replacing ? alternativesFor(replacing, exercises) : []), [replacing, exercises]);
   return (
     <div className="sheet">
       <div className="sheet-head">
@@ -73,6 +77,23 @@ export function ExercisePicker({
         )}
       </div>
       <div className="sheet-body">
+        {alts.length > 0 && (
+          <>
+            <h4 className="muted small pad">Recommended · same muscles</h4>
+            <ul className="ex-list">
+              {alts.map((e) => (
+                <li key={e.id} onClick={() => onPick([e])}>
+                  <ExThumb id={e.id} muscle={e.muscle} />
+                  <span className="grow">
+                    {e.name}
+                    <span className="muted small block">{e.muscle}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <h4 className="muted small pad">All exercises</h4>
+          </>
+        )}
         <ExerciseFilter exercises={exercises}>
           {(list) => (
             <ul className="ex-list">

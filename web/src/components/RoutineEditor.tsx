@@ -144,6 +144,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
           exercises={exercises}
           multi={picking === 'add'}
           title={picking === 'add' ? 'Add Exercise' : 'Replace Exercise'}
+          replacing={picking === 'add' ? undefined : r.exercises.find((e) => e.id === picking)?.exerciseId}
           onClose={() => setPicking(null)}
           onPick={(picked) => {
             if (picking === 'add') setR({ ...r, exercises: [...r.exercises, ...picked.map(fresh)] });

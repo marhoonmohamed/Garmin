@@ -31,8 +31,8 @@ export function DataProvider({ user, children }: { user: User; children: ReactNo
   const muscleOf = useMemo(() => new Map(exercises.map((e) => [e.id, e.muscle])), [exKey]); // eslint-disable-line
   // Keep the watch's copy of the routines up to date.
   useEffect(() => {
-    if (routines && history) syncWatchPayload(uid, routines, history);
-  }, [uid, routines, history]);
+    if (routines && history) syncWatchPayload(uid, routines, history, exercises);
+  }, [uid, routines, history, exKey]); // eslint-disable-line
   const name = user.displayName || (user.email ?? 'me').split('@')[0];
   return (
     <Ctx.Provider value={{ user, uid, name, history, exercises, routines, records, muscleOf, exerciseById }}>{children}</Ctx.Provider>

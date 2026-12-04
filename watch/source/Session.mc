@@ -82,6 +82,235 @@ class Session {
         }
     }
 
+    // ---- Exercise library (for replace / add) --------------------------------------
+    // users/{uid}/state/watchlib: {groups: {Chest: "id|Name|drawing|prev|best;..."}}
+
+    function fetchLib() {
+        _api.getDoc(Api.userPath("state/watchlib"), method(:onLib));
+    }
+
+    function onLib(code, data) {
+        if (code == 200 && data instanceof Dictionary) {
+            var f = Fs.decFields(data["fields"]);
+            if (f["groups"] != null) {
+                Application.Storage.setValue("lib", f["groups"]);
+            }
+        }
+    }
+
+    function lib() {
+        var l = Application.Storage.getValue("lib");
+        return l == null ? {} : l;
+    }
+
+    static function split(str, sep) {
+        var out = [];
+        if (str == null) {
+            return out;
+        }
+        var rest = str;
+        while (true) {
+            var i = rest.find(sep);
+            if (i == null) {
+                out.add(rest);
+                return out;
+            }
+            out.add(rest.substring(0, i));
+            rest = rest.substring(i + sep.length(), rest.length());
+        }
+        return out;
+    }
+
+    function groupNames() {
+        return lib().keys();
+    }
+
+    // [[id, name, drawing, prev, best], ...]
+    function groupEntries(g) {
+        var out = [];
+        var list = split(lib()[g], ";");
+        for (var i = 0; i < list.size(); i++) {
+            if (list[i].length() > 0) {
+                out.add(split(list[i], "|"));
+            }
+        }
+        return out;
+    }
+
+    function libEntry(id) {
+        if (id == null) {
+            return null;
+        }
+        var l = lib();
+        var keys = l.keys();
+        var key = id + "|";
+        for (var k = 0; k < keys.size(); k++) {
+            var str = ";" + l[keys[k]];
+            var i = str.find(";" + key);
+            if (i != null) {
+                var rest = str.substring(i + 1, str.length());
+                var j = rest.find(";");
+                var e = split(j == null ? rest : rest.substring(0, j), "|");
+                e.add(keys[k]);
+                return e; // [id, name, drawing, prev, best, group]
+            }
+        }
+        return null;
+    }
+
+    private function routineEx(id) {
+        var rs = routines();
+        for (var i = 0; i < rs.size(); i++) {
+            var ex = rs[i]["ex"];
+            for (var j = 0; j < ex.size(); j++) {
+                if (ex[j]["e"].equals(id)) {
+                    return ex[j];
+                }
+            }
+        }
+        return null;
+    }
+
+    function drawingFor(id) {
+        var e = libEntry(id);
+        return e == null || e.size() < 3 || e[2].length() == 0 ? null : e[2];
+    }
+
+    // Last time's sets as text "80x6,80x6".
+    private function prevText(id) {
+        var r = routineEx(id);
+        if (r != null && r["p"] != null) {
+            return r["p"];
+        }
+        var e = libEntry(id);
+        return e == null || e.size() < 4 ? "" : e[3];
+    }
+
+    // [kg or null, reps or null] for set number idx last time, or null.
+    function previousFor(id, idx) {
+        var sets = split(prevText(id), ",");
+        if (sets.size() == 0 || sets[0].length() == 0) {
+            return null;
+        }
+        var s = sets[idx < sets.size() ? idx : sets.size() - 1];
+        var parts = split(s, "x");
+        if (parts.size() < 2) {
+            return null;
+        }
+        return [parts[0].length() == 0 ? null : parts[0].toFloat(), parts[1].length() == 0 ? null : parts[1].toNumber()];
+    }
+
+    // Suggested swaps: [[id, name, drawing], ...]
+    function altsFor(id) {
+        var out = [];
+        var r = routineEx(id);
+        var ids = r != null && r["a"] != null ? split(r["a"], ",") : [];
+        for (var i = 0; i < ids.size(); i++) {
+            var e = libEntry(ids[i]);
+            if (e != null) {
+                out.add(e);
+            }
+        }
+        if (out.size() == 0) {
+            var me = libEntry(id);
+            if (me != null) {
+                var g = groupEntries(me[5]);
+                for (var i = 0; i < g.size() && out.size() < 6; i++) {
+                    if (!g[i][0].equals(id)) {
+                        out.add(g[i]);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private function newSetFor(id, idx, kind) {
+        var p = previousFor(id, idx);
+        return {
+            "id" => newId(8),
+            "kind" => kind,
+            "kg" => p == null ? null : p[0],
+            "reps" => p == null ? null : p[1],
+            "rpe" => null,
+            "done" => false
+        };
+    }
+
+    function replaceExercise(i, id, name) {
+        var exs = exercises();
+        if (i < 0 || i >= exs.size()) {
+            return;
+        }
+        var e = exs[i];
+        e["exerciseId"] = id;
+        e["name"] = name;
+        var sets = e["sets"];
+        for (var j = 0; j < sets.size(); j++) {
+            if (sets[j]["done"] != true) {
+                var n = newSetFor(id, j, sets[j]["kind"]);
+                sets[j]["kg"] = n["kg"];
+                sets[j]["reps"] = n["reps"];
+            }
+        }
+        ei = i;
+        si = firstOpen(e);
+        changed();
+    }
+
+    function addExercise(id, name) {
+        if (w == null) {
+            return;
+        }
+        var sets = [];
+        for (var j = 0; j < 3; j++) {
+            sets.add(newSetFor(id, j, "normal"));
+        }
+        var rest = curEx() == null ? 90 : curEx()["restSeconds"];
+        w["exercises"].add({
+            "id" => newId(8),
+            "exerciseId" => id,
+            "name" => name,
+            "note" => "",
+            "restSeconds" => rest,
+            "sets" => sets
+        });
+        ei = w["exercises"].size() - 1;
+        si = 0;
+        changed();
+    }
+
+    function removeExercise(i) {
+        var exs = exercises();
+        if (i < 0 || i >= exs.size()) {
+            return;
+        }
+        var out = [];
+        for (var k = 0; k < exs.size(); k++) {
+            if (k != i) {
+                out.add(exs[k]);
+            }
+        }
+        w["exercises"] = out;
+        if (ei > i) {
+            ei -= 1;
+        }
+        clampPtr();
+        changed();
+    }
+
+    // Live change while dragging; saved with commitEdit().
+    function previewValue(isKg, v) {
+        var s = curSet();
+        if (s != null) {
+            s[isKg ? "kg" : "reps"] = v;
+        }
+    }
+
+    function commitEdit() {
+        changed();
+    }
+
     // ---- Starting ----------------------------------------------------------------
 
     function startRoutine(r) {
@@ -192,6 +421,30 @@ class Session {
         return label;
     }
 
+    // "Set 2/3", "Warm-up", "Drop 3/3"
+    function setShortLabel() {
+        var e = curEx();
+        if (e == null || si >= e["sets"].size()) {
+            return "";
+        }
+        var s = e["sets"][si];
+        if (s["kind"].equals("warmup")) {
+            return "Warm-up";
+        }
+        var n = 0;
+        var total = 0;
+        for (var j = 0; j < e["sets"].size(); j++) {
+            if (!e["sets"][j]["kind"].equals("warmup")) {
+                total += 1;
+                if (j <= si) {
+                    n += 1;
+                }
+            }
+        }
+        var pre = s["kind"].equals("drop") ? "Drop " : (s["kind"].equals("failure") ? "Failure " : "Set ");
+        return pre + n + "/" + total;
+    }
+
     function doneCount() {
         var n = 0;
         var exs = exercises();
@@ -297,7 +550,7 @@ class Session {
         }
     }
 
-    private function firstOpen(e) {
+    function firstOpen(e) {
         var sets = e["sets"];
         for (var j = 0; j < sets.size(); j++) {
             if (sets[j]["done"] != true) {
@@ -402,6 +655,13 @@ class Session {
                     var b = ex[j]["b"];
                     return [b[0].toFloat(), b[1].toFloat(), b[2].toFloat()];
                 }
+            }
+        }
+        var e = libEntry(exerciseId);
+        if (e != null && e.size() > 4 && e[4].length() > 0) {
+            var b = split(e[4], "/");
+            if (b.size() == 3) {
+                return [b[0].toFloat(), b[1].toFloat(), b[2].toFloat()];
             }
         }
         return null;

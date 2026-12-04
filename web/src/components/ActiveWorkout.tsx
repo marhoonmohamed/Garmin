@@ -313,6 +313,7 @@ export function ActiveWorkout({
           exercises={exercises}
           multi={picking === 'add'}
           title={picking === 'add' ? 'Add Exercise' : 'Replace Exercise'}
+          replacing={picking === 'add' ? undefined : w.exercises.find((e) => e.id === picking)?.exerciseId}
           onPick={onPick}
           onClose={() => setPicking(null)}
         />

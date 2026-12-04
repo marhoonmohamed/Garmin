@@ -7,7 +7,9 @@ import Toybox.WatchUi;
 class LiftLogApp extends Application.AppBase {
     var api;
     var session;
+    var thumbs;
     var screen = null;      // :home, :workout, :rest, :done
+    var selected = :kg;     // which wheel is active on the set screen
 
     // Rest timer
     var restTotal = 0;      // seconds; 0 = count up
@@ -22,6 +24,7 @@ class LiftLogApp extends Application.AppBase {
         AppBase.initialize();
         api = new Api();
         session = new Session(api);
+        thumbs = new Thumbs();
     }
 
     function onStart(state) {
