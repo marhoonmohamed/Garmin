@@ -212,9 +212,9 @@ class Session {
             }
         }
         if (out.size() == 0) {
-            var me = libEntry(id);
-            if (me != null) {
-                var g = groupEntries(me[5]);
+            var mine = libEntry(id);
+            if (mine != null) {
+                var g = groupEntries(mine[5]);
                 for (var i = 0; i < g.size() && out.size() < 6; i++) {
                     if (!g[i][0].equals(id)) {
                         out.add(g[i]);
