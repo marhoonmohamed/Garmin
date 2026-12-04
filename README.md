@@ -15,7 +15,9 @@ firebase/   Firestore security rules
 1. Go to <https://console.firebase.google.com>, click **Create a project**, and turn Google Analytics off. Stay on the free Spark plan.
 2. **Build > Authentication > Get started**, then enable **Email/Password**.
 3. **Build > Firestore Database > Create database**, choose **production mode** and a nearby region.
-4. **Project settings (gear) > General > Your apps > Web (`</>`)**. Register an app called `lift-log`. Keep the config values it shows: `apiKey`, `authDomain`, `projectId`, `appId`.
+4. **Project settings (gear) > General > Your apps > Web (`</>`)**. Register an app called `lift-log`.
+
+The project is `lift-log-c9537`. Its web config is already in `web/src/firebaseConfig.ts` and `watch/source/Config.mc`.
 
 ## 2. Web app
 
@@ -23,7 +25,6 @@ You need Node.js 20 or newer (`brew install node`).
 
 ```sh
 cd web
-cp .env.example .env        # paste the four values from step 1.4
 npm install
 npm run dev                 # open the printed localhost URL on your Mac
 ```
@@ -34,7 +35,6 @@ Deploy it so the iPhone can open it, and publish the security rules:
 npm install -g firebase-tools
 firebase login
 cd ..                        # repo root
-firebase use --add           # pick your project
 npm --prefix web run build
 firebase deploy --only hosting,firestore:rules
 ```
@@ -48,9 +48,8 @@ firebase deploy --only hosting,firestore:rules
 1. Install [VS Code](https://code.visualstudio.com) and the **Monkey C** extension by Garmin.
 2. Install the [Connect IQ SDK Manager](https://developer.garmin.com/connect-iq/sdk/), sign in with a free Garmin developer account, download the latest SDK and the **Venu 4 45mm** device.
 3. In VS Code, run **Monkey C: Generate a Developer Key** (once).
-4. Copy `watch/source/Config.mc.example` to `watch/source/Config.mc` and paste the same `apiKey` and `projectId`.
-5. Open the `watch` folder in VS Code and run **Monkey C: Run App** to try it in the simulator first. The simulator uses your Mac's internet.
-6. To install on the watch: **Monkey C: Build for Device**, choose Venu 4 45mm, and you get a `.prg` file. Connect the watch by USB, open it with [OpenMTP](https://openmtp.ganeshrvel.com) on the Mac, and copy the `.prg` into `GARMIN/APPS`. Unplug; the app appears as **Lift Log**.
+4. Open the `watch` folder in VS Code and run **Monkey C: Run App** to try it in the simulator first. The simulator uses your Mac's internet.
+5. To install on the watch: **Monkey C: Build for Device**, choose Venu 4 45mm, and you get a `.prg` file. Connect the watch by USB, open it with [OpenMTP](https://openmtp.ganeshrvel.com) on the Mac, and copy the `.prg` into `GARMIN/APPS`. Unplug; the app appears as **Lift Log**.
 
 If the build says the product `venu445mm` is unknown, open `watch/manifest.xml` and pick the Venu 4 45mm id from the SDK Manager's device list.
 

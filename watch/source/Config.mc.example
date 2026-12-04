@@ -1,8 +1,0 @@
-// Copy this file to Config.mc (same folder) and fill in your Firebase values.
-// Firebase console > Project settings > General > Your apps > Web app.
-import Toybox.Lang;
-
-module Config {
-    const API_KEY as String = "PASTE_WEB_API_KEY";
-    const PROJECT_ID as String = "PASTE_PROJECT_ID";
-}

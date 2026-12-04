@@ -3,7 +3,6 @@ web/dist/
 web/.env
 web/.env.local
 watch/bin/
-watch/source/Config.mc
 .DS_Store
 *.prg
 *.iq

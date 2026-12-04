@@ -1,6 +1,7 @@
 // Phase 0 web app: sign in, pair the watch, watch test sets arrive live.
 import './style.css';
 import { initializeApp } from 'firebase/app';
+import { firebaseConfig } from './firebaseConfig';
 import {
   getAuth,
   onAuthStateChanged,
@@ -24,12 +25,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
-const app = initializeApp({
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-});
+const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 // Offline cache in the browser, so logging works without signal.
 const db = initializeFirestore(app, { localCache: persistentLocalCache() });
