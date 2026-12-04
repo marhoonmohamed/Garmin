@@ -373,3 +373,48 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .pills button.on, .tick.on, .small-btn, button:not([class]) { color: #fff; }
 .chart .dot { stroke: var(--bg); }
 .log-grid.done { --accent: var(--done-tick); }
+
+/* Save Workout */
+.save-title { display: flex; align-items: center; gap: 8px; }
+.save-title input { background: transparent; border: 0; font-size: 26px; font-weight: 600; padding: 4px 0; }
+.clear-btn { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: #3a3a3c; color: #fff; font-size: 14px; flex: none; }
+.save-notes { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 0 14px; font-size: 18px; min-height: 50px; }
+.save-stats { padding: 6px 0 14px; border-bottom: 1px solid var(--line); gap: 0; justify-content: space-between; padding-right: 60px; }
+.save-row { flex-direction: row; align-items: center; gap: 14px; color: var(--text); font-size: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.save-row input[type='datetime-local'] { width: auto; background: transparent; color: var(--muted); text-align: right; padding: 0; border: 0; font-size: 16px; }
+.switch { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.discard-link { background: none; color: var(--danger); font-size: 18px; padding: 18px 0; }
+
+/* Nice work! */
+.celebrate {
+  position: fixed; inset: 0; z-index: 70; background: #000; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 40px) 0 calc(env(safe-area-inset-bottom) + 20px);
+}
+.celebrate h1 { font-size: 34px; }
+.celebrate > p { margin: 0 0 18px; font-size: 18px; }
+.card-track { display: flex; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; flex: 1; max-height: 460px; }
+.card-track::-webkit-scrollbar { display: none; }
+.share-card {
+  flex: 0 0 calc(100% - 32px); margin: 0 16px; scroll-snap-align: center; border-radius: 28px; padding: 28px 26px;
+  background: radial-gradient(120% 90% at 100% 0%, #3a1d1d 0%, #0a0f24 55%); border: 1px solid #1d2440;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden;
+}
+.share-card h2 { font-size: 30px; }
+.share-card p { font-size: 17px; margin: 0; }
+.big-emoji { font-size: 64px; line-height: 1; }
+.big-num { font-size: 96px; font-weight: 800; line-height: 1; }
+.card-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
+.card-stats > div { display: flex; flex-direction: column; }
+.card-stats span { color: var(--muted); font-size: 14px; }
+.card-stats b { font-size: 22px; font-weight: 600; }
+.card-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 16px; }
+.card-list li { display: flex; flex-direction: column; }
+.gold { color: #ffcc00; font-size: 14px; }
+.dots { display: flex; gap: 10px; margin: 14px 0; }
+.dots span { width: 9px; height: 9px; border-radius: 50%; background: #555; }
+.dots span.on { background: var(--accent); }
+.celebrate .done-btn { width: calc(100% - 32px); padding: 16px; font-size: 20px; border-radius: 16px; margin-top: auto; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -20px; width: 9px; height: 16px; border-radius: 2px; animation: fall linear 2 forwards; opacity: 0.9; }
+@keyframes fall { to { top: 105%; transform: rotate(540deg) translateX(30px); } }

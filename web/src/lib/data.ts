@@ -62,16 +62,18 @@ export async function loadActive(uid: string): Promise<Workout | null> {
 export const saveActive = (uid: string, w: Workout | null) =>
   w ? setDoc(activeDoc(uid), clean(w)) : deleteDoc(activeDoc(uid));
 
-export async function finishWorkout(uid: string, w: Workout) {
+/** Saves a finished workout. Writes go to the local cache at once and sync later, so this never waits on the network. */
+export function finishWorkout(uid: string, w: Workout) {
   const done: Workout = {
     ...w,
-    endedAt: Date.now(),
+    endedAt: w.endedAt ?? Date.now(),
     exercises: w.exercises
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }))
       .filter((e) => e.sets.length > 0),
   };
-  await addDoc(userCol(uid, 'workouts'), clean(done));
-  await saveActive(uid, null);
+  addDoc(userCol(uid, 'workouts'), clean(done)).catch(console.error);
+  saveActive(uid, null).catch(console.error);
+  return done;
 }
 
 /** Sets from the most recent finished workout that included this exercise. */

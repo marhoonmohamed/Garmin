@@ -5,6 +5,7 @@ import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
+import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
 import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
@@ -28,12 +29,14 @@ export function ActiveWorkout({
   visible: boolean;
   onOpen: () => void;
 }) {
-  const { uid, history, exercises, muscleOf, exerciseById } = useData();
+  const { uid, history, exercises, muscleOf, exerciseById, routines } = useData();
   const nav = useNav();
   const [picking, setPicking] = useState<'add' | string | null>(null); // string = id to replace
   const [rest, setRest] = useState<Rest | null>(null);
   const [settings, setSettings] = useState(false);
   const [rpeOn, setRpeOn] = useState(() => localStorage.getItem(RPE_KEY) === '1');
+  const [saving, setSaving] = useState(false);
+  const [celebrating, setCelebrating] = useState<Workout | null>(null);
   const [setMenu, setSetMenu] = useState<SetMenuState | null>(null);
   const [notesOpen, setNotesOpen] = useState<Record<string, boolean>>({});
   const [, tick] = useState(0);
@@ -51,6 +54,7 @@ export function ActiveWorkout({
     return () => clearInterval(t);
   }, [w]);
 
+  if (celebrating) return <Celebration w={celebrating} onDone={() => setCelebrating(null)} />;
   if (!w) return null;
   const restBar = rest && <RestTimer rest={rest} onChange={setRest} />;
 
@@ -93,15 +97,13 @@ export function ActiveWorkout({
     else if (picking) setEx(picking, (old) => ({ ...fromLibrary(picked[0]), id: old.id, restSeconds: old.restSeconds, note: old.note }));
     setPicking(null);
   };
-  const finish = async () => {
+  const finish = () => {
     if (doneSets(w) === 0) {
       alert('Tick ✓ at least one set before finishing, or use Discard Workout.');
       return;
     }
     if (w.exercises.some((e) => e.sets.some((s) => !s.done)) && !confirm('Some sets are not ticked. Finish anyway? Unticked sets are not saved.')) return;
-    await finishWorkout(uid, w);
-    setRest(null);
-    update(null);
+    setSaving(true);
   };
 
   return (
@@ -323,6 +325,26 @@ export function ActiveWorkout({
             <span>🏆 {toast.text}</span>
           </div>
         </div>
+      )}
+      {saving && (
+        <SaveWorkout
+          w={w}
+          onBack={() => setSaving(false)}
+          onDiscard={() => {
+            setSaving(false);
+            setRest(null);
+            update(null);
+          }}
+          onSave={(final, updRoutine) => {
+            const done = finishWorkout(uid, final);
+            const r = routines?.find((x) => x.id === final.routineId);
+            if (updRoutine && r) updateRoutineFrom(uid, r, final).catch(console.error);
+            setSaving(false);
+            setRest(null);
+            update(null);
+            setCelebrating(done);
+          }}
+        />
       )}
       {setMenu && <SetKindSheet menu={setMenu} onClose={() => setSetMenu(null)} />}
       {restBar}
