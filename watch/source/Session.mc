@@ -634,7 +634,7 @@ class Session {
             return;
         }
         _outboxBusy = true;
-        var item = o[0];
+        var item = o[0] as Dictionary;
         var writes = [{"update" => {"name" => Api.docName(Api.userPath("workouts/" + item["id"])), "fields" => Fs.encFields(item["w"])}}];
         if (w == null) {
             writes.add({"delete" => Api.docName(Api.userPath("state/active"))});

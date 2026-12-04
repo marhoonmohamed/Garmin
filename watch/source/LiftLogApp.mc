@@ -78,7 +78,7 @@ class LiftLogApp extends Application.AppBase {
 
     // ---- Once a second ------------------------------------------------------------
 
-    function onTick() {
+    function onTick() as Void {
         _ticks += 1;
         if (screen == :rest && restTotal > 0 && Time.now().value() >= _restEnd) {
             stopRest();
