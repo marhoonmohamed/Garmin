@@ -675,12 +675,7 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         }
         var which = inWheel(xy[0], xy[1]);
         if (which != null && s.curSet() != null) {
-            if (app.selected == which) {
-                openValuePicker(which == :kg);
-            } else {
-                app.selected = which;
-                WatchUi.requestUpdate();
-            }
+            wheelTap(which);
             return true;
         }
         if (xy[1] > h * 0.68) {
@@ -689,11 +684,28 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
             } else if (xy[0] > w * 0.65) {
                 s.nextSet();
             } else {
-                return onSelect();
+                tick();
             }
             WatchUi.requestUpdate();
         }
         return true;
+    }
+
+    // First tap selects a box, a second tap opens the exact-number picker.
+    private var _lastWheelTap = 0;
+    private function wheelTap(which) {
+        var now = System.getTimer();
+        if (now - _lastWheelTap < 400) {
+            return; // same touch reported twice
+        }
+        _lastWheelTap = now;
+        var app = getApp();
+        if (app.selected == which) {
+            openValuePicker(which == :kg);
+        } else {
+            app.selected = which;
+            WatchUi.requestUpdate();
+        }
     }
 
     // Drag a wheel up or down to change kg or reps.
@@ -720,6 +732,8 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         if (t == WatchUi.DRAG_TYPE_STOP) {
             if (_dragged) {
                 s.commitEdit();
+            } else {
+                wheelTap(_drag);
             }
             _drag = null;
             WatchUi.requestUpdate();
@@ -757,8 +771,21 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Start button: tick the set
+    // Only the top (Start) button ticks a set; screen taps use the ✓ button,
+    // so touching a box never completes the set by accident.
     function onSelect() {
+        return true;
+    }
+
+    function onKey(evt) {
+        if (evt.getKey() == WatchUi.KEY_ENTER) {
+            tick();
+            return true;
+        }
+        return BehaviorDelegate.onKey(evt);
+    }
+
+    function tick() {
         var s = getApp().session;
         if (s.w == null) {
             goHome();
@@ -1195,7 +1222,7 @@ class RestView extends WatchUi.View {
             text(dc, w / 2, h * 0.135, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, "NEW RECORD");
             text(dc, w / 2, h * 0.195, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, label);
         } else {
-            text(dc, w / 2, h * 0.17, Graphics.FONT_SMALL, C.GREEN, "Set done");
+            text(dc, w / 2, h * 0.17, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clockText());
         }
         var left = app.restLeft();
         if (app.restTotal > 0) {
@@ -1212,13 +1239,13 @@ class RestView extends WatchUi.View {
             }
             dc.setPenWidth(1);
         } else {
-            text(dc, w / 2, h * 0.33, Graphics.FONT_XTINY, C.GRAY, "Resting");
+            text(dc, w / 2, h * 0.33, Graphics.FONT_XTINY, C.GRAY, "Rest");
             text(dc, w / 2, h * 0.45, Graphics.FONT_NUMBER_MEDIUM, Graphics.COLOR_WHITE, fmtTime(-left));
         }
         var e = s.curEx();
         var set = s.curSet();
         if (e != null && set != null && set["done"] != true) {
-            text(dc, w / 2, h * 0.6, Graphics.FONT_XTINY, C.GRAY, "Next: " + e["name"]);
+            drawFit(dc, w / 2, h * 0.6, "Next: " + e["name"], w * 0.78, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
             text(dc, w / 2, h * 0.665, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, fmtKg(set["kg"]) + " kg x " + (set["reps"] == null ? "--" : set["reps"]));
         }
         if (app.restTotal > 0) {
