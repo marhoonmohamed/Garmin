@@ -1,22 +1,112 @@
 import Toybox.Application;
 import Toybox.Lang;
+import Toybox.Time;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class LiftLogApp extends Application.AppBase {
-    var client as FirebaseClient;
+    var api;
+    var session;
+    var screen = null;      // :home, :workout, :rest, :done
+
+    // Rest timer
+    var restTotal = 0;      // seconds; 0 = count up
+    var restPrs = null;
+    private var _restStart = 0;
+    private var _restEnd = 0;
+
+    private var _timer = null;
+    private var _ticks = 0;
 
     function initialize() {
         AppBase.initialize();
-        client = new FirebaseClient();
+        api = new Api();
+        session = new Session(api);
     }
 
-    function getInitialView() as [Views] or [Views, InputDelegates] {
-        if (FirebaseClient.isPaired()) {
-            var main = new MainView();
-            return [main, new MainDelegate(main)];
+    function onStart(state) {
+        _timer = new Timer.Timer();
+        _timer.start(method(:onTick), 1000, true);
+    }
+
+    function onStop(state) {
+        if (_timer != null) {
+            _timer.stop();
+        }
+    }
+
+    function getInitialView() {
+        if (Api.isPaired()) {
+            var home = new HomeView();
+            return [home, new HomeDelegate(home)];
         }
         var pair = new PairView();
         return [pair, new PairDelegate(pair)];
+    }
+
+    // ---- Rest ----------------------------------------------------------------
+
+    function startRest(seconds, prs) {
+        restTotal = seconds == null ? 0 : seconds;
+        restPrs = prs;
+        _restStart = Time.now().value();
+        _restEnd = _restStart + restTotal;
+    }
+
+    function stopRest() {
+        restTotal = 0;
+        _restEnd = 0;
+        restPrs = null;
+    }
+
+    function addRest(sec) {
+        _restEnd += sec;
+        if (_restEnd - Time.now().value() > restTotal) {
+            restTotal = _restEnd - Time.now().value();
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // Seconds left (negative = seconds since the rest started, when counting up).
+    function restLeft() {
+        if (restTotal > 0) {
+            var l = _restEnd - Time.now().value();
+            return l < 0 ? 0 : l;
+        }
+        return _restStart - Time.now().value();
+    }
+
+    // ---- Once a second ------------------------------------------------------------
+
+    function onTick() {
+        _ticks += 1;
+        if (screen == :rest && restTotal > 0 && Time.now().value() >= _restEnd) {
+            stopRest();
+            vibrate(400, 3);
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
+        // The phone finished or discarded the workout.
+        if (screen == :workout && session.w == null) {
+            screen = null;
+            goHome();
+            return;
+        }
+        if (Api.isPaired() && _ticks % 15 == 0) {
+            session.retry();
+            if (session.w != null || screen == :home) {
+                session.pull(method(:onPulled));
+            }
+        }
+        if (screen != null) {
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function onPulled(result) {
+        if (result == :ended) {
+            vibrate(200, 1);
+        }
+        WatchUi.requestUpdate();
     }
 }
 

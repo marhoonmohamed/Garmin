@@ -204,6 +204,7 @@ export function useActive(uid: string) {
     [uid],
   );
   const update = (next: Workout | null) => {
+    if (next) next = { ...next, updatedAt: Date.now() };
     setW(next);
     pending.current = true;
     clearTimeout(timer.current);
@@ -216,4 +217,45 @@ export function useActive(uid: string) {
     }, 400);
   };
   return { w, update };
+}
+
+/**
+ * A compact copy of the routines for the watch (users/{uid}/state/watch): each set's
+ * planned kg/reps (routine target, else last time) and the exercise's records.
+ * Written only when it changes.
+ */
+export function syncWatchPayload(uid: string, routines: Routine[], history: Workout[]) {
+  const best = (id: string) => {
+    let b: number[] | null = null;
+    for (const w of history)
+      for (const e of w.exercises)
+        if (e.exerciseId === id)
+          for (const s of e.sets) {
+            if (s.kind === 'warmup' || !s.reps || s.kg == null) continue;
+            const c = [s.kg, Math.round(e1rm(s.kg, s.reps) * 10) / 10, s.kg * s.reps];
+            b = b ? b.map((x, i) => Math.max(x, c[i])) : c;
+          }
+    return b;
+  };
+  const payload = {
+    routines: routines.map((r) => ({
+      id: r.id,
+      name: r.name,
+      ex: r.exercises.map((e) => {
+        const prev = previousSets(history, e.exerciseId);
+        return {
+          e: e.exerciseId,
+          n: e.name,
+          r: e.restSeconds,
+          s: e.sets.map((s, i) => ({ k: s.kind, w: s.kg ?? prev[i]?.kg ?? null, r: s.reps ?? prev[i]?.reps ?? null })),
+          b: best(e.exerciseId),
+        };
+      }),
+    })),
+  };
+  const json = JSON.stringify(payload);
+  const key = `liftlog.watch.${uid}`;
+  if (localStorage.getItem(key) === json) return;
+  localStorage.setItem(key, json);
+  setDoc(doc(db, 'users', uid, 'state', 'watch'), { ...payload, updatedAt: Date.now() }).catch(() => localStorage.removeItem(key));
 }

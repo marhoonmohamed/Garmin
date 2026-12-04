@@ -1,6 +1,6 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { useExercises, useHistory, useRoutines } from '../lib/data';
+import { syncWatchPayload, useExercises, useHistory, useRoutines } from '../lib/data';
 import { computeRecords } from '../lib/stats';
 import type { Exercise, Muscle, Routine, Workout } from '../lib/types';
 
@@ -29,6 +29,10 @@ export function DataProvider({ user, children }: { user: User; children: ReactNo
   const exKey = exercises.map((e) => e.id).join();
   const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exKey]); // eslint-disable-line
   const muscleOf = useMemo(() => new Map(exercises.map((e) => [e.id, e.muscle])), [exKey]); // eslint-disable-line
+  // Keep the watch's copy of the routines up to date.
+  useEffect(() => {
+    if (routines && history) syncWatchPayload(uid, routines, history);
+  }, [uid, routines, history]);
   const name = user.displayName || (user.email ?? 'me').split('@')[0];
   return (
     <Ctx.Provider value={{ user, uid, name, history, exercises, routines, records, muscleOf, exerciseById }}>{children}</Ctx.Provider>

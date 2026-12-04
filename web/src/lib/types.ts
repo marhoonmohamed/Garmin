@@ -53,6 +53,8 @@ export interface Workout {
   source: 'web' | 'watch';
   /** Set when the workout was started from a routine. */
   routineId?: string;
+  /** Last change (ms), so the phone and watch can tell which copy is newer. */
+  updatedAt?: number;
   exercises: WExercise[];
 }
 

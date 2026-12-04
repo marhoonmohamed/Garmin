@@ -1,0 +1,663 @@
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.Time;
+
+// The workout in progress. Same shape as the web app's Workout, kept in
+// Application.Storage ("active") and mirrored to users/{uid}/state/active so
+// the phone shows it live. Finished workouts wait in "outbox" until saved.
+class Session {
+    var w = null;          // Dictionary or null
+    var ei = 0;            // current exercise index
+    var si = 0;            // current set index
+    var recorder;
+    var lastResult = "";   // short status for the screen
+
+    private var _api;
+    private var _dirty = false;
+    private var _pushing = false;
+    private var _again = false;
+    private var _synced = false; // the server has seen this workout at least once
+    private var _pullCb = null;
+    private var _payloadCb = null;
+    private var _outboxBusy = false;
+
+    function initialize(api) {
+        _api = api;
+        recorder = new Recorder();
+        w = Application.Storage.getValue("active");
+        var p = Application.Storage.getValue("ptr");
+        if (p != null) {
+            ei = p[0];
+            si = p[1];
+            _synced = p.size() > 2 ? p[2] : false;
+        }
+        _dirty = Application.Storage.getValue("dirty") == true;
+        clampPtr();
+    }
+
+    // ---- Time and ids ------------------------------------------------------
+
+    static function nowMs() {
+        return Time.now().value().toLong() * 1000l;
+    }
+
+    static function newId(len) {
+        var chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        var s = "";
+        for (var i = 0; i < len; i++) {
+            var n = Math.rand() % chars.length();
+            if (n < 0) {
+                n = -n;
+            }
+            s += chars.substring(n, n + 1);
+        }
+        return s;
+    }
+
+    // ---- Payload (routines from the web app) -----------------------------------
+
+    function payload() {
+        return Application.Storage.getValue("payload");
+    }
+
+    function routines() {
+        var p = payload();
+        return p == null || p["routines"] == null ? [] : p["routines"];
+    }
+
+    // cb.invoke(ok)
+    function fetchPayload(cb) {
+        _payloadCb = cb;
+        _api.getDoc(Api.userPath("state/watch"), method(:onPayload));
+    }
+
+    function onPayload(code, data) {
+        var ok = code == 200 && data instanceof Dictionary;
+        if (ok) {
+            Application.Storage.setValue("payload", Fs.decFields(data["fields"]));
+        }
+        if (_payloadCb != null) {
+            _payloadCb.invoke(ok);
+        }
+    }
+
+    // ---- Starting ----------------------------------------------------------------
+
+    function startRoutine(r) {
+        var exs = [];
+        var list = r["ex"];
+        for (var i = 0; i < list.size(); i++) {
+            var e = list[i];
+            var sets = [];
+            for (var j = 0; j < e["s"].size(); j++) {
+                var s = e["s"][j];
+                sets.add({
+                    "id" => newId(8),
+                    "kind" => s["k"] == null ? "normal" : s["k"],
+                    "kg" => Fs.num(s["w"]),
+                    "reps" => s["r"],
+                    "rpe" => null,
+                    "done" => false
+                });
+            }
+            exs.add({
+                "id" => newId(8),
+                "exerciseId" => e["e"],
+                "name" => e["n"],
+                "note" => "",
+                "restSeconds" => e["r"] == null ? 0 : e["r"],
+                "sets" => sets
+            });
+        }
+        w = {
+            "name" => r["name"],
+            "startedAt" => nowMs(),
+            "notes" => "",
+            "source" => "watch",
+            "routineId" => r["id"],
+            "exercises" => exs
+        };
+        ei = 0;
+        si = 0;
+        _synced = false;
+        recorder.start();
+        changed();
+    }
+
+    // Takes over a workout that was started on the phone.
+    function adopt(remote) {
+        w = remote;
+        ei = 0;
+        si = 0;
+        _synced = true;
+        // Jump to the first set that isn't done yet.
+        var exs = w["exercises"];
+        for (var i = 0; i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            for (var j = 0; j < sets.size(); j++) {
+                if (sets[j]["done"] != true) {
+                    ei = i;
+                    si = j;
+                    i = exs.size();
+                    break;
+                }
+            }
+        }
+        recorder.start();
+        persist();
+    }
+
+    // ---- Reading the current position ------------------------------------------
+
+    function exercises() {
+        return w == null ? [] : w["exercises"];
+    }
+
+    function curEx() {
+        var exs = exercises();
+        return ei < exs.size() ? exs[ei] : null;
+    }
+
+    function curSet() {
+        var e = curEx();
+        return e != null && si < e["sets"].size() ? e["sets"][si] : null;
+    }
+
+    function setNumberLabel() {
+        var e = curEx();
+        if (e == null) {
+            return "";
+        }
+        var s = e["sets"][si];
+        if (s["kind"].equals("warmup")) {
+            return "Warm-up";
+        }
+        var n = 0;
+        var total = 0;
+        for (var j = 0; j < e["sets"].size(); j++) {
+            if (!e["sets"][j]["kind"].equals("warmup")) {
+                total += 1;
+                if (j <= si) {
+                    n += 1;
+                }
+            }
+        }
+        var label = "Set " + n + " of " + total;
+        if (s["kind"].equals("drop")) {
+            label += " - Drop";
+        } else if (s["kind"].equals("failure")) {
+            label += " - Failure";
+        }
+        return label;
+    }
+
+    function doneCount() {
+        var n = 0;
+        var exs = exercises();
+        for (var i = 0; i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            for (var j = 0; j < sets.size(); j++) {
+                if (sets[j]["done"] == true) {
+                    n += 1;
+                }
+            }
+        }
+        return n;
+    }
+
+    function volume() {
+        var v = 0.0;
+        var exs = exercises();
+        for (var i = 0; i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            for (var j = 0; j < sets.size(); j++) {
+                var s = sets[j];
+                if (s["done"] == true && s["kg"] != null && s["reps"] != null) {
+                    v += s["kg"].toFloat() * s["reps"];
+                }
+            }
+        }
+        return v;
+    }
+
+    function elapsedSec() {
+        if (w == null) {
+            return 0;
+        }
+        return ((nowMs() - w["startedAt"].toLong()) / 1000l).toNumber();
+    }
+
+    // ---- Moving around -------------------------------------------------------------
+
+    function clampPtr() {
+        var exs = exercises();
+        if (ei >= exs.size()) {
+            ei = exs.size() == 0 ? 0 : exs.size() - 1;
+        }
+        if (ei < 0) {
+            ei = 0;
+        }
+        var e = curEx();
+        var n = e == null ? 0 : e["sets"].size();
+        if (si >= n) {
+            si = n == 0 ? 0 : n - 1;
+        }
+        if (si < 0) {
+            si = 0;
+        }
+    }
+
+    function nextSet() {
+        var e = curEx();
+        if (e == null) {
+            return;
+        }
+        if (si < e["sets"].size() - 1) {
+            si += 1;
+        } else if (ei < exercises().size() - 1) {
+            ei += 1;
+            si = 0;
+        }
+        savePtr();
+    }
+
+    function prevSet() {
+        if (si > 0) {
+            si -= 1;
+        } else if (ei > 0) {
+            ei -= 1;
+            si = curEx()["sets"].size() - 1;
+        }
+        clampPtr();
+        savePtr();
+    }
+
+    function nextExercise() {
+        if (ei < exercises().size() - 1) {
+            ei += 1;
+            si = firstOpen(curEx());
+        }
+        savePtr();
+    }
+
+    function prevExercise() {
+        if (ei > 0) {
+            ei -= 1;
+            si = firstOpen(curEx());
+        }
+        savePtr();
+    }
+
+    function goToExercise(i) {
+        if (i >= 0 && i < exercises().size()) {
+            ei = i;
+            si = firstOpen(curEx());
+            savePtr();
+        }
+    }
+
+    private function firstOpen(e) {
+        var sets = e["sets"];
+        for (var j = 0; j < sets.size(); j++) {
+            if (sets[j]["done"] != true) {
+                return j;
+            }
+        }
+        return 0;
+    }
+
+    // After a set is done, go to the next set that isn't done.
+    private function advance() {
+        var exs = exercises();
+        for (var i = ei; i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            for (var j = (i == ei ? si + 1 : 0); j < sets.size(); j++) {
+                if (sets[j]["done"] != true) {
+                    ei = i;
+                    si = j;
+                    return;
+                }
+            }
+        }
+    }
+
+    function allDone() {
+        var exs = exercises();
+        for (var i = 0; i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            for (var j = 0; j < sets.size(); j++) {
+                if (sets[j]["done"] != true) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // ---- Changing sets ---------------------------------------------------------------
+
+    // Marks the current set done. Returns the records it beat (Array of Strings).
+    function completeSet() {
+        var e = curEx();
+        var s = curSet();
+        if (s == null) {
+            return [];
+        }
+        var prs = [];
+        if (s["done"] != true) {
+            prs = checkRecords(e, s);
+            s["done"] = true;
+            if (prs.size() > 0) {
+                s["prs"] = prs;
+            }
+            recorder.lap(s["kg"], s["reps"]);
+            advance();
+        } else {
+            s["done"] = false;
+            s.remove("prs");
+        }
+        changed();
+        return prs;
+    }
+
+    private function checkRecords(e, s) {
+        var out = [];
+        if (s["kind"].equals("warmup") || s["kg"] == null || s["reps"] == null || s["reps"] == 0) {
+            return out;
+        }
+        var kg = s["kg"].toFloat();
+        var reps = s["reps"];
+        var best = bestsFor(e["exerciseId"]);
+        // Include sets already done today.
+        var sets = e["sets"];
+        for (var j = 0; j < sets.size(); j++) {
+            var x = sets[j];
+            if (x["done"] == true && x["kg"] != null && x["reps"] != null && !x["kind"].equals("warmup")) {
+                var c = [x["kg"].toFloat(), orm(x["kg"].toFloat(), x["reps"]), x["kg"].toFloat() * x["reps"]];
+                best = best == null ? c : [max(best[0], c[0]), max(best[1], c[1]), max(best[2], c[2])];
+            }
+        }
+        if (best == null) {
+            return out; // first time doing this exercise
+        }
+        if (kg > best[0]) {
+            out.add("Weight");
+        }
+        if (orm(kg, reps) > best[1] + 0.01) {
+            out.add("1RM");
+        }
+        if (kg * reps > best[2]) {
+            out.add("Volume");
+        }
+        return out;
+    }
+
+    private function bestsFor(exerciseId) {
+        var rs = routines();
+        for (var i = 0; i < rs.size(); i++) {
+            var ex = rs[i]["ex"];
+            for (var j = 0; j < ex.size(); j++) {
+                if (ex[j]["e"].equals(exerciseId) && ex[j]["b"] != null) {
+                    var b = ex[j]["b"];
+                    return [b[0].toFloat(), b[1].toFloat(), b[2].toFloat()];
+                }
+            }
+        }
+        return null;
+    }
+
+    static function orm(kg, reps) {
+        return reps <= 1 ? kg : kg * (1 + reps / 30.0);
+    }
+
+    private static function max(a, b) {
+        return a > b ? a : b;
+    }
+
+    function setKg(v) {
+        var s = curSet();
+        if (s != null) {
+            s["kg"] = v;
+            changed();
+        }
+    }
+
+    function setReps(v) {
+        var s = curSet();
+        if (s != null) {
+            s["reps"] = v;
+            changed();
+        }
+    }
+
+    function addSet() {
+        var e = curEx();
+        if (e == null) {
+            return;
+        }
+        var last = e["sets"].size() > 0 ? e["sets"][e["sets"].size() - 1] : null;
+        e["sets"].add({
+            "id" => newId(8),
+            "kind" => "normal",
+            "kg" => last == null ? null : last["kg"],
+            "reps" => last == null ? null : last["reps"],
+            "rpe" => null,
+            "done" => false
+        });
+        si = e["sets"].size() - 1;
+        changed();
+    }
+
+    function removeSet() {
+        var e = curEx();
+        if (e == null || e["sets"].size() <= 1) {
+            return;
+        }
+        var sets = e["sets"];
+        var out = [];
+        for (var j = 0; j < sets.size(); j++) {
+            if (j != si) {
+                out.add(sets[j]);
+            }
+        }
+        e["sets"] = out;
+        clampPtr();
+        changed();
+    }
+
+    // ---- Saving and syncing ------------------------------------------------------------
+
+    function changed() {
+        if (w != null) {
+            w["updatedAt"] = nowMs();
+        }
+        _dirty = true;
+        persist();
+        push();
+    }
+
+    private function persist() {
+        Application.Storage.setValue("active", w);
+        savePtr();
+        Application.Storage.setValue("dirty", _dirty);
+    }
+
+    private function savePtr() {
+        Application.Storage.setValue("ptr", [ei, si, _synced]);
+    }
+
+    function isDirty() {
+        return _dirty;
+    }
+
+    function push() {
+        if (w == null) {
+            return;
+        }
+        if (_pushing) {
+            _again = true;
+            return;
+        }
+        _pushing = true;
+        _again = false;
+        _api.commit([{"update" => {"name" => Api.docName(Api.userPath("state/active")), "fields" => Fs.encFields(w)}}], method(:onPushed));
+    }
+
+    function onPushed(code, data) {
+        _pushing = false;
+        if (code == 200) {
+            _synced = true;
+            if (!_again) {
+                _dirty = false;
+            }
+            Application.Storage.setValue("dirty", _dirty);
+            savePtr();
+            lastResult = "Synced";
+        } else {
+            lastResult = code < 0 ? "Phone not connected" : "Sync error " + code;
+        }
+        if (_again && w != null) {
+            push();
+        }
+    }
+
+    // Checks the phone's copy. cb.invoke(result) with :none, :updated, :ended or :error.
+    function pull(cb) {
+        _pullCb = cb;
+        _api.getDoc(Api.userPath("state/active"), method(:onPulled));
+    }
+
+    function onPulled(code, data) {
+        var result = :none;
+        if (code == 200 && data instanceof Dictionary) {
+            var remote = Fs.decFields(data["fields"]);
+            if (w == null) {
+                result = :found;
+                Application.Storage.setValue("remoteActive", remote);
+            } else if (!_dirty && !_pushing && remote["updatedAt"] != null &&
+                       (w["updatedAt"] == null || remote["updatedAt"].toLong() > w["updatedAt"].toLong())) {
+                w = remote;
+                clampPtr();
+                persist();
+                result = :updated;
+            }
+        } else if (code == 404) {
+            Application.Storage.deleteValue("remoteActive");
+            if (w != null && _synced && !_dirty && !_pushing) {
+                // Finished or discarded on the phone.
+                recorder.save();
+                clearLocal();
+                result = :ended;
+            }
+        } else {
+            result = :error;
+        }
+        if (_pullCb != null) {
+            _pullCb.invoke(result);
+        }
+    }
+
+    function remoteActive() {
+        return Application.Storage.getValue("remoteActive");
+    }
+
+    // Saves the workout: to Garmin (activity) and to Firestore (history).
+    function finish() {
+        if (w == null) {
+            return;
+        }
+        var exs = w["exercises"];
+        var keep = [];
+        for (var i = 0; i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            var done = [];
+            for (var j = 0; j < sets.size(); j++) {
+                if (sets[j]["done"] == true) {
+                    done.add(sets[j]);
+                }
+            }
+            if (done.size() > 0) {
+                var e = exs[i];
+                e["sets"] = done;
+                keep.add(e);
+            }
+        }
+        w["exercises"] = keep;
+        w["endedAt"] = nowMs();
+        w["updatedAt"] = w["endedAt"];
+        recorder.save();
+        if (keep.size() > 0) {
+            var outbox = Application.Storage.getValue("outbox");
+            if (outbox == null) {
+                outbox = [];
+            }
+            outbox.add({"id" => newId(20), "w" => w});
+            Application.Storage.setValue("outbox", outbox);
+        } else {
+            discardRemote();
+        }
+        clearLocal();
+        flushOutbox();
+    }
+
+    function discard() {
+        recorder.discard();
+        discardRemote();
+        clearLocal();
+    }
+
+    private function discardRemote() {
+        _api.commit([{"delete" => Api.docName(Api.userPath("state/active"))}], null);
+    }
+
+    private function clearLocal() {
+        w = null;
+        ei = 0;
+        si = 0;
+        _dirty = false;
+        _synced = false;
+        Application.Storage.deleteValue("active");
+        Application.Storage.deleteValue("ptr");
+        Application.Storage.deleteValue("dirty");
+    }
+
+    function outboxCount() {
+        var o = Application.Storage.getValue("outbox");
+        return o == null ? 0 : o.size();
+    }
+
+    // Sends finished workouts one by one; each also clears the phone's "in progress".
+    function flushOutbox() {
+        var o = Application.Storage.getValue("outbox");
+        if (_outboxBusy || o == null || o.size() == 0) {
+            return;
+        }
+        _outboxBusy = true;
+        var item = o[0];
+        var writes = [{"update" => {"name" => Api.docName(Api.userPath("workouts/" + item["id"])), "fields" => Fs.encFields(item["w"])}}];
+        if (w == null) {
+            writes.add({"delete" => Api.docName(Api.userPath("state/active"))});
+        }
+        _api.commit(writes, method(:onOutboxSent));
+    }
+
+    function onOutboxSent(code, data) {
+        _outboxBusy = false;
+        if (code == 200) {
+            var o = Application.Storage.getValue("outbox");
+            if (o != null && o.size() > 0) {
+                Application.Storage.setValue("outbox", o.slice(1, null));
+            }
+            flushOutbox();
+        }
+    }
+
+    // Called by a timer: retries anything that didn't go through.
+    function retry() {
+        if (_dirty && !_pushing) {
+            push();
+        }
+        flushOutbox();
+    }
+}
