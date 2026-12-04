@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { exImage } from '../lib/howto';
 import { IconBack, IconMore } from './icons';
 import { useNav } from './nav';
 
@@ -68,9 +69,17 @@ export function MoreMenu({ title, items, vertical }: { title?: string; items: Sh
   );
 }
 
-/** Round badge standing in for an exercise picture: the first letters of its muscle. */
-export function ExThumb({ muscle }: { muscle?: string }) {
-  return <span className="ex-thumb">{(muscle ?? '?').slice(0, 2)}</span>;
+/** Round exercise picture; falls back to the muscle's first letters. */
+export function ExThumb({ id, muscle, size }: { id: string; muscle?: string; size?: number }) {
+  const src = exImage(id);
+  const style = size ? { width: size, height: size } : undefined;
+  return src ? (
+    <img className="ex-thumb" src={src} alt="" loading="lazy" style={style} />
+  ) : (
+    <span className="ex-thumb" style={style}>
+      {(muscle ?? '?').slice(0, 2)}
+    </span>
+  );
 }
 
 export function Avatar({ name }: { name: string }) {

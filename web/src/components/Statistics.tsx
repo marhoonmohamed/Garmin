@@ -71,7 +71,7 @@ export function Statistics() {
         const ex = exerciseById.get(id);
         return (
           <div key={id} className="list-row" onClick={() => ex && nav.push({ kind: 'exercise', exercise: ex })}>
-            <ExThumb muscle={muscleOf.get(id)} />
+            <ExThumb id={id} muscle={muscleOf.get(id)} />
             <span className="grow">{ex?.name ?? id}</span>
             <span className="muted small">{n} workouts</span>
           </div>

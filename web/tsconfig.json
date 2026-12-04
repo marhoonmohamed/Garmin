@@ -9,6 +9,7 @@
       "DOM.Iterable"
     ],
     "strict": true,
+    "resolveJsonModule": true,
     "noEmit": true,
     "skipLibCheck": true,
     "types": [

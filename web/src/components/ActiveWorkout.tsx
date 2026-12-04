@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { doneSets, finishWorkout, fmtKg, formatDuration, previousSets, uid4, volume } from '../lib/data';
-import { num } from '../lib/stats';
+import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, uid4, volume } from '../lib/data';
+import { bestFor, num, type PR } from '../lib/stats';
+import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
@@ -35,6 +36,13 @@ export function ActiveWorkout({
   const [rpeOn, setRpeOn] = useState(() => localStorage.getItem(RPE_KEY) === '1');
   const [notesOpen, setNotesOpen] = useState<Record<string, boolean>>({});
   const [, tick] = useState(0);
+  const [toast, setToast] = useState<{ exerciseId: string; name: string; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   useEffect(() => {
     if (!w) return;
@@ -60,7 +68,7 @@ export function ActiveWorkout({
           </span>
           <span className="accent">Open</span>
         </button>
-        {restBar}
+        <div className="lifted">{restBar}</div>
       </>
     );
 
@@ -137,7 +145,7 @@ export function ActiveWorkout({
           <section key={ex.id} className="ex-block">
             <div className="ex-head">
               <div className="ex-name" onClick={() => lib && nav.push({ kind: 'exercise', exercise: lib })}>
-                <ExThumb muscle={muscleOf.get(ex.exerciseId)} />
+                <ExThumb id={ex.exerciseId} muscle={muscleOf.get(ex.exerciseId)} />
                 <span>{ex.name}</span>
               </div>
               <MoreMenu
@@ -190,7 +198,7 @@ export function ActiveWorkout({
                       setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) }));
                     }}
                   >
-                    {KIND_LABEL[s.kind] || n}
+                    {s.done && s.prs?.length ? '🏆' : KIND_LABEL[s.kind] || n}
                   </button>
                   <button className="prev" disabled={!p} onClick={() => p && setSet(ex.id, s.id, { kg: p.kg, reps: p.reps })}>
                     {p ? `${fmtKg(p.kg ?? 0)}kg x ${p.reps ?? 0}` : '–'}
@@ -211,9 +219,31 @@ export function ActiveWorkout({
                     className={`tick ${s.done ? 'on' : ''}`}
                     onClick={() => {
                       const done = !s.done;
-                      const patch: Partial<WSet> = { done };
+                      const patch: Partial<WSet> = { done, prs: undefined };
                       if (done && s.kg == null && p) patch.kg = p.kg;
                       if (done && s.reps == null && p) patch.reps = p.reps;
+                      if (done) {
+                        // Record check against every earlier workout and the sets already ticked today.
+                        const kg = patch.kg ?? s.kg;
+                        const reps = patch.reps ?? s.reps;
+                        const before = bestFor([...(history ?? []), w], ex.exerciseId, s.id);
+                        if (before && s.kind !== 'warmup' && kg != null && reps) {
+                          const prs: PR[] = [];
+                          if (kg > before.kg) prs.push('Weight');
+                          if (e1rm(kg, reps) > before.orm + 1e-9) prs.push('1RM');
+                          if (kg * reps > before.vol) prs.push('Volume');
+                          if (prs.length) {
+                            patch.prs = prs;
+                            const text = prs.includes('Weight')
+                              ? `Heaviest Weight · ${fmtKg(kg)} kg`
+                              : prs.includes('1RM')
+                                ? `Best 1RM · ${fmtKg(e1rm(kg, reps))} kg`
+                                : `Best Set Volume · ${fmtKg(kg)} kg x ${reps}`;
+                            setToast({ exerciseId: ex.exerciseId, name: ex.name, text });
+                            celebrate();
+                          } else haptic();
+                        } else haptic();
+                      }
                       setSet(ex.id, s.id, patch);
                       if (done && ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds });
                     }}
@@ -277,6 +307,15 @@ export function ActiveWorkout({
           onPick={onPick}
           onClose={() => setPicking(null)}
         />
+      )}
+      {toast && (
+        <div className="pr-toast" onClick={() => setToast(null)}>
+          <ExThumb id={toast.exerciseId} />
+          <div>
+            <b>{toast.name}</b>
+            <span>🏆 {toast.text}</span>
+          </div>
+        </div>
       )}
       {restBar}
     </div>

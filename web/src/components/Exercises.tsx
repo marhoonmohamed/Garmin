@@ -28,7 +28,7 @@ export function Exercises() {
           <ul className="ex-list">
             {list.map((e) => (
               <li key={e.id} onClick={() => nav.push({ kind: 'exercise', exercise: e })}>
-                <ExThumb muscle={e.muscle} />
+                <ExThumb id={e.id} muscle={e.muscle} />
                 <span className="grow">
                   {e.name}
                   {e.custom && <span className="tag">custom</span>}

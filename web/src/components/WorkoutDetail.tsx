@@ -51,7 +51,7 @@ export function WorkoutDetail({ id }: { id: string }) {
         return (
           <section key={e.id} className="ex-block">
             <div className="ex-name" onClick={() => ex && nav.push({ kind: 'exercise', exercise: ex })}>
-              <ExThumb muscle={muscleOf.get(e.exerciseId)} />
+              <ExThumb id={e.exerciseId} muscle={muscleOf.get(e.exerciseId)} />
               <span>{e.name}</span>
             </div>
             {e.note && <p className="muted small">{e.note}</p>}

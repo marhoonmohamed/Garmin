@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ExThumb } from './ui';
 import { EQUIPMENT, MUSCLES, type Equipment, type Exercise, type Muscle } from '../lib/types';
 
 export function ExerciseFilter({
@@ -87,8 +88,12 @@ export function ExercisePicker({
                         : onPick([e])
                     }
                   >
-                    <span>{e.name}</span>
-                    <span className="muted small">{e.muscle}</span>
+                    <ExThumb id={e.id} muscle={e.muscle} />
+                    <span className="grow">
+                      {e.name}
+                      <span className="muted small block">{e.muscle}</span>
+                    </span>
+                    {on && <span className="accent">✓</span>}
                   </li>
                 );
               })}

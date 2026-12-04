@@ -299,3 +299,27 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color:
 .plain { list-style: none; margin: 0; padding: 0; }
 .logger-title.big { flex: none; }
 .screen-head > :last-child { justify-self: end; }
+
+/* Exercise pictures, tabs, records, PR toast */
+img.ex-thumb { object-fit: cover; background: #fff; }
+.tabs { display: flex; margin: 0 -14px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; background: none; color: var(--muted); border-radius: 0; font-weight: 500; padding: 10px 0; border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+.ex-picture { position: relative; margin: 0 -14px; aspect-ratio: 3 / 2; background: #fff; overflow: hidden; }
+.ex-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.25s; }
+.pill-scroll { overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; }
+.pill-scroll .pills button { white-space: nowrap; }
+.record-list { background: var(--card); border-radius: 14px; padding: 6px 14px; }
+.record-row { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); }
+.record-row b { font-weight: 500; }
+.steps { padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.pr-toast {
+  position: fixed; z-index: 60; top: calc(env(safe-area-inset-top) + 8px); left: 12px; right: 12px; max-width: 616px; margin: 0 auto;
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px;
+  background: #2a2d34; border: 1px solid #4a4f59; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  animation: drop 0.25s ease-out;
+}
+.pr-toast > div { display: flex; flex-direction: column; }
+.pr-toast span { color: #f5c542; font-size: 14px; font-weight: 600; }
+@keyframes drop { from { transform: translateY(-30px); opacity: 0; } }
+.lifted .rest-bar { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 84px); }

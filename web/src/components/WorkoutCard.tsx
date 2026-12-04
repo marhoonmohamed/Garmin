@@ -35,7 +35,7 @@ export function WorkoutCard({ w }: { w: Workout }) {
       <div className="feed-ex">
         {w.exercises.slice(0, 3).map((e) => (
           <div key={e.id} className="feed-ex-row">
-            <ExThumb muscle={muscleOf.get(e.exerciseId)} />
+            <ExThumb id={e.exerciseId} muscle={muscleOf.get(e.exerciseId)} />
             <span>
               {e.sets.length} set{e.sets.length === 1 ? '' : 's'} {e.name}
             </span>

@@ -3,14 +3,14 @@ export type Muscle =
   | 'Quadriceps' | 'Hamstrings' | 'Glutes' | 'Calves' | 'Abs' | 'Full body' | 'Cardio';
 
 export type Equipment =
-  | 'Barbell' | 'Dumbbell' | 'Machine' | 'Cable' | 'Bodyweight' | 'Kettlebell' | 'Band' | 'Other';
+  | 'Barbell' | 'Dumbbell' | 'Machine' | 'Smith Machine' | 'Cable' | 'Bodyweight' | 'Kettlebell' | 'Band' | 'Other';
 
 export const MUSCLES: Muscle[] = [
   'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms',
   'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Abs', 'Full body', 'Cardio',
 ];
 export const EQUIPMENT: Equipment[] = [
-  'Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band', 'Other',
+  'Barbell', 'Dumbbell', 'Machine', 'Smith Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band', 'Other',
 ];
 
 export interface Exercise {
@@ -30,6 +30,8 @@ export interface WSet {
   reps: number | null;
   rpe: number | null;
   done: boolean;
+  /** Records this set beat when it was ticked (shown live with a trophy). */
+  prs?: string[];
 }
 
 export interface WExercise {

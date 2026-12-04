@@ -60,7 +60,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
           <section key={ex.id} className="ex-block">
             <div className="ex-head">
               <div className="ex-name">
-                <ExThumb muscle={muscleOf.get(ex.exerciseId)} />
+                <ExThumb id={ex.exerciseId} muscle={muscleOf.get(ex.exerciseId)} />
                 <span>{ex.name}</span>
               </div>
               <MoreMenu

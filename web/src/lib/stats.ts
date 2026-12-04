@@ -127,3 +127,18 @@ export function shortDuration(ms: number) {
   const m = Math.round(ms / 6e4);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m}min`;
 }
+
+/** Best weight, est. 1RM and set volume for an exercise across the given workouts. */
+export function bestFor(workouts: Workout[], exerciseId: string, skipSetId?: string) {
+  let b: { kg: number; orm: number; vol: number } | null = null;
+  for (const w of workouts)
+    for (const e of w.exercises) {
+      if (e.exerciseId !== exerciseId) continue;
+      for (const s of e.sets) {
+        if (s.id === skipSetId || s.kind === 'warmup' || !s.reps || s.kg == null || !s.done) continue;
+        const c = { kg: s.kg, orm: e1rm(s.kg, s.reps), vol: s.kg * s.reps };
+        b = b ? { kg: Math.max(b.kg, c.kg), orm: Math.max(b.orm, c.orm), vol: Math.max(b.vol, c.vol) } : c;
+      }
+    }
+  return b;
+}
