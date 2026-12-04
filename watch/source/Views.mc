@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Shared look: a title, a hint, and a status line, centred on the round screen.
@@ -144,6 +145,8 @@ class CodePickerDelegate extends WatchUi.PickerDelegate {
 // ---- Main screen (Phase 0: send a test set) -------------------------------
 
 class MainView extends StatusView {
+    private var _retry as Timer.Timer?;
+
     function initialize() {
         StatusView.initialize();
         _title = "Lift Log";
@@ -155,6 +158,22 @@ class MainView extends StatusView {
         var waiting = getApp().client.pendingCount();
         if (waiting > 0) {
             _status = waiting + " set(s) waiting";
+            getApp().client.flush();
+        }
+        // Keep retrying while sets are waiting, e.g. after Bluetooth comes back.
+        _retry = new Timer.Timer();
+        _retry.start(method(:onRetry), 20000, true);
+    }
+
+    function onHide() as Void {
+        if (_retry != null) {
+            _retry.stop();
+            _retry = null;
+        }
+    }
+
+    function onRetry() as Void {
+        if (getApp().client.pendingCount() > 0) {
             getApp().client.flush();
         }
     }

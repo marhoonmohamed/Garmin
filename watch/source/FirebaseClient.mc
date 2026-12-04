@@ -160,7 +160,7 @@ class FirebaseClient {
         if (code == 401 || code == 403) {
             _idToken = null;
         }
-        status("Not sent (" + code + "), kept on watch");
+        status(code < 0 ? offlineText(code) : "Not sent (" + code + "), kept on watch");
     }
 
     // ---- Tokens ----------------------------------------------------------
@@ -190,7 +190,7 @@ class FirebaseClient {
     function onToken(code as Number, data as Dictionary or String or Null) as Void {
         if (code != 200 || !(data instanceof Dictionary)) {
             _busy = false;
-            status("Sign-in failed (" + code + ")");
+            status(code < 0 ? offlineText(code) : "Sign-in failed (" + code + ")");
             return;
         }
         _idToken = data["id_token"] as String;
@@ -235,6 +235,11 @@ class FirebaseClient {
             t.min.format("%02d"),
             t.sec.format("%02d")
         ]);
+    }
+
+    // Negative codes come from the watch-phone link, not from Firebase.
+    private function offlineText(code as Number) as String {
+        return "No phone link (" + code + ")\n" + pendingCount() + " set(s) kept on watch";
     }
 
     private function status(text as String) as Void {
