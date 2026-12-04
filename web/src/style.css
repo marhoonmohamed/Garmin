@@ -418,3 +418,8 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .confetti { position: absolute; inset: 0; pointer-events: none; }
 .confetti i { position: absolute; top: -20px; width: 9px; height: 16px; border-radius: 2px; animation: fall linear 2 forwards; opacity: 0.9; }
 @keyframes fall { to { top: 105%; transform: rotate(540deg) translateX(30px); } }
+.ask-sheet { align-items: center; text-align: center; gap: 12px; padding: 8px 16px calc(env(safe-area-inset-bottom) + 24px); }
+.ask-sheet svg { color: var(--muted); margin-top: 10px; }
+.ask-sheet h2 { font-size: 24px; }
+.ask-sheet p { font-size: 17px; margin: 0 0 8px; }
+.ask-sheet button { padding: 15px; font-size: 18px; border-radius: 14px; }

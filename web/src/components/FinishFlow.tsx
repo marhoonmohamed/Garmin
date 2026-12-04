@@ -27,9 +27,10 @@ export function SaveWorkout({
   const [name, setName] = useState(w.name);
   const [notes, setNotes] = useState(w.notes);
   const [start, setStart] = useState(w.startedAt);
-  const [upd, setUpd] = useState(false);
+  const [ask, setAsk] = useState<string | null>(null);
   const duration = Date.now() - w.startedAt;
   const routine = routines?.find((r) => r.id === w.routineId);
+  const save = (upd: boolean) => onSave({ ...w, name: name.trim(), notes, startedAt: start, endedAt: start + duration }, upd);
   return (
     <div className="sheet">
       <div className="sheet-head">
@@ -37,7 +38,15 @@ export function SaveWorkout({
           <IconBack />
         </button>
         <b className="screen-title">Save Workout</b>
-        <button className="finish-btn" disabled={!name.trim()} onClick={() => onSave({ ...w, name: name.trim(), notes, startedAt: start, endedAt: start + duration }, upd)}>
+        <button
+          className="finish-btn"
+          disabled={!name.trim()}
+          onClick={() => {
+            const change = routine && routineChanges(routine, w);
+            if (change) setAsk(change);
+            else save(false);
+          }}
+        >
           Save
         </button>
       </div>
@@ -70,22 +79,58 @@ export function SaveWorkout({
           <span className="grow">Date</span>
           <input type="datetime-local" value={toLocalInput(start)} max={toLocalInput(Date.now())} onChange={(e) => e.target.value && setStart(new Date(e.target.value).getTime())} />
         </label>
-        {routine && (
-          <label className="save-row">
-            <IconList />
-            <span className="grow">
-              Update “{routine.name}”
-              <span className="muted small block">Save today's kg and reps as the routine's new targets</span>
-            </span>
-            <input type="checkbox" className="switch" checked={upd} onChange={(e) => setUpd(e.target.checked)} />
-          </label>
-        )}
         <button className="discard-link" onClick={() => confirm('Discard this workout? Nothing will be saved.') && onDiscard()}>
           <IconTrash size={18} /> Discard Workout
         </button>
       </div>
+      {ask && routine && (
+        <div className="backdrop" onClick={() => setAsk(null)}>
+          <div className="action-sheet ask-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="grabber" />
+            <IconList size={56} />
+            <h2>Update “{routine.name}”</h2>
+            <p>{ask}</p>
+            <button className="wide" onClick={() => save(true)}>
+              Update Routine
+            </button>
+            <button className="wide secondary" onClick={() => save(false)}>
+              Keep Original Routine
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
+}
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** Describes how the finished workout differs from its routine, or null if it matches. */
+export function routineChanges(r: Routine, w: Workout): string | null {
+  const done = w.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length);
+  const inRoutine = new Set(r.exercises.map((e) => e.exerciseId));
+  const inWorkout = new Set(done.map((e) => e.exerciseId));
+  const added = [...inWorkout].filter((id) => !inRoutine.has(id)).length;
+  const removed = [...inRoutine].filter((id) => !inWorkout.has(id)).length;
+  const count = (list: { exerciseId: string; sets: unknown[] }[], id: string) =>
+    list.filter((e) => e.exerciseId === id).reduce((a, e) => a + e.sets.length, 0);
+  let addedSets = 0;
+  let removedSets = 0;
+  for (const id of inWorkout)
+    if (inRoutine.has(id)) {
+      const d = count(done, id) - count(r.exercises, id);
+      if (d > 0) addedSets += d;
+      else removedSets -= d;
+    }
+  const parts = [
+    added && `added ${plural(added, 'exercise')}`,
+    removed && `removed ${plural(removed, 'exercise')}`,
+    addedSets && `added ${plural(addedSets, 'set')}`,
+    removedSets && `removed ${plural(removedSets, 'set')}`,
+  ].filter(Boolean) as string[];
+  if (!parts.length) return null;
+  const last = parts.pop()!;
+  return `You ${parts.length ? `${parts.join(', ')} and ${last}` : last}.`;
 }
 
 /** Copies the finished sets into the routine as its new targets. */
