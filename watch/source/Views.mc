@@ -302,7 +302,7 @@ class HomeView extends WatchUi.View {
     }
 
     function onPayload(ok) {
-        status = ok ? "" : "Phone not connected";
+        status = ok ? "Synced " + clockText() : "Phone not connected";
         WatchUi.requestUpdate();
     }
 
@@ -315,7 +315,8 @@ class HomeView extends WatchUi.View {
         var h = dc.getHeight();
         var s = getApp().session;
         clear(dc);
-        text(dc, w / 2, h * 0.17, Graphics.FONT_MEDIUM, C.BLUE, "Lift Log");
+        text(dc, w / 2, h * 0.07, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clockText());
+        text(dc, w / 2, h * 0.19, Graphics.FONT_MEDIUM, C.BLUE, "Lift Log");
         var n = s.routines().size();
         var line;
         if (s.w != null) {
@@ -327,10 +328,14 @@ class HomeView extends WatchUi.View {
         } else {
             line = n + (n == 1 ? " routine" : " routines") + "\nready to start";
         }
-        text(dc, w / 2, h * 0.42, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, line);
+        text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, line);
+        // Sync button
+        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.33, h * 0.55, w * 0.34, h * 0.1, h * 0.05);
+        text(dc, w / 2, h * 0.6, Graphics.FONT_XTINY, C.BLUE, "Sync");
         var waiting = s.outboxCount();
         var foot = waiting > 0 ? waiting + " workout(s) waiting to sync" : status;
-        text(dc, w / 2, h * 0.64, Graphics.FONT_XTINY, C.GRAY, foot);
+        text(dc, w / 2, h * 0.70, Graphics.FONT_XTINY, C.GRAY, foot);
         bottomButton(dc, s.w != null ? "Resume" : "Start", C.BLUE);
     }
 }
@@ -354,7 +359,16 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt) {
-        return onSelect();
+        var xy = evt.getCoordinates();
+        var h = System.getDeviceSettings().screenHeight;
+        if (xy[1] > h * 0.52 && xy[1] < h * 0.68) {
+            _view.refresh();
+            return true;
+        }
+        if (xy[1] > h * 0.72) {
+            return onSelect();
+        }
+        return true;
     }
 
     function onSelect() {
@@ -372,14 +386,20 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
             var n = rs[i]["ex"].size();
             menu.addItem(new WatchUi.MenuItem(rs[i]["name"], n + (n == 1 ? " exercise" : " exercises"), i, null));
         }
-        menu.addItem(new WatchUi.MenuItem("Refresh", "Get routines from phone", :refresh, null));
-        menu.addItem(new WatchUi.MenuItem("Unpair watch", null, :unpair, null));
+        if (rs.size() == 0) {
+            menu.addItem(new WatchUi.MenuItem("No routines yet", "Make one in the phone app", :none, null));
+        }
         WatchUi.pushView(menu, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
         return true;
     }
 
+    // Hold the lower button: settings
     function onMenu() {
-        return onSelect();
+        var m = new WatchUi.Menu2({:title => "Settings"});
+        m.addItem(new WatchUi.MenuItem("Sync now", null, :refresh, null));
+        m.addItem(new WatchUi.MenuItem("Unpair watch", "Pair again with a new code", :unpair, null));
+        WatchUi.pushView(m, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
+        return true;
     }
 }
 
