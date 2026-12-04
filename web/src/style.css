@@ -323,3 +323,5 @@ img.ex-thumb { object-fit: cover; background: #fff; }
 .pr-toast span { color: #f5c542; font-size: 14px; font-weight: 600; }
 @keyframes drop { from { transform: translateY(-30px); opacity: 0; } }
 .lifted .rest-bar { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 84px); }
+img.ex-thumb { object-fit: contain; padding: 3px; }
+.ex-picture img { object-fit: contain; transition: opacity 0.35s; }

@@ -206,7 +206,7 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
                 ))}
               </ol>
               <p className="muted small">
-                Works: {[...info.primary, ...info.secondary].join(', ')}. Pictures and steps from Free Exercise DB (public domain).
+                Works: {[...info.primary, ...info.secondary].join(', ')}. Drawings: Everkinetic (CC BY-SA 4.0). Steps: Free Exercise DB (public domain).
               </p>
             </>
           ) : (
