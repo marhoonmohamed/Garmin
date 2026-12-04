@@ -289,5 +289,5 @@ function NumInput({
 
 function defaultName() {
   const h = new Date().getHours();
-  return h < 12 ? 'Morning workout' : h < 17 ? 'Afternoon workout' : 'Evening workout';
+  return h < 5 ? 'Night workout' : h < 12 ? 'Morning workout' : h < 17 ? 'Afternoon workout' : h < 22 ? 'Evening workout' : 'Night workout';
 }
