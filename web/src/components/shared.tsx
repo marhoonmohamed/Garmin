@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { uid4 } from '../lib/data';
 import type { SetKind, WSet } from '../lib/types';
+import { ActionSheet } from './ui';
 
 export const KIND_LABEL: Record<SetKind, string> = { warmup: 'W', normal: '', drop: 'D', failure: 'F' };
 export const KIND_ORDER: SetKind[] = ['normal', 'warmup', 'drop', 'failure'];
@@ -49,3 +50,32 @@ export function NumInput({
   );
 }
 
+
+export interface SetMenuState {
+  title: string;
+  kind: SetKind;
+  pick: (k: SetKind) => void;
+  remove: () => void;
+}
+
+/** Tap on a set number: choose its type or remove it. */
+export function SetKindSheet({ menu, onClose }: { menu: SetMenuState; onClose: () => void }) {
+  const opt = (k: SetKind, label: string, badge: string) => ({
+    label: `${label}${menu.kind === k ? '  ✓' : ''}`,
+    icon: <span className={`kind-badge ${k}`}>{badge}</span>,
+    onClick: () => menu.pick(k),
+  });
+  return (
+    <ActionSheet
+      title={menu.title}
+      onClose={onClose}
+      items={[
+        opt('warmup', 'Warm Up Set', 'W'),
+        opt('normal', 'Normal Set', '1'),
+        opt('failure', 'Failure Set', 'F'),
+        opt('drop', 'Drop Set', 'D'),
+        { label: 'Remove Set', icon: <span className="kind-badge remove">✕</span>, danger: true, onClick: menu.remove },
+      ]}
+    />
+  );
+}

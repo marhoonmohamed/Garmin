@@ -3,8 +3,8 @@ import { saveRoutine, uid4 } from '../lib/data';
 import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
-import { IconClock, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
-import { KIND_LABEL, KIND_ORDER, NumInput, REST_CHOICES, restLabel } from './shared';
+import { IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
+import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 
 /** Full-screen editor for a new or existing routine. */
@@ -13,6 +13,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
   const [r, setR] = useState<Routine>(routine);
   const [picking, setPicking] = useState<'add' | string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [setMenu, setSetMenu] = useState<SetMenuState | null>(null);
   const [notes, setNotes] = useState<Record<string, boolean>>({});
   const changed = JSON.stringify(r) !== JSON.stringify(routine);
 
@@ -94,7 +95,9 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
             )}
             <div className="plan-grid head">
               <span>SET</span>
-              <span>KG</span>
+              <span className="kg-head">
+                <IconLift size={15} /> KG
+              </span>
               <span>REPS</span>
             </div>
             {(() => {
@@ -103,7 +106,17 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
                 if (s.kind !== 'warmup') n += 1;
                 return (
                   <div key={j} className="plan-grid">
-                    <button className={`kind ${s.kind}`} onClick={() => setSet(ex.id, j, { kind: KIND_ORDER[(KIND_ORDER.indexOf(s.kind) + 1) % KIND_ORDER.length] })}>
+                    <button
+                      className={`kind ${s.kind}`}
+                      onClick={() =>
+                        setSetMenu({
+                          title: `Set ${KIND_LABEL[s.kind] || n}`,
+                          kind: s.kind,
+                          pick: (k) => setSet(ex.id, j, { kind: k }),
+                          remove: () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((_, i2) => i2 !== j) })),
+                        })
+                      }
+                    >
                       {KIND_LABEL[s.kind] || n}
                     </button>
                     <NumInput value={s.kg} placeholder="-" decimal onChange={(v) => setSet(ex.id, j, { kg: v })} />
@@ -116,11 +129,6 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
               <button className="ghost-btn" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: [...x.sets, { ...(x.sets.at(-1) ?? { kg: null, reps: null }), kind: 'normal' }] }))}>
                 <IconPlus size={18} /> Add Set
               </button>
-              {ex.sets.length > 1 && (
-                <button className="ghost-btn narrow" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: x.sets.slice(0, -1) }))}>
-                  − Set
-                </button>
-              )}
             </div>
           </section>
         ))}
@@ -130,6 +138,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
         </button>
         <p className="muted small pad">Leave kg or reps as “-” to use what you did last time.</p>
       </div>
+      {setMenu && <SetKindSheet menu={setMenu} onClose={() => setSetMenu(null)} />}
       {picking && (
         <ExercisePicker
           exercises={exercises}

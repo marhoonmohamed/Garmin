@@ -5,10 +5,10 @@ import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
-import { IconClock, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
+import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
-import { KIND_LABEL, KIND_ORDER, NumInput, REST_CHOICES, newSet, restLabel } from './shared';
+import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 
 const RPE_KEY = 'liftlog.rpe';
@@ -34,6 +34,7 @@ export function ActiveWorkout({
   const [rest, setRest] = useState<Rest | null>(null);
   const [settings, setSettings] = useState(false);
   const [rpeOn, setRpeOn] = useState(() => localStorage.getItem(RPE_KEY) === '1');
+  const [setMenu, setSetMenu] = useState<SetMenuState | null>(null);
   const [notesOpen, setNotesOpen] = useState<Record<string, boolean>>({});
   const [, tick] = useState(0);
   const [toast, setToast] = useState<{ exerciseId: string; name: string; text: string } | null>(null);
@@ -106,18 +107,18 @@ export function ActiveWorkout({
   return (
     <div className="logger">
       <header className="logger-head">
-        <button className="icon-btn" aria-label="Minimise" onClick={() => nav.setTab('home')}>
-          <IconDown />
+        <button className="round-btn" aria-label="Minimise" onClick={() => nav.setTab('home')}>
+          <IconChevron />
         </button>
-        <input className="logger-title" value={w.name} onChange={(e) => update({ ...w, name: e.target.value })} />
+        <span className="logger-title">Log Workout</span>
         <button
-          className="icon-btn"
+          className="round-btn"
           aria-label="Rest timer"
           onClick={() => setRest(rest ? null : { endsAt: Date.now() + 90000, total: 90 })}
         >
           <IconClock />
         </button>
-        <button className="small-btn" onClick={finish}>
+        <button className="finish-btn" onClick={finish}>
           Finish
         </button>
       </header>
@@ -180,10 +181,14 @@ export function ActiveWorkout({
             <div className={`log-grid head ${rpeOn ? 'rpe' : ''}`}>
               <span>SET</span>
               <span>PREVIOUS</span>
-              <span>KG</span>
+              <span className="kg-head">
+                <IconLift size={15} /> KG
+              </span>
               <span>REPS</span>
               {rpeOn && <span>RPE</span>}
-              <span>✓</span>
+              <span>
+                <IconCheck size={18} />
+              </span>
             </div>
             {ex.sets.map((s, j) => {
               if (s.kind !== 'warmup') n += 1;
@@ -192,11 +197,14 @@ export function ActiveWorkout({
                 <div key={s.id} className={`log-grid ${rpeOn ? 'rpe' : ''} ${s.done ? 'done' : ''}`}>
                   <button
                     className={`kind ${s.kind}`}
-                    onClick={() => setSet(ex.id, s.id, { kind: KIND_ORDER[(KIND_ORDER.indexOf(s.kind) + 1) % KIND_ORDER.length] })}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) }));
-                    }}
+                    onClick={() =>
+                      setSetMenu({
+                        title: `Set ${KIND_LABEL[s.kind] || n}`,
+                        kind: s.kind,
+                        pick: (k) => setSet(ex.id, s.id, { kind: k }),
+                        remove: () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) })),
+                      })
+                    }
                   >
                     {s.done && s.prs?.length ? '🏆' : KIND_LABEL[s.kind] || n}
                   </button>
@@ -248,7 +256,7 @@ export function ActiveWorkout({
                       if (done && ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds });
                     }}
                   >
-                    ✓
+                    <IconCheck size={20} />
                   </button>
                 </div>
               );
@@ -257,11 +265,6 @@ export function ActiveWorkout({
               <button className="ghost-btn" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: [...x.sets, newSet(x.sets.at(-1))] }))}>
                 <IconPlus size={18} /> Add Set
               </button>
-              {ex.sets.length > 0 && (
-                <button className="ghost-btn narrow" aria-label="Remove last set" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: x.sets.slice(0, -1) }))}>
-                  − Set
-                </button>
-              )}
             </div>
           </section>
         );
@@ -281,6 +284,10 @@ export function ActiveWorkout({
       </div>
       {settings && (
         <div className="settings-list">
+          <label>
+            Workout name
+            <input value={w.name} onChange={(e) => update({ ...w, name: e.target.value })} />
+          </label>
           <label className="toggle-row">
             <span>
               RPE Tracking
@@ -295,7 +302,7 @@ export function ActiveWorkout({
               }}
             />
           </label>
-          <p className="muted small">Tip: tap a set number to switch it between normal, warm-up (W), drop (D) and failure (F).</p>
+          <p className="muted small">Tip: tap a set number to make it a warm-up, drop or failure set, or to remove it.</p>
         </div>
       )}
 
@@ -317,6 +324,7 @@ export function ActiveWorkout({
           </div>
         </div>
       )}
+      {setMenu && <SetKindSheet menu={setMenu} onClose={() => setSetMenu(null)} />}
       {restBar}
     </div>
   );
