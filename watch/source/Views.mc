@@ -440,14 +440,11 @@ const KG_STEP = 2.5;
 
 function clockText() {
     var ct = System.getClockTime();
-    var h = ct.hour;
-    if (!System.getDeviceSettings().is24Hour) {
-        h = h % 12;
-        if (h == 0) {
-            h = 12;
-        }
+    var h = ct.hour % 12;
+    if (h == 0) {
+        h = 12;
     }
-    return h + ":" + ct.min.format("%02d");
+    return h + ":" + ct.min.format("%02d") + (ct.hour < 12 ? " AM" : " PM");
 }
 
 // Picks the biggest font that fits, then shortens the text if needed.
@@ -528,14 +525,14 @@ class WorkoutView extends WatchUi.View {
             return;
         }
 
-        // Clock, with a list icon to its left (tap the top to see all exercises)
-        var clock = clockText();
-        text(dc, w / 2, h * 0.075, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clock);
-        var lx = w / 2 - dc.getTextWidthInPixels(clock, Graphics.FONT_TINY) / 2 - 26;
+        // List button at the top (all exercises); clock at the bottom
+        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.42, h * 0.04, w * 0.16, h * 0.075, h * 0.0375);
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
         for (var i = -1; i <= 1; i++) {
-            dc.fillRoundedRectangle(lx - 9, h * 0.075 + i * 7 - 1.5, 18, 3, 1);
+            dc.fillRoundedRectangle(w / 2 - 12, h * 0.0775 + i * 8 - 1.5, 24, 3, 1);
         }
+        text(dc, w / 2, h * 0.925, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
 
         var e = s.curEx();
         var set = s.curSet();
@@ -638,10 +635,13 @@ class WorkoutView extends WatchUi.View {
 class WorkoutDelegate extends WatchUi.BehaviorDelegate {
     private var _view;
     private var _drag = null;      // :kg or :reps while dragging a wheel
+    private var _x0 = 0;
     private var _y0 = 0;
     private var _base = 0;
     private var _steps = 0;
     private var _dragged = false;
+    private var _moved = false;
+    private var _lastTap = 0;
 
     function initialize(view) {
         BehaviorDelegate.initialize();
@@ -658,52 +658,53 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         return x < w / 2 ? :kg : :reps;
     }
 
+    // Taps can arrive as a tap, or as a touch that didn't move; handle once.
     function onTap(evt) {
+        var xy = evt.getCoordinates();
+        handleTap(xy[0], xy[1]);
+        return true;
+    }
+
+    private function handleTap(x, y) {
+        var now = System.getTimer();
+        if (now - _lastTap < 400) {
+            return;
+        }
+        _lastTap = now;
         var app = getApp();
         var s = app.session;
         if (s.w == null) {
             goHome();
-            return true;
+            return;
         }
-        var xy = evt.getCoordinates();
         var dev = System.getDeviceSettings();
         var w = dev.screenWidth;
         var h = dev.screenHeight;
-        if (xy[1] < h * 0.21) {
+        if (y < h * 0.22) {
             openOverview(false);
-            return true;
+            return;
         }
-        var which = inWheel(xy[0], xy[1]);
-        if (which != null && s.curSet() != null) {
-            wheelTap(which);
-            return true;
+        var which = inWheel(x, y);
+        if (which != null) {
+            if (s.curSet() == null) {
+                return;
+            }
+            if (app.selected == which) {
+                openValuePicker(which == :kg);
+            } else {
+                app.selected = which;
+                WatchUi.requestUpdate();
+            }
+            return;
         }
-        if (xy[1] > h * 0.68) {
-            if (xy[0] < w * 0.35) {
+        if (y > h * 0.68) {
+            if (x < w * 0.35) {
                 s.prevSet();
-            } else if (xy[0] > w * 0.65) {
+            } else if (x > w * 0.65) {
                 s.nextSet();
             } else {
                 tick();
             }
-            WatchUi.requestUpdate();
-        }
-        return true;
-    }
-
-    // First tap selects a box, a second tap opens the exact-number picker.
-    private var _lastWheelTap = 0;
-    private function wheelTap(which) {
-        var now = System.getTimer();
-        if (now - _lastWheelTap < 400) {
-            return; // same touch reported twice
-        }
-        _lastWheelTap = now;
-        var app = getApp();
-        if (app.selected == which) {
-            openValuePicker(which == :kg);
-        } else {
-            app.selected = which;
             WatchUi.requestUpdate();
         }
     }
@@ -711,39 +712,46 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
     // Drag a wheel up or down to change kg or reps.
     function onDrag(evt) {
         var s = getApp().session;
-        var set = s.curSet();
         var xy = evt.getCoordinates();
         var t = evt.getType();
+        var h = System.getDeviceSettings().screenHeight;
         if (t == WatchUi.DRAG_TYPE_START) {
-            _drag = set == null ? null : inWheel(xy[0], xy[1]);
+            _x0 = xy[0];
+            _y0 = xy[1];
+            _moved = false;
             _dragged = false;
+            _steps = 0;
+            var set = s.curSet();
+            _drag = set == null ? null : inWheel(xy[0], xy[1]);
             if (_drag != null) {
-                getApp().selected = _drag;
-                _y0 = xy[1];
-                _steps = 0;
                 var cur = set[_drag == :kg ? "kg" : "reps"];
                 _base = cur == null ? (_drag == :kg ? 20.0 : 8) : cur;
             }
-            return _drag != null;
-        }
-        if (_drag == null) {
-            return false;
+            return true;
         }
         if (t == WatchUi.DRAG_TYPE_STOP) {
             if (_dragged) {
                 s.commitEdit();
-            } else {
-                wheelTap(_drag);
+            } else if (!_moved) {
+                handleTap(_x0, _y0);
             }
             _drag = null;
             WatchUi.requestUpdate();
             return true;
         }
-        var stepPx = System.getDeviceSettings().screenHeight * 0.06;
-        var steps = ((_y0 - xy[1]) / stepPx).toNumber();
+        var dx = xy[0] - _x0;
+        var dy = xy[1] - _y0;
+        if (dx * dx + dy * dy > 400) {
+            _moved = true;
+        }
+        if (_drag == null) {
+            return true;
+        }
+        var steps = ((_y0 - xy[1]) / (h * 0.06)).toNumber();
         if (steps != _steps) {
             _steps = steps;
             _dragged = true;
+            getApp().selected = _drag;
             if (_drag == :kg) {
                 var kgV = _base.toFloat() + steps * KG_STEP;
                 s.previewValue(true, kgV < 0 ? 0.0 : kgV);
@@ -757,8 +765,7 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onSwipe(evt) {
-        if (_dragged) {
-            _dragged = false;
+        if (_dragged || _drag != null) {
             return true;
         }
         var d = evt.getDirection();
