@@ -1,49 +1,127 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { useActive } from '../lib/data';
+import type { Routine, Workout } from '../lib/types';
+import { ActiveWorkout } from './ActiveWorkout';
+import { Calendar } from './Calendar';
+import { DataProvider, useData } from './dataContext';
+import { ExerciseDetail } from './ExerciseDetail';
+import { Exercises } from './Exercises';
+import { Home } from './Home';
+import { IconHome, IconLift, IconUser } from './icons';
+import { Measures } from './Measures';
+import { NavContext, type Nav, type Screen, type Tab } from './nav';
+import { Profile } from './Profile';
+import { RoutineDetail } from './RoutineDetail';
+import { RoutineEditor } from './RoutineEditor';
+import { Settings } from './Settings';
 import { SignIn } from './SignIn';
-import { WorkoutTab } from './WorkoutTab';
-import { HistoryTab } from './HistoryTab';
-import { ExercisesTab } from './ExercisesTab';
-import { SettingsTab } from './SettingsTab';
-import { ProgressTab } from './ProgressTab';
-
-type Tab = 'workout' | 'history' | 'progress' | 'exercises' | 'settings';
-const TABS: [Tab, string][] = [
-  ['workout', 'Workout'],
-  ['history', 'History'],
-  ['progress', 'Progress'],
-  ['exercises', 'Exercises'],
-  ['settings', 'Settings'],
-];
+import { Statistics } from './Statistics';
+import { WorkoutDetail } from './WorkoutDetail';
+import { WorkoutHome } from './WorkoutHome';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [tab, setTab] = useState<Tab>('workout');
   useEffect(() => onAuthStateChanged(auth, setUser), []);
-
   if (user === undefined) return <main className="page muted">Loading…</main>;
   if (!user) return <SignIn />;
+  return (
+    <DataProvider user={user}>
+      <Shell />
+    </DataProvider>
+  );
+}
+
+const TABS: [Tab, string, () => React.ReactNode][] = [
+  ['home', 'Home', () => <IconHome />],
+  ['workout', 'Workout', () => <IconLift />],
+  ['profile', 'Profile', () => <IconUser />],
+];
+
+export function Shell() {
+  const { uid, user } = useData();
+  const active = useActive(uid);
+  const [tab, setTabState] = useState<Tab>('workout');
+  // One stack of pushed screens per tab, like a phone app.
+  const [stacks, setStacks] = useState<Record<Tab, Screen[]>>({ home: [], workout: [], profile: [] });
+  const [editing, setEditing] = useState<Routine | null>(null);
+  const stack = stacks[tab];
+  const top = stack.at(-1);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab, stack.length]);
+
+  const nav: Nav = {
+    tab,
+    setTab: (t) => {
+      // Tapping the tab you're on goes back to its first screen.
+      if (t === tab) setStacks({ ...stacks, [t]: [] });
+      setTabState(t);
+    },
+    push: (s) => setStacks({ ...stacks, [tab]: [...stack, s] }),
+    pop: () => setStacks({ ...stacks, [tab]: stack.slice(0, -1) }),
+    editRoutine: setEditing,
+    startWorkout: (w: Workout) => {
+      if (active.w && !confirm(`"${active.w.name}" is still in progress. Discard it and start this one?`)) return;
+      active.update(w);
+      setStacks({ ...stacks, workout: [] });
+      setTabState('workout');
+    },
+  };
+
+  const loggerVisible = tab === 'workout' && !top && !!active.w;
+  let body: React.ReactNode;
+  if (top) body = <ScreenView s={top} user={user} />;
+  else if (tab === 'home') body = <Home />;
+  else if (tab === 'profile') body = <Profile />;
+  else body = active.w ? null : <WorkoutHome />;
 
   return (
-    <>
-      <main className="page">
-        {/* Kept mounted so the live workout and rest timer survive tab switches. */}
-        <div hidden={tab !== 'workout'}>
-          <WorkoutTab user={user} />
-        </div>
-        {tab === 'history' && <HistoryTab uid={user.uid} />}
-        {tab === 'progress' && <ProgressTab uid={user.uid} />}
-        {tab === 'exercises' && <ExercisesTab uid={user.uid} />}
-        {tab === 'settings' && <SettingsTab user={user} />}
+    <NavContext.Provider value={nav}>
+      <main className={`page ${active.w && !loggerVisible ? 'has-resume' : ''}`}>
+        {body}
+        <ActiveWorkout
+          w={active.w}
+          update={active.update}
+          visible={loggerVisible}
+          onOpen={() => {
+            setStacks({ ...stacks, workout: [] });
+            setTabState('workout');
+          }}
+        />
       </main>
       <nav className="tabbar">
-        {TABS.map(([id, label]) => (
-          <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
-            {label}
+        {TABS.map(([id, label, icon]) => (
+          <button key={id} className={tab === id ? 'active' : ''} onClick={() => nav.setTab(id)}>
+            {icon()}
+            <span>{label}</span>
           </button>
         ))}
       </nav>
-    </>
+      {editing && <RoutineEditor routine={editing} onClose={() => setEditing(null)} />}
+    </NavContext.Provider>
   );
+}
+
+function ScreenView({ s, user }: { s: Screen; user: User }) {
+  switch (s.kind) {
+    case 'workout':
+      return <WorkoutDetail id={s.id} />;
+    case 'routine':
+      return <RoutineDetail id={s.id} />;
+    case 'exercise':
+      return <ExerciseDetail exercise={s.exercise} />;
+    case 'exercises':
+      return <Exercises />;
+    case 'calendar':
+      return <Calendar />;
+    case 'measures':
+      return <Measures />;
+    case 'statistics':
+      return <Statistics />;
+    case 'settings':
+      return <Settings user={user} />;
+  }
 }

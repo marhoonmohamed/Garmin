@@ -1,42 +1,45 @@
 import { useState } from 'react';
-import { addCustomExercise, useExercises, useHistory } from '../lib/data';
-import { EQUIPMENT, MUSCLES, type Equipment, type Exercise, type Muscle } from '../lib/types';
-import { ExerciseDetail } from './ExerciseDetail';
+import { addCustomExercise } from '../lib/data';
+import { EQUIPMENT, MUSCLES, type Equipment, type Muscle } from '../lib/types';
+import { useData } from './dataContext';
 import { ExerciseFilter } from './ExercisePicker';
+import { useNav } from './nav';
+import { ExThumb, ScreenHeader } from './ui';
 
-export function ExercisesTab({ uid }: { uid: string }) {
-  const exercises = useExercises(uid);
+export function Exercises() {
+  const { exercises, history, uid } = useData();
+  const nav = useNav();
   const [adding, setAdding] = useState(false);
-  const history = useHistory(uid);
-  const [open, setOpen] = useState<Exercise | null>(null);
-  const logged = new Set(history?.flatMap((w) => w.exercises.map((e) => e.exerciseId)));
+  const count = new Map<string, number>();
+  for (const w of history ?? []) for (const e of w.exercises) count.set(e.exerciseId, (count.get(e.exerciseId) ?? 0) + 1);
   return (
     <>
-      <h1>Exercises</h1>
-      {adding ? (
-        <NewExercise uid={uid} onDone={() => setAdding(false)} />
-      ) : (
-        <button className="secondary" onClick={() => setAdding(true)}>
-          + Create custom exercise
-        </button>
-      )}
+      <ScreenHeader
+        title="Exercises"
+        right={
+          <button className="text-btn" onClick={() => setAdding(!adding)}>
+            {adding ? 'Close' : 'Create'}
+          </button>
+        }
+      />
+      {adding && <NewExercise uid={uid} onDone={() => setAdding(false)} />}
       <ExerciseFilter exercises={exercises}>
         {(list) => (
           <ul className="ex-list">
             {list.map((e) => (
-              <li key={e.id} onClick={() => setOpen(e)}>
-                <span>
+              <li key={e.id} onClick={() => nav.push({ kind: 'exercise', exercise: e })}>
+                <ExThumb muscle={e.muscle} />
+                <span className="grow">
                   {e.name}
                   {e.custom && <span className="tag">custom</span>}
-                  {logged.has(e.id) && <span className="dot-mark" title="You've done this" />}
+                  <span className="muted small block">{e.muscle}</span>
                 </span>
-                <span className="muted small">{e.muscle}</span>
+                {count.get(e.id) ? <span className="muted small">{count.get(e.id)}×</span> : null}
               </li>
             ))}
           </ul>
         )}
       </ExerciseFilter>
-      {open && <ExerciseDetail exercise={open} history={history} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -44,7 +47,7 @@ export function ExercisesTab({ uid }: { uid: string }) {
 function NewExercise({ uid, onDone }: { uid: string; onDone: () => void }) {
   const [name, setName] = useState('');
   const [muscle, setMuscle] = useState<Muscle>('Chest');
-  const [equipment, setEquipment] = useState<Equipment>('Barbell');
+  const [equipment, setEquipment] = useState<Equipment>('Machine');
   return (
     <form
       className="card"
@@ -54,6 +57,7 @@ function NewExercise({ uid, onDone }: { uid: string; onDone: () => void }) {
         onDone();
       }}
     >
+      <b>Create Custom Exercise</b>
       <input placeholder="Exercise name" value={name} onChange={(e) => setName(e.target.value)} required />
       <div className="row">
         <select value={equipment} onChange={(e) => setEquipment(e.target.value as Equipment)}>
@@ -67,12 +71,7 @@ function NewExercise({ uid, onDone }: { uid: string; onDone: () => void }) {
           ))}
         </select>
       </div>
-      <div className="row">
-        <button type="button" className="secondary" onClick={onDone}>
-          Cancel
-        </button>
-        <button type="submit">Save</button>
-      </div>
+      <button type="submit">Save</button>
     </form>
   );
 }

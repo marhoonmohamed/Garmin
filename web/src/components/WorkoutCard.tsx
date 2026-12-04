@@ -1,0 +1,82 @@
+import { deleteWorkout, routineFromWorkout, volume } from '../lib/data';
+import { num, relativeDay, shortDuration } from '../lib/stats';
+import type { Workout } from '../lib/types';
+import { useData } from './dataContext';
+import { IconCopy, IconTrash, Trophy } from './icons';
+import { useNav } from './nav';
+import { Avatar, ExThumb, MoreMenu } from './ui';
+
+/** Feed card: who/when, title, Time · Volume · Records, first 3 exercises. */
+export function WorkoutCard({ w }: { w: Workout }) {
+  const { name, uid, records, muscleOf } = useData();
+  const nav = useNav();
+  const prs = records.byWorkout.get(w.id!) ?? 0;
+  return (
+    <article className="feed-card" onClick={() => nav.push({ kind: 'workout', id: w.id! })}>
+      <div className="who">
+        <Avatar name={name} />
+        <div>
+          <b>{name}</b>
+          <span className="muted small">
+            {relativeDay(w.startedAt)}
+            {w.source === 'watch' && ' · from watch'}
+          </span>
+        </div>
+        <MoreMenu items={workoutMenu(w, uid, nav)} />
+      </div>
+      <h3 className="feed-title">{w.name}</h3>
+      <StatLine
+        items={[
+          ['Time', shortDuration((w.endedAt ?? w.startedAt) - w.startedAt)],
+          ['Volume', `${num(volume(w))} kg`],
+          ['Records', <><Trophy /> {prs}</>],
+        ]}
+      />
+      <div className="feed-ex">
+        {w.exercises.slice(0, 3).map((e) => (
+          <div key={e.id} className="feed-ex-row">
+            <ExThumb muscle={muscleOf.get(e.exerciseId)} />
+            <span>
+              {e.sets.length} set{e.sets.length === 1 ? '' : 's'} {e.name}
+            </span>
+          </div>
+        ))}
+        {w.exercises.length > 3 && (
+          <p className="muted small center">
+            See {w.exercises.length - 3} more exercise{w.exercises.length - 3 === 1 ? '' : 's'}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export function StatLine({ items }: { items: [string, React.ReactNode][] }) {
+  return (
+    <div className="stat-line">
+      {items.map(([k, v]) => (
+        <div key={k}>
+          <span>{k}</span>
+          <b>{v}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function workoutMenu(w: Workout, uid: string, nav: ReturnType<typeof useNav>) {
+  return [
+    { label: 'Save as Routine', icon: <IconCopy />, onClick: () => nav.editRoutine(routineFromWorkout(w)) },
+    {
+      label: 'Delete Workout',
+      icon: <IconTrash />,
+      danger: true,
+      onClick: () => {
+        if (confirm('Delete this workout for good?')) {
+          deleteWorkout(uid, w.id!);
+          nav.pop();
+        }
+      },
+    },
+  ];
+}

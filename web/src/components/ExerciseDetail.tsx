@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { e1rm, fmtKg, shortDate } from '../lib/data';
-import type { Exercise, Workout, WSet } from '../lib/types';
+import type { Exercise, WSet } from '../lib/types';
 import { LineChart } from './Charts';
+import { useData } from './dataContext';
+import { ScreenHeader } from './ui';
 
 type Metric = 'e1rm' | 'heaviest' | 'volume' | 'reps';
 const METRICS: [Metric, string, string][] = [
@@ -14,7 +16,8 @@ const METRICS: [Metric, string, string][] = [
 const working = (sets: WSet[]) => sets.filter((s) => s.kind !== 'warmup' && (s.reps ?? 0) > 0);
 
 /** One exercise: personal records, progress chart and every past session. */
-export function ExerciseDetail({ exercise, history, onClose }: { exercise: Exercise; history: Workout[] | null; onClose: () => void }) {
+export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
+  const { history } = useData();
   const sessions = useMemo(
     () =>
       (history ?? [])
@@ -49,15 +52,10 @@ export function ExerciseDetail({ exercise, history, onClose }: { exercise: Exerc
     .filter((p): p is { x: number; y: number; label: string } => p.y !== null);
 
   return (
-    <div className="sheet">
-      <div className="sheet-head">
-        <button className="secondary small-btn" onClick={onClose}>
-          Back
-        </button>
-        <h2>{exercise.name}</h2>
-        <span style={{ width: 60 }} />
-      </div>
-      <div className="sheet-body">
+    <>
+      <ScreenHeader title="Exercise" />
+      <div>
+        <h2 className="feed-title">{exercise.name}</h2>
         <p className="muted small">
           {exercise.muscle} · {exercise.equipment} · {sessions.length} session{sessions.length === 1 ? '' : 's'}
         </p>
@@ -65,7 +63,7 @@ export function ExerciseDetail({ exercise, history, onClose }: { exercise: Exerc
           <p className="muted">You haven't logged this exercise yet.</p>
         ) : (
           <>
-            <h3>Personal records</h3>
+            <h3 className="section-title">Personal Records</h3>
             <div className="records">
               {!bodyweight && (
                 <>
@@ -78,8 +76,8 @@ export function ExerciseDetail({ exercise, history, onClose }: { exercise: Exerc
               <Record title="Most reps in a set" v={mostReps && `${mostReps.reps} reps`} sub={mostReps && !bodyweight ? `at ${fmtKg(mostReps.kg ?? 0)} kg` : null} />
             </div>
 
-            <div className="ex-head section-head">
-              <h3>Progress</h3>
+            <div className="ex-head">
+              <h3 className="section-title">Progress</h3>
               <select className="compact-select" value={metric} onChange={(e) => setMetric(e.target.value as Metric)}>
                 {METRICS.filter(([m]) => !bodyweight || m === 'reps').map(([m, l]) => (
                   <option key={m} value={m}>
@@ -88,12 +86,12 @@ export function ExerciseDetail({ exercise, history, onClose }: { exercise: Exerc
                 ))}
               </select>
             </div>
-            <div className="card">
+            <div className="chart-box">
               <span className="muted small">{label} per session</span>
               <LineChart points={points} unit={unit} />
             </div>
 
-            <h3>History</h3>
+            <h3 className="section-title">History</h3>
             {sessions.map(({ w, sets }) => (
               <section key={w.id} className="card">
                 <div className="ex-head">
@@ -114,7 +112,7 @@ export function ExerciseDetail({ exercise, history, onClose }: { exercise: Exerc
           </>
         )}
       </div>
-    </div>
+    </>
   );
 }
 

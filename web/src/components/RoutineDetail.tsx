@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { fmtKg, shortDate, volume, workoutFromRoutine } from '../lib/data';
+import { num } from '../lib/stats';
+import { BarChart } from './Charts';
+import { useData } from './dataContext';
+import { useNav } from './nav';
+import { ExThumb, MoreMenu, Pills, ScreenHeader } from './ui';
+import { routineMenu } from './WorkoutHome';
+
+type M = 'volume' | 'reps' | 'duration';
+
+export function RoutineDetail({ id }: { id: string }) {
+  const { routines, history, uid, muscleOf, exerciseById } = useData();
+  const nav = useNav();
+  const [m, setM] = useState<M>('volume');
+  const r = routines?.find((x) => x.id === id);
+  if (!r) return <ScreenHeader title="Routine" />;
+  const done = (history ?? []).filter((w) => w.routineId === id).slice(0, 12).reverse();
+  const val = (w: (typeof done)[number]) =>
+    m === 'volume'
+      ? Math.round(volume(w))
+      : m === 'reps'
+        ? w.exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (s.reps ?? 0), 0), 0)
+        : Math.round(((w.endedAt ?? w.startedAt) - w.startedAt) / 6e4);
+  const unit = m === 'volume' ? 'kg' : m === 'reps' ? 'reps' : 'min';
+  return (
+    <>
+      <ScreenHeader title="Routine" right={<MoreMenu title={r.name} items={routineMenu(r, uid, nav)} />} />
+      <h2 className="feed-title">{r.name}</h2>
+      {r.notes && <p className="muted">{r.notes}</p>}
+      <button className="wide" onClick={() => nav.startWorkout(workoutFromRoutine(r, history))}>
+        Start Routine
+      </button>
+
+      {done.length > 0 ? (
+        <>
+          <BarChart bars={done.map((w) => ({ x: w.startedAt, y: val(w), label: shortDate(w.startedAt) }))} unit={unit} />
+          <Pills value={m} onChange={setM} options={[['volume', 'Volume'], ['reps', 'Reps'], ['duration', 'Duration']]} />
+        </>
+      ) : (
+        <p className="muted small pad">Do this routine once and its chart shows up here.</p>
+      )}
+
+      <div className="ex-head">
+        <h3 className="section-title">Exercises</h3>
+        <button className="text-btn" onClick={() => nav.editRoutine(r)}>
+          Edit Routine
+        </button>
+      </div>
+      {r.exercises.map((e) => {
+        const ex = exerciseById.get(e.exerciseId);
+        let n = 0;
+        return (
+          <section key={e.id} className="ex-block">
+            <div className="ex-name" onClick={() => ex && nav.push({ kind: 'exercise', exercise: ex })}>
+              <ExThumb muscle={muscleOf.get(e.exerciseId)} />
+              <span>{e.name}</span>
+            </div>
+            {e.note && <p className="muted small">{e.note}</p>}
+            <div className="set-table three head">
+              <span>SET</span>
+              <span>KG</span>
+              <span>REPS</span>
+            </div>
+            {e.sets.map((s, i) => {
+              if (s.kind !== 'warmup') n += 1;
+              return (
+                <div key={i} className="set-table three">
+                  <span className={`kind-text ${s.kind}`}>{s.kind === 'normal' ? n : s.kind[0].toUpperCase()}</span>
+                  <span>{s.kg == null ? '–' : fmtKg(s.kg)}</span>
+                  <span>{s.reps ?? '–'}</span>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+      {done.length > 0 && <p className="muted small pad">Done {done.length} time{done.length === 1 ? '' : 's'} · last {shortDate(done.at(-1)!.startedAt)} · {num(volume(done.at(-1)!))} kg</p>}
+    </>
+  );
+}

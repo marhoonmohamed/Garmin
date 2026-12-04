@@ -1,0 +1,284 @@
+import { useEffect, useState } from 'react';
+import { doneSets, finishWorkout, fmtKg, formatDuration, previousSets, uid4, volume } from '../lib/data';
+import { num } from '../lib/stats';
+import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
+import { useData } from './dataContext';
+import { ExercisePicker } from './ExercisePicker';
+import { IconClock, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
+import { useNav } from './nav';
+import { RestTimer, type Rest } from './RestTimer';
+import { KIND_LABEL, KIND_ORDER, NumInput, REST_CHOICES, newSet, restLabel } from './shared';
+import { ExThumb, MoreMenu } from './ui';
+
+const RPE_KEY = 'liftlog.rpe';
+
+/**
+ * The live workout. Always mounted (so the rest timer keeps running); shows the full
+ * logger when `visible`, otherwise a "workout in progress" bar above the tabs.
+ */
+export function ActiveWorkout({
+  w,
+  update,
+  visible,
+  onOpen,
+}: {
+  w: Workout | null | undefined;
+  update: (w: Workout | null) => void;
+  visible: boolean;
+  onOpen: () => void;
+}) {
+  const { uid, history, exercises, muscleOf, exerciseById } = useData();
+  const nav = useNav();
+  const [picking, setPicking] = useState<'add' | string | null>(null); // string = id to replace
+  const [rest, setRest] = useState<Rest | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [rpeOn, setRpeOn] = useState(() => localStorage.getItem(RPE_KEY) === '1');
+  const [notesOpen, setNotesOpen] = useState<Record<string, boolean>>({});
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    if (!w) return;
+    const t = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [w]);
+
+  if (!w) return null;
+  const restBar = rest && <RestTimer rest={rest} onChange={setRest} />;
+
+  if (!visible)
+    return (
+      <>
+        <button className="resume-bar" onClick={onOpen}>
+          <span className="pulse" />
+          <span>
+            <b>{w.name}</b>
+            <span className="muted small">
+              {' '}
+              · {formatDuration(Date.now() - w.startedAt)}
+              {w.source === 'watch' ? ' · on your watch' : ''}
+            </span>
+          </span>
+          <span className="accent">Open</span>
+        </button>
+        {restBar}
+      </>
+    );
+
+  const setEx = (exId: string, fn: (e: WExercise) => WExercise | null) =>
+    update({ ...w, exercises: w.exercises.map((e) => (e.id === exId ? fn(e) : e)).filter((e): e is WExercise => !!e) });
+  const setSet = (exId: string, setId: string, patch: Partial<WSet>) =>
+    setEx(exId, (e) => ({ ...e, sets: e.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)) }));
+  const move = (i: number, by: number) => {
+    const list = [...w.exercises];
+    const [x] = list.splice(i, 1);
+    list.splice(i + by, 0, x);
+    update({ ...w, exercises: list });
+  };
+  const fromLibrary = (ex: Exercise): WExercise => {
+    const prev = previousSets(history, ex.id);
+    const sets = prev.length ? prev.map((p) => ({ ...newSet(p), kind: p.kind })) : [newSet()];
+    return { id: uid4(), exerciseId: ex.id, name: ex.name, note: '', restSeconds: 0, sets };
+  };
+  const onPick = (picked: Exercise[]) => {
+    if (picking === 'add') update({ ...w, exercises: [...w.exercises, ...picked.map(fromLibrary)] });
+    else if (picking) setEx(picking, (old) => ({ ...fromLibrary(picked[0]), id: old.id, restSeconds: old.restSeconds, note: old.note }));
+    setPicking(null);
+  };
+  const finish = async () => {
+    if (doneSets(w) === 0) {
+      alert('Tick ✓ at least one set before finishing, or use Discard Workout.');
+      return;
+    }
+    if (w.exercises.some((e) => e.sets.some((s) => !s.done)) && !confirm('Some sets are not ticked. Finish anyway? Unticked sets are not saved.')) return;
+    await finishWorkout(uid, w);
+    setRest(null);
+    update(null);
+  };
+
+  return (
+    <div className="logger">
+      <header className="logger-head">
+        <button className="icon-btn" aria-label="Minimise" onClick={() => nav.setTab('home')}>
+          <IconDown />
+        </button>
+        <input className="logger-title" value={w.name} onChange={(e) => update({ ...w, name: e.target.value })} />
+        <button
+          className="icon-btn"
+          aria-label="Rest timer"
+          onClick={() => setRest(rest ? null : { endsAt: Date.now() + 90000, total: 90 })}
+        >
+          <IconClock />
+        </button>
+        <button className="small-btn" onClick={finish}>
+          Finish
+        </button>
+      </header>
+      <div className="stat-line logger-stats">
+        <div>
+          <span>Duration</span>
+          <b className="accent">{formatDuration(Date.now() - w.startedAt)}</b>
+        </div>
+        <div>
+          <span>Volume</span>
+          <b>{num(volume(w))} kg</b>
+        </div>
+        <div>
+          <span>Sets</span>
+          <b>{doneSets(w)}</b>
+        </div>
+      </div>
+      {w.source === 'watch' && <p className="watch-note">Started on your watch. Changes here sync both ways.</p>}
+
+      {w.exercises.map((ex, i) => {
+        const prev = previousSets(history, ex.exerciseId);
+        const lib = exerciseById.get(ex.exerciseId);
+        let n = 0;
+        return (
+          <section key={ex.id} className="ex-block">
+            <div className="ex-head">
+              <div className="ex-name" onClick={() => lib && nav.push({ kind: 'exercise', exercise: lib })}>
+                <ExThumb muscle={muscleOf.get(ex.exerciseId)} />
+                <span>{ex.name}</span>
+              </div>
+              <MoreMenu
+                title={ex.name}
+                vertical={<IconMoreV />}
+                items={[
+                  ...(i > 0 ? [{ label: 'Move Up', icon: <IconUp />, onClick: () => move(i, -1) }] : []),
+                  ...(i < w.exercises.length - 1 ? [{ label: 'Move Down', icon: <IconDown />, onClick: () => move(i, 1) }] : []),
+                  { label: 'Replace Exercise', icon: <IconSearch />, onClick: () => setPicking(ex.id) },
+                  { label: 'Remove Exercise', icon: <IconTrash />, danger: true, onClick: () => setEx(ex.id, () => null) },
+                ]}
+              />
+            </div>
+            <div className="chips">
+              <label className="chip">
+                <IconClock size={16} /> Rest: {ex.restSeconds ? restLabel(ex.restSeconds) : 'OFF'}
+                <select value={ex.restSeconds} onChange={(e) => setEx(ex.id, (x) => ({ ...x, restSeconds: Number(e.target.value) }))}>
+                  {REST_CHOICES.map((r) => (
+                    <option key={r} value={r}>
+                      {restLabel(r)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="chip" onClick={() => setNotesOpen({ ...notesOpen, [ex.id]: !notesOpen[ex.id] })}>
+                <IconNote size={16} /> Note
+              </button>
+            </div>
+            {(notesOpen[ex.id] || ex.note) && (
+              <input className="note-input" placeholder="Add a note" value={ex.note} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
+            )}
+            <div className={`log-grid head ${rpeOn ? 'rpe' : ''}`}>
+              <span>SET</span>
+              <span>PREVIOUS</span>
+              <span>KG</span>
+              <span>REPS</span>
+              {rpeOn && <span>RPE</span>}
+              <span>✓</span>
+            </div>
+            {ex.sets.map((s, j) => {
+              if (s.kind !== 'warmup') n += 1;
+              const p = prev[j];
+              return (
+                <div key={s.id} className={`log-grid ${rpeOn ? 'rpe' : ''} ${s.done ? 'done' : ''}`}>
+                  <button
+                    className={`kind ${s.kind}`}
+                    onClick={() => setSet(ex.id, s.id, { kind: KIND_ORDER[(KIND_ORDER.indexOf(s.kind) + 1) % KIND_ORDER.length] })}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) }));
+                    }}
+                  >
+                    {KIND_LABEL[s.kind] || n}
+                  </button>
+                  <button className="prev" disabled={!p} onClick={() => p && setSet(ex.id, s.id, { kg: p.kg, reps: p.reps })}>
+                    {p ? `${fmtKg(p.kg ?? 0)}kg x ${p.reps ?? 0}` : '–'}
+                  </button>
+                  <NumInput value={s.kg} placeholder={p?.kg} decimal onChange={(v) => setSet(ex.id, s.id, { kg: v })} />
+                  <NumInput value={s.reps} placeholder={p?.reps} onChange={(v) => setSet(ex.id, s.id, { reps: v })} />
+                  {rpeOn && (
+                    <select className="rpe" value={s.rpe ?? ''} onChange={(e) => setSet(ex.id, s.id, { rpe: e.target.value ? Number(e.target.value) : null })}>
+                      <option value="">–</option>
+                      {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    className={`tick ${s.done ? 'on' : ''}`}
+                    onClick={() => {
+                      const done = !s.done;
+                      const patch: Partial<WSet> = { done };
+                      if (done && s.kg == null && p) patch.kg = p.kg;
+                      if (done && s.reps == null && p) patch.reps = p.reps;
+                      setSet(ex.id, s.id, patch);
+                      if (done && ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds });
+                    }}
+                  >
+                    ✓
+                  </button>
+                </div>
+              );
+            })}
+            <div className="row">
+              <button className="ghost-btn" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: [...x.sets, newSet(x.sets.at(-1))] }))}>
+                <IconPlus size={18} /> Add Set
+              </button>
+              {ex.sets.length > 0 && (
+                <button className="ghost-btn narrow" aria-label="Remove last set" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: x.sets.slice(0, -1) }))}>
+                  − Set
+                </button>
+              )}
+            </div>
+          </section>
+        );
+      })}
+
+      <button className="wide" onClick={() => setPicking('add')}>
+        <IconPlus size={18} /> Add Exercise
+      </button>
+      <textarea className="notes-box" placeholder="Workout notes" value={w.notes} onChange={(e) => update({ ...w, notes: e.target.value })} />
+      <div className="row">
+        <button className="ghost-btn" onClick={() => setSettings(!settings)}>
+          Settings
+        </button>
+        <button className="ghost-btn danger" onClick={() => confirm('Discard this workout? Nothing will be saved.') && (setRest(null), update(null))}>
+          Discard Workout
+        </button>
+      </div>
+      {settings && (
+        <div className="settings-list">
+          <label className="toggle-row">
+            <span>
+              RPE Tracking
+              <span className="muted small"> · rate how hard each set felt (6–10)</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={rpeOn}
+              onChange={(e) => {
+                setRpeOn(e.target.checked);
+                localStorage.setItem(RPE_KEY, e.target.checked ? '1' : '0');
+              }}
+            />
+          </label>
+          <p className="muted small">Tip: tap a set number to switch it between normal, warm-up (W), drop (D) and failure (F).</p>
+        </div>
+      )}
+
+      {picking && (
+        <ExercisePicker
+          exercises={exercises}
+          multi={picking === 'add'}
+          title={picking === 'add' ? 'Add Exercise' : 'Replace Exercise'}
+          onPick={onPick}
+          onClose={() => setPicking(null)}
+        />
+      )}
+      {restBar}
+    </div>
+  );
+}

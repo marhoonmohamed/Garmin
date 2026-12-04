@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -183,3 +183,35 @@ export function weekStart(t: number) {
 }
 
 export const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+/**
+ * The workout in progress, kept live in users/{uid}/state/active so the phone and
+ * the watch see the same one. Local edits are saved after a short pause; while one
+ * is waiting, incoming copies are ignored so typing isn't overwritten.
+ */
+export function useActive(uid: string) {
+  const [w, setW] = useState<Workout | null | undefined>(undefined);
+  const timer = useRef<number | undefined>(undefined);
+  const pending = useRef(false);
+  useEffect(
+    () =>
+      onSnapshot(activeDoc(uid), (snap) => {
+        if (pending.current || snap.metadata.hasPendingWrites) return;
+        setW(snap.exists() ? (snap.data() as Workout) : null);
+      }),
+    [uid],
+  );
+  const update = (next: Workout | null) => {
+    setW(next);
+    pending.current = true;
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(async () => {
+      try {
+        await saveActive(uid, next);
+      } finally {
+        pending.current = false;
+      }
+    }, 400);
+  };
+  return { w, update };
+}

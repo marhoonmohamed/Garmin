@@ -45,11 +45,13 @@ export function ExerciseFilter({
 export function ExercisePicker({
   exercises,
   multi,
+  title = 'Add Exercise',
   onPick,
   onClose,
 }: {
   exercises: Exercise[];
   multi?: boolean;
+  title?: string;
   onPick: (e: Exercise[]) => void;
   onClose: () => void;
 }) {
@@ -60,10 +62,14 @@ export function ExercisePicker({
         <button className="secondary small-btn" onClick={onClose}>
           Cancel
         </button>
-        <b>Add exercise</b>
-        <button className="small-btn" disabled={!picked.length} onClick={() => onPick(picked)}>
-          Add{picked.length ? ` (${picked.length})` : ''}
-        </button>
+        <b>{title}</b>
+        {multi ? (
+          <button className="small-btn" disabled={!picked.length} onClick={() => onPick(picked)}>
+            Add{picked.length ? ` (${picked.length})` : ''}
+          </button>
+        ) : (
+          <span style={{ width: 60 }} />
+        )}
       </div>
       <div className="sheet-body">
         <ExerciseFilter exercises={exercises}>

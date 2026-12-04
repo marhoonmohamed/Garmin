@@ -65,6 +65,7 @@ export interface RExercise {
   id: string;
   exerciseId: string;
   name: string;
+  note?: string;
   restSeconds: number;
   sets: RSet[];
 }

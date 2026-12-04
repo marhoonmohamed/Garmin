@@ -3,11 +3,12 @@ import type { User } from 'firebase/auth';
 import { signOut } from 'firebase/auth';
 import { Timestamp, doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
+import { ScreenHeader } from './ui';
 
-export function SettingsTab({ user }: { user: User }) {
+export function Settings({ user }: { user: User }) {
   return (
     <>
-      <h1>Settings</h1>
+      <ScreenHeader title="Settings" />
       <p className="muted">
         Signed in as {user.email} ·{' '}
         <a href="#" onClick={(e) => (e.preventDefault(), signOut(auth))}>
