@@ -623,10 +623,12 @@ class WorkoutView extends WatchUi.View {
         var cx = x0 + bw / 2;
         var cy = y0 + bh / 2;
         dc.setClip(x0 + 3, y0 + 3, bw - 6, bh - 6);
-        var dim = done ? 0x9ED9AE : 0x5A5A5E;
-        text(dc, cx, cy - bh * 0.36, Graphics.FONT_TINY, dim, above);
-        text(dc, cx, cy + bh * 0.36, Graphics.FONT_TINY, dim, below);
         var r = fitText(dc, cur, bw - 16, [Graphics.FONT_NUMBER_MILD, Graphics.FONT_MEDIUM]);
+        // Neighbouring values peek in above and below, like a scroll wheel.
+        var off = dc.getFontHeight(r[0]) * 0.36 + dc.getFontHeight(Graphics.FONT_XTINY) * 0.45;
+        var dim = done ? 0x9ED9AE : 0x5A5A5E;
+        text(dc, cx, cy - off, Graphics.FONT_XTINY, dim, above);
+        text(dc, cx, cy + off, Graphics.FONT_XTINY, dim, below);
         dc.setColor(selected && !done ? C.BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, cy, r[0], r[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.clearClip();

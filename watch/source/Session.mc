@@ -560,12 +560,23 @@ class Session {
         return 0;
     }
 
-    // After a set is done, go to the next set that isn't done.
+    // After a set is done, go to the next set that isn't done: first later
+    // sets, then any skipped earlier ones.
     private function advance() {
         var exs = exercises();
         for (var i = ei; i < exs.size(); i++) {
             var sets = exs[i]["sets"];
             for (var j = (i == ei ? si + 1 : 0); j < sets.size(); j++) {
+                if (sets[j]["done"] != true) {
+                    ei = i;
+                    si = j;
+                    return;
+                }
+            }
+        }
+        for (var i = 0; i <= ei && i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            for (var j = 0; j < sets.size(); j++) {
                 if (sets[j]["done"] != true) {
                     ei = i;
                     si = j;
