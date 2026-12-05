@@ -95,6 +95,10 @@ class LiftLogApp extends Application.AppBase {
             goHome();
             return;
         }
+        // On the home screen, pick up routine changes made on the phone.
+        if (Api.isPaired() && screen == :home && _ticks % 30 == 0) {
+            session.fetchPayload(null);
+        }
         if (Api.isPaired() && _ticks % 15 == 0) {
             session.retry();
             if (session.w != null || screen == :home) {

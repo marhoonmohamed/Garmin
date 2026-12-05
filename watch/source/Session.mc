@@ -979,6 +979,42 @@ class Session {
         };
     }
 
+    // Updates the watch's copy of "last time" and records right away, so the
+    // next workout shows them even before the phone app recalculates.
+    private function rememberResults(keep) {
+        var p = payload();
+        if (p == null || p["routines"] == null) {
+            return;
+        }
+        for (var i = 0; i < keep.size(); i++) {
+            var e = keep[i];
+            var txt = "";
+            var best = null;
+            for (var j = 0; j < e["sets"].size(); j++) {
+                var x = e["sets"][j];
+                txt += (j > 0 ? "," : "") + (x["kg"] == null ? "" : fmtKg(x["kg"])) + "x" + (x["reps"] == null ? "" : x["reps"]);
+                if (x["kg"] != null && x["reps"] != null && x["reps"] > 0 && !x["kind"].equals("warmup")) {
+                    var kg = x["kg"].toFloat();
+                    var c = [kg, orm(kg, x["reps"]), kg * x["reps"]];
+                    best = best == null ? c : [max(best[0], c[0]), max(best[1], c[1]), max(best[2], c[2])];
+                }
+            }
+            for (var r = 0; r < p["routines"].size(); r++) {
+                var ex = p["routines"][r]["ex"];
+                for (var k = 0; k < ex.size(); k++) {
+                    if (ex[k]["e"].equals(e["exerciseId"])) {
+                        ex[k]["p"] = txt;
+                        if (best != null) {
+                            var b = ex[k]["b"];
+                            ex[k]["b"] = b == null ? best : [max(b[0].toFloat(), best[0]), max(b[1].toFloat(), best[1]), max(b[2].toFloat(), best[2])];
+                        }
+                    }
+                }
+            }
+        }
+        Application.Storage.setValue("payload", p);
+    }
+
     // Saves the workout: to Garmin (activity) and to Firestore (history).
     // updateRoutine asks the phone to make the routine match this workout.
     function finish(updateRoutine) {
@@ -1007,6 +1043,7 @@ class Session {
         if (updateRoutine && keep.size() > 0) {
             applyRoutineUpdate(keep);
         }
+        rememberResults(keep);
         w["endedAt"] = nowMs();
         w["updatedAt"] = w["endedAt"];
         recorder.save();
