@@ -569,7 +569,7 @@ class WorkoutView extends WatchUi.View {
         }
 
         // Exercise name, never cut off
-        drawFit(dc, w / 2, h * 0.165, e["name"], w * 0.72, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.165, e["name"], w * 0.72, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
 
         // Set 1/3   heart 75   0:42
         var f = Graphics.FONT_XTINY;
@@ -646,7 +646,7 @@ class WorkoutView extends WatchUi.View {
         if (bmp != null) {
             dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
         }
-        drawFit(dc, w / 2, h * 0.58, e["name"], w * 0.8, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.58, e["name"], w * 0.8, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         var n = e["sets"].size();
         text(dc, w / 2, h * 0.65, Graphics.FONT_XTINY, C.GRAY,
             "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets"));
@@ -864,7 +864,7 @@ class MenuTitle extends WatchUi.Drawable {
         var sub = _sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub;
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        drawFit(dc, w / 2, h * (sub == null ? 0.6 : 0.45), _title, w * 0.6, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * (sub == null ? 0.6 : 0.45), _title, w * 0.6, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         if (sub != null) {
             text(dc, w / 2, h * 0.8, Graphics.FONT_XTINY, C.BLUE, sub);
         }
@@ -910,7 +910,7 @@ class ExItem extends WatchUi.CustomMenuItem {
         }
         var tx = cx + r + 12;
         var maxW = x0 + cw - tx - 12;
-        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         if (_sub != null) {
             drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
         }
@@ -1058,7 +1058,7 @@ class ExerciseView extends WatchUi.View {
         if (bmp != null) {
             dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
         }
-        drawFit(dc, w / 2, h * 0.43, e["name"], w * 0.82, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.43, e["name"], w * 0.82, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         var sets = e["sets"];
         var d = 0;
         for (var j = 0; j < sets.size(); j++) {
