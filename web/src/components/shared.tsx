@@ -104,23 +104,12 @@ export function ShareTick({ on, onChange }: { on: boolean; onChange: (on: boolea
   );
 }
 
-/** Small left / right marker next to a set number: an arrow and L or R. */
+/** Small round L / R badge next to a set number. */
 export function SideTag({ side }: { side?: 'L' | 'R' }) {
   if (!side) return null;
-  const left = side === 'L';
   return (
-    <span className={`side-tag ${left ? 'left' : 'right'}`} aria-label={left ? 'Left' : 'Right'}>
-      {left && (
-        <svg width="7" height="9" viewBox="0 0 7 9" aria-hidden="true">
-          <path d="M0 4.5L7 0v9z" fill="currentColor" />
-        </svg>
-      )}
+    <span className={`side-tag ${side === 'L' ? 'left' : 'right'}`} aria-label={side === 'L' ? 'Left' : 'Right'}>
       {side}
-      {!left && (
-        <svg width="7" height="9" viewBox="0 0 7 9" aria-hidden="true">
-          <path d="M7 4.5L0 0v9z" fill="currentColor" />
-        </svg>
-      )}
     </span>
   );
 }

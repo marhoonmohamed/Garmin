@@ -751,19 +751,10 @@ class WorkoutView extends WatchUi.View {
         if (side != null) {
             var isLeft = side.equals("L");
             dc.setColor(isLeft ? C.BLUE : C.GOLD, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(w * 0.38, h * 0.283, w * 0.24, h * 0.045, h * 0.0225);
-            // Arrow pointing to the side, then the word
-            var ay = h * 0.305;
-            var ah = h * 0.014;
-            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-            if (isLeft) {
-                var ax = w * 0.405;
-                dc.fillPolygon([[ax, ay], [ax + ah * 1.4, ay - ah], [ax + ah * 1.4, ay + ah]]);
-            } else {
-                var ax = w * 0.595;
-                dc.fillPolygon([[ax, ay], [ax - ah * 1.4, ay - ah], [ax - ah * 1.4, ay + ah]]);
-            }
-            text(dc, isLeft ? w * 0.515 : w * 0.485, ay, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, isLeft ? "LEFT" : "RIGHT");
+            // Small round L / R badge
+            var r = h * 0.03;
+            dc.fillCircle(w / 2, h * 0.305, r);
+            text(dc, w / 2, h * 0.305, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, isLeft ? "L" : "R");
         }
         var reps = set["reps"];
         drawBox(dc, w * 0.1, h * 0.335, w * 0.46, h * 0.525, fmtKg(set["kg"]), kgSel, done);
