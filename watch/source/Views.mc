@@ -1044,6 +1044,7 @@ function openOverview(replace) {
     }
     menu.addItem(new TextItem(:finish, "Finish Workout", C.GREEN));
     menu.addItem(new TextItem(:discard, "Discard Workout", 0xFF453A));
+    menu.addItem(new TextItem(:leave, "Exit, keep workout", Graphics.COLOR_WHITE));
     if (!replace && exs.size() > 0) {
         menu.setFocus(s.ei);
     }
@@ -1072,6 +1073,9 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
             openConfirm(:finish, true);
         } else if (id == :discard) {
             openConfirm(:discard, true);
+        } else if (id == :leave) {
+            // Back to the watch face. The workout is kept: open Lift and tap Resume.
+            System.exit();
         }
     }
 }

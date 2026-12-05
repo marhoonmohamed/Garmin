@@ -35,6 +35,10 @@ class Session {
         }
         _dirty = Application.Storage.getValue("dirty") == true;
         clampPtr();
+        // Reopened in the middle of a workout: keep recording heart rate and time.
+        if (w != null) {
+            recorder.start();
+        }
     }
 
     // ---- Time and ids ------------------------------------------------------

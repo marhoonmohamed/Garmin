@@ -38,6 +38,12 @@ class LiftLogApp extends Application.AppBase {
         if (_timer != null) {
             _timer.stop();
         }
+        // Watch apps can't run in the background. If you leave mid-workout, save
+        // what Garmin recorded so far; the sets stay on the watch and recording
+        // starts again when you reopen Lift.
+        if (session != null && session.w != null) {
+            session.recorder.save();
+        }
     }
 
     function getInitialView() {
