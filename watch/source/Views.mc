@@ -428,7 +428,7 @@ function drawGymPillIn(dc, x, y, g, font, maxW, maxH) {
     if (maxH != null && ph > maxH) {
         ph = maxH;
     }
-    var tw = dc.getTextWidthInPixels(name, font) + ph;
+    var tw = dc.getTextWidthInPixels(name, font) + ph * 1.4;
     if (maxW != null && tw > maxW) {
         tw = maxW;
     }
@@ -454,7 +454,7 @@ class GymTitle extends WatchUi.Drawable {
     function draw(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        drawGymPillIn(dc, w / 2, h / 2, _gym, Graphics.FONT_TINY, w * 0.9, h * 0.9);
+        drawGymPillIn(dc, w / 2, h / 2, _gym, Graphics.FONT_XTINY, w * 0.95, h * 0.85);
     }
 }
 
