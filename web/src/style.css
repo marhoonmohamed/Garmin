@@ -476,3 +476,16 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .side-tag { display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; padding: 2px 5px; border-radius: 6px; font-size: 12px; font-weight: 700; line-height: 1.2; vertical-align: middle; }
 .side-tag.left { background: rgba(47, 140, 255, 0.2); color: #5aa4ff; }
 .side-tag.right { background: rgba(255, 204, 0, 0.18); color: #ffcc00; }
+
+/* Gym colours: Sitra teal, Salmaniya purple */
+:root { --sitra: #30c8d6; --salmaniya: #b46cf0; }
+.gym-tabs .pills button:nth-child(1).on { background: var(--sitra); color: #000; }
+.gym-tabs .pills button:nth-child(2).on { background: var(--salmaniya); color: #fff; }
+.gym-tag { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.gym-tag .gym-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.gym-tag.sitra { color: var(--sitra); }
+.gym-tag.salmaniya { color: var(--salmaniya); }
+.gym-tag.sitra .gym-dot { background: var(--sitra); }
+.gym-tag.salmaniya .gym-dot { background: var(--salmaniya); }
+.gym-tag.both .gym-dot { background: linear-gradient(90deg, var(--sitra) 50%, var(--salmaniya) 50%); }
+.gym-tag.both { color: var(--text); }

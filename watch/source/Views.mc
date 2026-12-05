@@ -325,12 +325,17 @@ class HomeView extends WatchUi.View {
             line = "Workout in progress\n" + s.w["name"];
         } else if (s.remoteActive() != null) {
             line = "Phone workout running\n" + s.remoteActive()["name"];
-        } else if (n == 0) {
-            line = "No " + Session.gymName(gym) + " routines.\nTap Start to switch gym.";
         } else {
-            line = n + (n == 1 ? " routine" : " routines") + "\nat " + Session.gymName(gym);
+            line = null;
         }
-        text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, line);
+        if (line != null) {
+            text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, line);
+        } else {
+            // Ready: routine count and the gym, in the gym's colour.
+            text(dc, w / 2, h * 0.345, Graphics.FONT_SMALL, Graphics.COLOR_WHITE,
+                n == 0 ? "No routines here" : n + (n == 1 ? " routine" : " routines"));
+            drawGymPill(dc, w / 2, h * 0.455, gym, Graphics.FONT_TINY);
+        }
         // Sync button
         dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.33, h * 0.55, w * 0.34, h * 0.1, h * 0.05);
@@ -410,11 +415,41 @@ class HomeDelegate extends WatchUi.InputDelegate {
     }
 }
 
+// Sitra teal, Salmaniya purple (same as the phone app).
+function gymColor(g) {
+    return g != null && g.equals("salmaniya") ? 0xB46CF0 : 0x30C8D6;
+}
+
+// Gym name on a pill in the gym's colour.
+function drawGymPill(dc, x, y, g, font) {
+    var name = Session.gymName(g);
+    var th = dc.getFontHeight(font);
+    var tw = dc.getTextWidthInPixels(name, font) + th;
+    dc.setColor(gymColor(g), Graphics.COLOR_TRANSPARENT);
+    dc.fillRoundedRectangle(x - tw / 2, y - th * 0.6, tw, th * 1.2, th * 0.6);
+    dc.setColor(g != null && g.equals("salmaniya") ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x, y, font, name, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+}
+
+// Start menu title: the gym as a coloured pill.
+class GymTitle extends WatchUi.Drawable {
+    private var _gym;
+
+    function initialize(gym) {
+        Drawable.initialize({});
+        _gym = gym;
+    }
+
+    function draw(dc) {
+        drawGymPill(dc, dc.getWidth() / 2, dc.getHeight() / 2, _gym, Graphics.FONT_SMALL);
+    }
+}
+
 // The routines of one gym (the one picked last), with a switch to the other gym.
 function openStartMenu(view) {
     var s = getApp().session;
     var gym = s.curGym();
-    var menu = new WatchUi.Menu2({:title => Session.gymName(gym)});
+    var menu = new WatchUi.Menu2({:title => new GymTitle(gym)});
     if (s.remoteActive() != null) {
         menu.addItem(new WatchUi.MenuItem("Join phone workout", s.remoteActive()["name"], :join, null));
     }

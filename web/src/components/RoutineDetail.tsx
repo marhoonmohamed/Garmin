@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { sidesByPosition } from '../lib/sides';
 import { fmtKg, setSharedFor, shortDate, volume, workoutFromRoutine } from '../lib/data';
-import { gymName, routineGymLabel } from '../lib/gyms';
+import { gymName, gymOf, routineGymLabel } from '../lib/gyms';
 import { IconPin } from './icons';
-import { ShareTick, SideTag } from './shared';
+import { GymTag, ShareTick, SideTag } from './shared';
 import { num } from '../lib/stats';
 import { BarChart } from './Charts';
 import { useData } from './dataContext';
@@ -32,7 +32,7 @@ export function RoutineDetail({ id }: { id: string }) {
       <ScreenHeader title="Routine" right={<MoreMenu title={r.name} items={routineMenu(r, uid, nav)} />} />
       <h2 className="feed-title">{r.name}</h2>
       <span className="gym-label">
-        <IconPin size={15} /> {routineGymLabel(r)}
+        <GymTag gym={r.gym === 'both' ? 'both' : gymOf(r)} label={routineGymLabel(r)} />
         {r.gym === 'both' && ` · starts at ${gymName(lastGym.gym)}`}
       </span>
       {r.notes && <p className="muted">{r.notes}</p>}

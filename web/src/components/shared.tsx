@@ -3,6 +3,7 @@ import { uid4 } from '../lib/data';
 import type { SetKind, WSet } from '../lib/types';
 import { ActionSheet } from './ui';
 import { IconCheck } from './icons';
+import { gymName, type Gym } from '../lib/gyms';
 
 export const KIND_LABEL: Record<SetKind, string> = { warmup: 'W', normal: '', drop: 'D', failure: 'F' };
 export const KIND_ORDER: SetKind[] = ['normal', 'warmup', 'drop', 'failure'];
@@ -120,6 +121,16 @@ export function SideTag({ side }: { side?: 'L' | 'R' }) {
           <path d="M7 4.5L0 0v9z" fill="currentColor" />
         </svg>
       )}
+    </span>
+  );
+}
+
+/** Gym name with its colour dot (Sitra teal, Salmaniya purple). */
+export function GymTag({ gym, label }: { gym: Gym | 'both'; label?: string }) {
+  return (
+    <span className={`gym-tag ${gym}`}>
+      <span className="gym-dot" />
+      {label ?? (gym === 'both' ? 'Both gyms' : gymName(gym))}
     </span>
   );
 }

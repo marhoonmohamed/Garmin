@@ -12,7 +12,7 @@ import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
 import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPin, IconPlus, IconSearch, IconSwap, IconTrash, IconUp } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
-import { DEFAULT_REST, SideTag, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
+import { DEFAULT_REST, GymTag, SideTag, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
 
@@ -148,7 +148,7 @@ export function ActiveWorkout({
         </div>
       </div>
       <label className="chip gym-chip">
-        <IconPin size={16} /> {gymName(gymOf(w))}
+        <GymTag gym={gymOf(w)} />
         <select value={gymOf(w)} onChange={(e) => update({ ...w, gym: e.target.value as Gym })}>
           {GYMS.map(([id, label]) => (
             <option key={id} value={id}>

@@ -396,10 +396,11 @@ export async function seedRoutines(uid: string, existing: Routine[]) {
     for (const r of seedRoutineList()) if (!have.has(r.name.toLowerCase())) await saveRoutine(uid, r);
     await setDoc(flag, { routines1: true }, { merge: true });
   }
-  // His 4 main routines were in Sitra only; he asked for them in both gyms.
-  if (!done.gyms1) {
-    for (const r of existing) if (r.id && !r.gym && gymOf(r) === 'sitra') await saveRoutine(uid, { ...r, gym: 'both' });
-    await setDoc(flag, { gyms1: true }, { merge: true });
+  // His main routines were in Sitra only; he asked for them in both gyms
+  // (even ones already saved as Sitra; anything named Salmaniya stays there).
+  if (!done.gyms2) {
+    for (const r of existing) if (r.id && r.gym !== 'both' && r.gym !== 'salmaniya' && gymOf({ name: r.name }) === 'sitra') await saveRoutine(uid, { ...r, gym: 'both' });
+    await setDoc(flag, { gyms1: true, gyms2: true }, { merge: true });
   }
   // Exercises Mohamed does one side at a time (set once; he can switch them off later).
   if (!done.sides1) {

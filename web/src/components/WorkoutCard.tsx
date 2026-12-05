@@ -7,7 +7,8 @@ import { useNav } from './nav';
 import { Avatar, ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
 import { pairCount } from '../lib/sides';
-import { gymName, gymOf } from '../lib/gyms';
+import { gymOf } from '../lib/gyms';
+import { GymTag } from './shared';
 
 /** Feed card: who/when, title, Time · Volume · Records, first 3 exercises. */
 export function WorkoutCard({ w }: { w: Workout }) {
@@ -21,7 +22,7 @@ export function WorkoutCard({ w }: { w: Workout }) {
         <div>
           <b>{name}</b>
           <span className="muted small">
-            {relativeDay(w.startedAt)} · {gymName(gymOf(w))}
+            {relativeDay(w.startedAt)} · <GymTag gym={gymOf(w)} />
             {w.source === 'watch' && ' · from watch'}
           </span>
         </div>

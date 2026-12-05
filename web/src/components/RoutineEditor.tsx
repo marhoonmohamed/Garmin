@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { saveRoutine, setSharedFor, setSidesFor, uid4 } from '../lib/data';
-import { routineGymLabel, routineGymValue } from '../lib/gyms';
+import { gymOf, routineGymLabel, routineGymValue } from '../lib/gyms';
 import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { IconSwap, IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
-import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, ShareTick, SideTag, restLabel } from './shared';
+import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, GymTag, ShareTick, SideTag, restLabel } from './shared';
 import { sidesByPosition } from '../lib/sides';
 import { ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
@@ -63,7 +63,9 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
       </div>
       <div className="sheet-body">
         <input className="logger-title big" placeholder="Routine title" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} />
-        <span className="gym-label">{r.gym === 'both' ? 'In both gyms' : `${routineGymLabel(r)} routine`}</span>
+        <span className="gym-label">
+          <GymTag gym={r.gym === 'both' ? 'both' : gymOf(r)} label={r.gym === 'both' ? 'In both gyms' : `${routineGymLabel(r)} routine`} />
+        </span>
 
         {r.exercises.map((ex, i) => (
           <section key={ex.id} className="ex-block">
