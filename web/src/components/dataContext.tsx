@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { syncWatchPayload, useExercises, useHistory, useRoutines } from '../lib/data';
+import { clearUpdateRoutine, syncWatchPayload, useExercises, useHistory, useRoutines } from '../lib/data';
+import { updateRoutineFrom } from './FinishFlow';
 import { computeRecords } from '../lib/stats';
 import type { Exercise, Muscle, Routine, Workout } from '../lib/types';
 
@@ -33,6 +34,16 @@ export function DataProvider({ user, children }: { user: User; children: ReactNo
   useEffect(() => {
     if (routines && history) syncWatchPayload(uid, routines, history, exercises);
   }, [uid, routines, history, exKey]); // eslint-disable-line
+  // A workout finished on the watch can ask to update its routine.
+  useEffect(() => {
+    if (!routines || !history) return;
+    for (const w of history) {
+      if (!w.updateRoutine || !w.id) continue;
+      const r = routines.find((x) => x.id === w.routineId);
+      if (r) updateRoutineFrom(uid, r, w);
+      clearUpdateRoutine(uid, w.id).catch(console.error);
+    }
+  }, [uid, routines, history]);
   const name = user.displayName || (user.email ?? 'me').split('@')[0];
   return (
     <Ctx.Provider value={{ user, uid, name, history, exercises, routines, records, muscleOf, exerciseById }}>{children}</Ctx.Provider>

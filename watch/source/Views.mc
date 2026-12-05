@@ -1243,21 +1243,45 @@ class ConfirmDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
         if (_what == :finish) {
-            var summary = {
-                "name" => s.w["name"],
-                "time" => s.elapsedSec(),
-                "sets" => s.doneCount(),
-                "volume" => s.volume().toNumber()
-            };
-            s.finish();
-            vibrate(300, 1);
-            var v = new DoneView(summary);
-            WatchUi.switchToView(v, new DoneDelegate(), WatchUi.SLIDE_LEFT);
+            var change = s.routineChangeText();
+            if (change != null) {
+                var m = new WatchUi.Menu2({:title => "Update routine?"});
+                m.addItem(new WatchUi.MenuItem("Update routine", change, :update, null));
+                m.addItem(new WatchUi.MenuItem("Keep routine as is", "Only this workout changes", :keep, null));
+                WatchUi.pushView(m, new RoutineUpdateDelegate(), WatchUi.SLIDE_UP);
+                return;
+            }
+            finishWorkout(false);
         } else {
             s.discard();
             goHome();
         }
     }
+}
+
+class RoutineUpdateDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
+        Menu2InputDelegate.initialize();
+    }
+
+    function onSelect(item) {
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        finishWorkout(item.getId() == :update);
+    }
+}
+
+function finishWorkout(updateRoutine) {
+    var s = getApp().session;
+    var summary = {
+        "name" => s.w["name"],
+        "time" => s.elapsedSec(),
+        "sets" => s.doneCount(),
+        "volume" => s.volume().toNumber()
+    };
+    s.finish(updateRoutine);
+    vibrate(300, 1);
+    var v = new DoneView(summary);
+    WatchUi.switchToView(v, new DoneDelegate(), WatchUi.SLIDE_LEFT);
 }
 
 // ============================================================================

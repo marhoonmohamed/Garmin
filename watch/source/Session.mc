@@ -833,10 +833,96 @@ class Session {
         return Application.Storage.getValue("remoteActive");
     }
 
+    // What changed compared with the routine (done sets only), e.g.
+    // "Added 1 set, 1 exercise", or null when nothing changed.
+    function routineChangeText() {
+        if (w == null || w["routineId"] == null) {
+            return null;
+        }
+        var r = null;
+        var rs = routines();
+        for (var i = 0; i < rs.size(); i++) {
+            if (rs[i]["id"].equals(w["routineId"])) {
+                r = rs[i];
+            }
+        }
+        if (r == null) {
+            return null;
+        }
+        var planned = {};
+        for (var i = 0; i < r["ex"].size(); i++) {
+            var id = r["ex"][i]["e"];
+            planned[id] = (planned[id] == null ? 0 : planned[id]) + r["ex"][i]["s"].size();
+        }
+        var doneCounts = {};
+        var exs = exercises();
+        for (var i = 0; i < exs.size(); i++) {
+            var n = 0;
+            var sets = exs[i]["sets"];
+            for (var j = 0; j < sets.size(); j++) {
+                if (sets[j]["done"] == true) {
+                    n += 1;
+                }
+            }
+            if (n > 0) {
+                var id = exs[i]["exerciseId"];
+                doneCounts[id] = (doneCounts[id] == null ? 0 : doneCounts[id]) + n;
+            }
+        }
+        var addedEx = 0;
+        var removedEx = 0;
+        var addedSets = 0;
+        var removedSets = 0;
+        var ids = doneCounts.keys();
+        for (var i = 0; i < ids.size(); i++) {
+            if (planned[ids[i]] == null) {
+                addedEx += 1;
+            } else {
+                var d = doneCounts[ids[i]] - planned[ids[i]];
+                if (d > 0) {
+                    addedSets += d;
+                } else {
+                    removedSets -= d;
+                }
+            }
+        }
+        var pids = planned.keys();
+        for (var i = 0; i < pids.size(); i++) {
+            if (doneCounts[pids[i]] == null) {
+                removedEx += 1;
+            }
+        }
+        var parts = [];
+        if (addedEx > 0) {
+            parts.add("+" + addedEx + (addedEx == 1 ? " exercise" : " exercises"));
+        }
+        if (removedEx > 0) {
+            parts.add("-" + removedEx + (removedEx == 1 ? " exercise" : " exercises"));
+        }
+        if (addedSets > 0) {
+            parts.add("+" + addedSets + (addedSets == 1 ? " set" : " sets"));
+        }
+        if (removedSets > 0) {
+            parts.add("-" + removedSets + (removedSets == 1 ? " set" : " sets"));
+        }
+        if (parts.size() == 0) {
+            return null;
+        }
+        var t = parts[0];
+        for (var i = 1; i < parts.size(); i++) {
+            t += ", " + parts[i];
+        }
+        return t;
+    }
+
     // Saves the workout: to Garmin (activity) and to Firestore (history).
-    function finish() {
+    // updateRoutine asks the phone to make the routine match this workout.
+    function finish(updateRoutine) {
         if (w == null) {
             return;
+        }
+        if (updateRoutine) {
+            w["updateRoutine"] = true;
         }
         var exs = w["exercises"];
         var keep = [];

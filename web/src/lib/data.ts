@@ -10,6 +10,8 @@ import {
   orderBy,
   query,
   setDoc,
+  updateDoc,
+  deleteField,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { BUILT_IN } from './exercises';
@@ -285,3 +287,7 @@ export function syncWatchPayload(uid: string, routines: Routine[], history: Work
   put('watch', payload);
   put('watchlib', lib);
 }
+
+/** Clears the watch's "update routine" request once the phone has applied it. */
+export const clearUpdateRoutine = (uid: string, id: string) =>
+  updateDoc(doc(db, 'users', uid, 'workouts', id), { updateRoutine: deleteField() });

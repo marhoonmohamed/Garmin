@@ -55,6 +55,8 @@ export interface Workout {
   routineId?: string;
   /** Last change (ms), so the phone and watch can tell which copy is newer. */
   updatedAt?: number;
+  /** Set by the watch: "update the routine to match this workout" (applied by the phone). */
+  updateRoutine?: boolean;
   exercises: WExercise[];
 }
 
