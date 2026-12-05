@@ -256,7 +256,7 @@ class Session {
     // "Sets" count pairs, so 3 sets = 3 left + 3 right.
 
     static function isSide(x, side) {
-        return x["side"] != null && x["side"].equals(side);
+        return x != null && x["side"] != null && x["side"].equals(side);
     }
 
     // Marked "left and right separately" on the phone.
