@@ -78,7 +78,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
             </div>
             <div className="chips">
               <label className="chip">
-                <IconClock size={16} /> Rest: {ex.restSeconds ? restLabel(ex.restSeconds) : 'OFF'}
+                <IconClock size={16} /> Rest: {ex.restSeconds ? restLabel(ex.restSeconds) : '2min'}
                 <select value={ex.restSeconds} onChange={(e) => setEx(ex.id, (x) => ({ ...x, restSeconds: Number(e.target.value) }))}>
                   {REST_CHOICES.map((s) => (
                     <option key={s} value={s}>

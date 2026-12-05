@@ -892,7 +892,12 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             openConfirm(:finish, false);
             return true;
         }
-        var restFor = s.curEx() == null ? 0 : s.curEx()["restSeconds"];
+        // Rest time from the exercise; none set = 2:00.
+        var restFor = s.curEx() == null ? null : s.curEx()["restSeconds"];
+        if (restFor == null || restFor <= 0) {
+            restFor = 120;
+        }
+        var exBefore = s.ei;
         var wasDone = s.curSet() != null && s.curSet()["done"] == true;
         // Left side done: go straight to the right side; rest comes after it.
         var leftFirst = false;
@@ -917,6 +922,7 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
         }
         if (!wasDone) {
             getApp().selected = :kg;
+            getApp().restNewEx = s.ei != exBefore;
             getApp().startRest(restFor, prs);
             if (prs.size() > 0) {
                 vibrate(600, 2);
@@ -1394,51 +1400,60 @@ class RestView extends WatchUi.View {
         }
     }
 
+    // Big countdown on top, then what's next (exercise, set, kg x reps), then
+    // -15 / Skip / +15. Buzz at 3 seconds left, strong buzz and back to the set at 0.
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var app = getApp();
         var s = app.session;
         clear(dc);
+
+        // Record banner, else a small "Rest" label
         var prs = app.restPrs;
         if (prs != null && prs.size() > 0) {
             dc.setColor(C.GOLD, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(w * 0.15, h * 0.08, w * 0.7, h * 0.17, h * 0.04);
-            // Full Hevy names are long, so show the first one and a count.
-            var label = prs[0] + (prs.size() > 1 ? " +" + (prs.size() - 1) : "");
-            text(dc, w / 2, h * 0.135, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, "NEW RECORD");
-            text(dc, w / 2, h * 0.195, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, label);
+            dc.fillRoundedRectangle(w * 0.2, h * 0.075, w * 0.6, h * 0.1, h * 0.05);
+            var label = "NEW RECORD: " + prs[0] + (prs.size() > 1 ? " +" + (prs.size() - 1) : "");
+            drawFit(dc, w / 2, h * 0.125, label, w * 0.56, [Graphics.FONT_XTINY], Graphics.COLOR_BLACK, Graphics.TEXT_JUSTIFY_CENTER);
         } else {
-            text(dc, w / 2, h * 0.17, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clockText());
+            text(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, C.GRAY, "Rest");
         }
+
+        // Countdown and progress ring
         var left = app.restLeft();
-        if (app.restTotal > 0) {
-            text(dc, w / 2, h * 0.33, Graphics.FONT_XTINY, C.GRAY, "Rest");
-            text(dc, w / 2, h * 0.45, Graphics.FONT_NUMBER_MEDIUM, Graphics.COLOR_WHITE, fmtTime(left));
-            // progress ring
+        var counting = app.restTotal > 0;
+        var soon = counting && left <= 3;
+        text(dc, w / 2, h * 0.3, Graphics.FONT_NUMBER_MEDIUM, soon ? C.GOLD : Graphics.COLOR_WHITE, fmtTime(counting ? left : -left));
+        if (counting) {
             var frac = left.toFloat() / app.restTotal;
             dc.setPenWidth(8);
             dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(w / 2, h / 2, w / 2 - 6, Graphics.ARC_CLOCKWISE, 90, 90 - 359);
             if (frac > 0) {
-                dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+                dc.setColor(soon ? C.GOLD : C.BLUE, Graphics.COLOR_TRANSPARENT);
                 dc.drawArc(w / 2, h / 2, w / 2 - 6, Graphics.ARC_CLOCKWISE, 90, 90 - (360 * frac).toNumber());
             }
             dc.setPenWidth(1);
-        } else {
-            text(dc, w / 2, h * 0.33, Graphics.FONT_XTINY, C.GRAY, "Rest");
-            text(dc, w / 2, h * 0.45, Graphics.FONT_NUMBER_MEDIUM, Graphics.COLOR_WHITE, fmtTime(-left));
         }
+
+        // Next up
         var e = s.curEx();
         var set = s.curSet();
         if (e != null && set != null && set["done"] != true) {
-            drawFit(dc, w / 2, h * 0.6, "Next: " + e["name"], w * 0.78, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
-            text(dc, w / 2, h * 0.665, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, fmtKg(set["kg"]) + " kg x " + (set["reps"] == null ? "--" : set["reps"]));
+            var newEx = app.restNewEx;
+            text(dc, w / 2, h * 0.445, Graphics.FONT_XTINY, newEx ? C.GOLD : C.GRAY, newEx ? "NEXT EXERCISE" : "NEXT");
+            drawFit(dc, w / 2, h * 0.515, e["name"], w * 0.78, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+            var side = s.curSide();
+            var setTxt = s.setShortLabel() + (side == null ? "" : (side.equals("L") ? " Left" : " Right"));
+            var target = fmtKg(set["kg"]) + " kg x " + (set["reps"] == null ? "--" : set["reps"]);
+            drawFit(dc, w / 2, h * 0.585, setTxt + "  -  " + target, w * 0.8, [Graphics.FONT_XTINY], C.BLUE, Graphics.TEXT_JUSTIFY_CENTER);
         }
+
         // Buttons: -15 s, Skip, +15 s
-        var by = h * 0.8;
+        var by = h * 0.76;
         var br = w * 0.075;
-        if (app.restTotal > 0) {
+        if (counting) {
             dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(w * 0.24, by, br);
             dc.fillCircle(w * 0.76, by, br);
@@ -1448,6 +1463,7 @@ class RestView extends WatchUi.View {
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.35, by - br, w * 0.3, br * 2, br);
         text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Skip");
+        text(dc, w / 2, h * 0.9, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
     }
 }
 
@@ -1460,7 +1476,7 @@ class RestDelegate extends WatchUi.InputDelegate {
         var app = getApp();
         var xy = evt.getCoordinates();
         var dev = System.getDeviceSettings();
-        if (app.restTotal > 0 && xy[1] > dev.screenHeight * 0.7) {
+        if (app.restTotal > 0 && xy[1] > dev.screenHeight * 0.66 && xy[1] < dev.screenHeight * 0.86) {
             if (xy[0] < dev.screenWidth * 0.33) {
                 app.addRest(-15);
                 return true;

@@ -15,6 +15,7 @@ class LiftLogApp extends Application.AppBase {
     // Rest timer
     private var _warned = false;
     var idleAsked = false;
+    var restNewEx = false;  // the set after this rest is in a new exercise
     var idlePromptOpen = false;
     var restTotal = 0;      // seconds; 0 = count up
     var restPrs = null;
@@ -64,7 +65,7 @@ class LiftLogApp extends Application.AppBase {
         restPrs = prs;
         _restStart = Time.now().value();
         _restEnd = _restStart + restTotal;
-        _warned = restTotal <= 15;
+        _warned = restTotal <= 3;
     }
 
     function stopRest() {
@@ -75,7 +76,7 @@ class LiftLogApp extends Application.AppBase {
 
     function addRest(sec) {
         _restEnd += sec;
-        if (_restEnd - Time.now().value() > 10) {
+        if (_restEnd - Time.now().value() > 3) {
             _warned = false;
         }
         if (_restEnd - Time.now().value() > restTotal) {
@@ -97,8 +98,8 @@ class LiftLogApp extends Application.AppBase {
 
     function onTick() as Void {
         _ticks += 1;
-        // A short buzz 10 seconds before the rest ends, so you can get set.
-        if (screen == :rest && restTotal > 0 && !_warned && _restEnd - Time.now().value() <= 10) {
+        // A short buzz 3 seconds before the rest ends, so you can get set.
+        if (screen == :rest && restTotal > 0 && !_warned && _restEnd - Time.now().value() <= 3) {
             _warned = true;
             vibrate(150, 1);
         }

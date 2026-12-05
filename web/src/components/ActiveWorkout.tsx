@@ -12,7 +12,7 @@ import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
 import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPlus, IconSearch, IconSwap, IconTrash, IconUp } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
-import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
+import { DEFAULT_REST, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
 
@@ -184,7 +184,7 @@ export function ActiveWorkout({
             </div>
             <div className="chips">
               <label className="chip">
-                <IconClock size={16} /> Rest: {ex.restSeconds ? restLabel(ex.restSeconds) : 'OFF'}
+                <IconClock size={16} /> Rest: {ex.restSeconds ? restLabel(ex.restSeconds) : '2min'}
                 <select value={ex.restSeconds} onChange={(e) => setEx(ex.id, (x) => ({ ...x, restSeconds: Number(e.target.value) }))}>
                   {REST_CHOICES.map((r) => (
                     <option key={r} value={r}>
@@ -293,7 +293,10 @@ export function ActiveWorkout({
                       });
                       // Left side done: go straight to the right side, rest after it.
                       const nextIsRight = s.side === 'L' && ex.sets[j + 1]?.side === 'R' && !ex.sets[j + 1].done;
-                      if (done && ex.restSeconds > 0 && !nextIsRight) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds });
+                      if (done && !nextIsRight) {
+                        const secs = ex.restSeconds > 0 ? ex.restSeconds : DEFAULT_REST;
+                        setRest({ endsAt: Date.now() + secs * 1000, total: secs });
+                      }
                     }}
                   >
                     <IconCheck size={20} />

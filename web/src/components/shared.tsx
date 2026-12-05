@@ -16,7 +16,10 @@ export const newSet = (from?: WSet): WSet => ({
   done: false,
 });
 
-export const restLabel = (s: number) => (s === 0 ? 'Off' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}min${s % 60 ? ` ${s % 60}s` : ''}`);
+/** Rest when none is set (phone and watch). */
+export const DEFAULT_REST = 120;
+export const restLabel = (s: number) =>
+  s === 0 ? 'Default (2min)' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}min${s % 60 ? ` ${s % 60}s` : ''}`;
 
 export function NumInput({
   value,
