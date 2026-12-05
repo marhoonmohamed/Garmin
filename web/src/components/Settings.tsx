@@ -35,7 +35,7 @@ function PairWatch({ user }: { user: User }) {
   return (
     <section className="card">
       <h2>Pair your watch</h2>
-      <p className="muted">Tap the button, then enter the code in Lift Log on your Venu 4 within 10 minutes.</p>
+      <p className="muted">Tap the button, then enter the code in Lift on your Venu 4 within 10 minutes.</p>
       <button
         onClick={async () => {
           setError('');

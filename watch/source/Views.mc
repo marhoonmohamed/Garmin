@@ -89,7 +89,7 @@ class PairView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h * 0.2, Graphics.FONT_MEDIUM, C.BLUE, "Pair Lift Log");
+        text(dc, w / 2, h * 0.2, Graphics.FONT_MEDIUM, C.BLUE, "Pair Lift");
         text(dc, w / 2, h * 0.43, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "On your phone open\nProfile > Settings >\nPair watch, then tap here");
         text(dc, w / 2, h * 0.68, Graphics.FONT_XTINY, C.GRAY, status);
         bottomButton(dc, "Enter code", C.BLUE);
@@ -316,7 +316,7 @@ class HomeView extends WatchUi.View {
         var s = getApp().session;
         clear(dc);
         text(dc, w / 2, h * 0.07, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clockText());
-        text(dc, w / 2, h * 0.19, Graphics.FONT_MEDIUM, C.BLUE, "Lift Log");
+        text(dc, w / 2, h * 0.19, Graphics.FONT_MEDIUM, C.BLUE, "Lift");
         var n = s.routines().size();
         var line;
         if (s.w != null) {

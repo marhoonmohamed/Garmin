@@ -8,7 +8,7 @@ export function SignIn() {
   const [error, setError] = useState('');
   return (
     <main className="page">
-      <h1>Lift Log</h1>
+      <h1>Lift</h1>
       <form
         className="card"
         onSubmit={async (e) => {
