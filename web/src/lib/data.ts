@@ -25,7 +25,7 @@ const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 import type { Best } from './stats';
 import { applySides, collapse, pairCount } from './sides';
-import { DEFAULT_GYM, gymOf, historyAt, isGym, recKey, type Gym, type IsShared } from './gyms';
+import { DEFAULT_GYM, gymOf, historyAt, isGym, recKey, routineGyms, startGym, type Gym, type IsShared } from './gyms';
 import { suggestNext } from './suggest';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
@@ -195,8 +195,14 @@ export const routineFromWorkout = (w: Workout): Routine => ({
  * last time's numbers (from that gym only, unless the exercise is shared between
  * both gyms). Left/right exercises get both sides.
  */
-export function workoutFromRoutine(r: Routine, history: Workout[] | null, sides: string[] = [], isShared: IsShared = () => true): Workout {
-  const gym = gymOf(r);
+export function workoutFromRoutine(
+  r: Routine,
+  history: Workout[] | null,
+  sides: string[] = [],
+  isShared: IsShared = () => true,
+  picked: Gym = DEFAULT_GYM,
+): Workout {
+  const gym = startGym(r, picked);
   const w: Workout = {
     name: r.name,
     startedAt: Date.now(),
@@ -316,8 +322,8 @@ export function syncWatchPayload(
     return t ? `${t.up ? 'Go up: ' : 'Try '}${Math.round(t.kg * 10) / 10} kg x ${t.reps}` : '';
   };
   const ids = new Set<string>();
-  const list = routines.map((r) => {
-      const gym = gymOf(r);
+  // A routine in both gyms goes once per gym, each with that gym's numbers.
+  const list = routines.flatMap((r) => routineGyms(r).map((gym) => {
       return {
         id: r.id,
         name: r.name,
@@ -337,7 +343,7 @@ export function syncWatchPayload(
           };
         }),
       };
-  });
+  }));
   const payload = {
     // Exercises done left and right separately.
     sides: sides.join(','),
@@ -389,6 +395,11 @@ export async function seedRoutines(uid: string, existing: Routine[]) {
     const have = new Set(existing.map((r) => r.name.trim().toLowerCase()));
     for (const r of seedRoutineList()) if (!have.has(r.name.toLowerCase())) await saveRoutine(uid, r);
     await setDoc(flag, { routines1: true }, { merge: true });
+  }
+  // His 4 main routines were in Sitra only; he asked for them in both gyms.
+  if (!done.gyms1) {
+    for (const r of existing) if (r.id && !r.gym && gymOf(r) === 'sitra') await saveRoutine(uid, { ...r, gym: 'both' });
+    await setDoc(flag, { gyms1: true }, { merge: true });
   }
   // Exercises Mohamed does one side at a time (set once; he can switch them off later).
   if (!done.sides1) {

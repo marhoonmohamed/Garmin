@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { saveRoutine, setSharedFor, uid4 } from '../lib/data';
-import { gymName, gymOf } from '../lib/gyms';
+import { routineGymLabel, routineGymValue } from '../lib/gyms';
 import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
@@ -52,7 +52,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
           disabled={saving || !r.name.trim() || r.exercises.length === 0}
           onClick={async () => {
             setSaving(true);
-            await saveRoutine(uid, { ...r, gym: gymOf(r), name: r.name.trim() });
+            await saveRoutine(uid, { ...r, gym: routineGymValue(r), name: r.name.trim() });
             for (const [id, on] of Object.entries(share)) if (on !== isShared(id)) await setSharedFor(uid, id, on);
             onClose();
           }}
@@ -62,7 +62,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
       </div>
       <div className="sheet-body">
         <input className="logger-title big" placeholder="Routine title" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} />
-        <span className="gym-label">{gymName(gymOf(r))} routine</span>
+        <span className="gym-label">{r.gym === 'both' ? 'In both gyms' : `${routineGymLabel(r)} routine`}</span>
 
         {r.exercises.map((ex, i) => (
           <section key={ex.id} className="ex-block">

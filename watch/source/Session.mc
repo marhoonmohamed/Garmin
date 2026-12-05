@@ -179,7 +179,9 @@ class Session {
             var ex = r["ex"];
             for (var j = 0; j < ex.size(); j++) {
                 if (ex[j]["e"].equals(id)) {
-                    if (rid != null && r["id"] != null && r["id"].equals(rid)) {
+                    // A routine in both gyms comes once per gym: take this gym's copy.
+                    if (rid != null && r["id"] != null && r["id"].equals(rid)
+                        && (w["gym"] == null || r["g"] == null || r["g"].equals(w["gym"]))) {
                         return ex[j];
                     }
                     if (fallback == null && (gym == null || r["g"] == null || r["g"].equals(gym))) {
@@ -1169,7 +1171,8 @@ class Session {
         var old = null;
         if (p != null && p["routines"] != null) {
             for (var i = 0; i < p["routines"].size(); i++) {
-                if (p["routines"][i]["id"].equals(rid)) {
+                var g = p["routines"][i]["g"];
+                if (p["routines"][i]["id"].equals(rid) && (old == null || g == null || w["gym"] == null || g.equals(w["gym"]))) {
                     old = p["routines"][i];
                 }
             }

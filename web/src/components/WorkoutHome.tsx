@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { deleteRoutine, pickGym, saveRoutine, workoutFromRoutine } from '../lib/data';
-import { GYMS, gymName, gymOf, otherGym, type Gym } from '../lib/gyms';
+import { GYMS, gymName, gymOf, otherGym, routineGyms, routineGymValue, type Gym } from '../lib/gyms';
 import type { Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { IconCopy, IconEdit, IconList, IconPin, IconPlus, IconSearch, IconTrash } from './icons';
@@ -11,11 +11,17 @@ import { ask } from './ask';
 export const emptyRoutine = (gym: Gym): Routine => ({ name: '', gym, notes: '', exercises: [], updatedAt: 0 });
 
 export function routineMenu(r: Routine, uid: string, nav: ReturnType<typeof useNav>) {
-  const to = otherGym(gymOf(r));
+  const both = r.gym === 'both';
+  const gymItems = both
+    ? GYMS.map(([g, label]) => ({ label: `Only in ${label}`, icon: <IconPin />, onClick: () => saveRoutine(uid, { ...r, gym: g }) }))
+    : [
+        { label: 'Show in Both Gyms', icon: <IconPin />, onClick: () => saveRoutine(uid, { ...r, gym: 'both' }) },
+        { label: `Move to ${gymName(otherGym(gymOf(r)))}`, icon: <IconPin />, onClick: () => saveRoutine(uid, { ...r, gym: otherGym(gymOf(r)) }) },
+      ];
   return [
-    { label: 'Duplicate Routine', icon: <IconCopy />, onClick: () => saveRoutine(uid, { ...r, id: undefined, gym: gymOf(r), name: `${r.name} (copy)` }) },
+    { label: 'Duplicate Routine', icon: <IconCopy />, onClick: () => saveRoutine(uid, { ...r, id: undefined, gym: routineGymValue(r), name: `${r.name} (copy)` }) },
     { label: 'Edit Routine', icon: <IconEdit />, onClick: () => nav.editRoutine(r) },
-    { label: `Move to ${gymName(to)}`, icon: <IconPin />, onClick: () => saveRoutine(uid, { ...r, gym: to }) },
+    ...gymItems,
     {
       label: 'Delete Routine',
       icon: <IconTrash />,
@@ -38,7 +44,7 @@ export function WorkoutHome() {
   // Opens on the gym you used last; switching it is remembered on both devices.
   const [pick, setPick] = useState<Gym | null>(null);
   const gym = pick ?? lastGym.gym;
-  const mine = routines?.filter((r) => gymOf(r) === gym);
+  const mine = routines?.filter((r) => routineGyms(r).includes(gym));
   return (
     <>
       <header className="tab-head">
@@ -86,7 +92,7 @@ export function WorkoutHome() {
               className="wide"
               onClick={(e) => {
                 e.stopPropagation();
-                nav.startWorkout(workoutFromRoutine(r, history, sides, isShared));
+                nav.startWorkout(workoutFromRoutine(r, history, sides, isShared, gym));
               }}
             >
               Start Routine
@@ -95,7 +101,7 @@ export function WorkoutHome() {
         ))}
       {open && mine?.length === 0 && (
         <p className="muted small pad">
-          No {gymName(gym)} routines yet. Tap New Routine, or use ••• on a routine and Move to {gymName(gym)}.
+          No {gymName(gym)} routines yet. Tap New Routine, or use ••• on a routine to move it here or show it in both gyms.
         </p>
       )}
     </>

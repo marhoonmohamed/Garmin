@@ -17,6 +17,15 @@ export const otherGym = (g: Gym): Gym => (g === 'sitra' ? 'salmaniya' : 'sitra')
 export const gymOfName = (name: string): Gym => (/salmaniya/i.test(name) ? 'salmaniya' : 'sitra');
 export const gymOf = (w: { gym?: string; name: string }): Gym => (isGym(w.gym) ? w.gym : gymOfName(w.name));
 
+/** A routine is in one gym's folder, or in both (gym: 'both'). */
+type RoutineLike = { gym?: string; name: string };
+export const routineGyms = (r: RoutineLike): Gym[] => (r.gym === 'both' ? ['sitra', 'salmaniya'] : [gymOf(r)]);
+export const routineGymLabel = (r: RoutineLike) => (r.gym === 'both' ? 'Both gyms' : gymName(gymOf(r)));
+/** Keeps 'both' as it is; otherwise the routine's one gym. */
+export const routineGymValue = (r: RoutineLike): string => (r.gym === 'both' ? 'both' : gymOf(r));
+/** Where a routine is done: its own gym, or the gym you picked if it's in both. */
+export const startGym = (r: RoutineLike, picked: Gym): Gym => (r.gym === 'both' ? picked : gymOf(r));
+
 /** Free weights weigh the same everywhere, so they start out shared; machines start per gym. */
 const SHARED_BY_DEFAULT: Equipment[] = ['Barbell', 'Dumbbell', 'Kettlebell', 'Bodyweight', 'Band'];
 export type IsShared = (exerciseId: string) => boolean;

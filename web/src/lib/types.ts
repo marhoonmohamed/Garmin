@@ -93,7 +93,7 @@ export interface RExercise {
 export interface Routine {
   id?: string;
   name: string;
-  /** Which gym ('sitra' / 'salmaniya'); missing = from the name. */
+  /** Which gym ('sitra' / 'salmaniya' / 'both'); missing = from the name. */
   gym?: string;
   notes: string;
   exercises: RExercise[];
