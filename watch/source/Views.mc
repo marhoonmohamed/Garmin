@@ -642,7 +642,7 @@ class WorkoutView extends WatchUi.View {
         var cy = h * 0.38;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(w / 2, cy, r);
-        var bmp = getApp().thumbs.get(s.drawingFor(e["exerciseId"]), (r * 1.6).toNumber());
+        var bmp = getApp().thumbs.get(s.drawingFor(e["exerciseId"]), (r * 1.38).toNumber());
         if (bmp != null) {
             dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
         }
@@ -882,7 +882,7 @@ class ExItem extends WatchUi.CustomMenuItem {
         var cy = h / 2;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(cx, cy, r);
-        var bmp = getApp().thumbs.get(_drawing, (r * 1.6).toNumber());
+        var bmp = getApp().thumbs.get(_drawing, (r * 1.38).toNumber());
         if (bmp != null) {
             dc.drawBitmap(cx - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
         }
