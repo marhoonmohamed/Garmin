@@ -291,3 +291,14 @@ export function syncWatchPayload(uid: string, routines: Routine[], history: Work
 /** Clears the watch's "update routine" request once the phone has applied it. */
 export const clearUpdateRoutine = (uid: string, id: string) =>
   updateDoc(doc(db, 'users', uid, 'workouts', id), { updateRoutine: deleteField() });
+
+/** Adds the starter routines once per account (skips names that already exist). */
+export async function seedRoutines(uid: string, existing: Routine[]) {
+  const flag = doc(db, 'users', uid, 'state', 'seed');
+  const snap = await getDoc(flag);
+  if (snap.exists() && snap.data().routines1) return;
+  const { seedRoutineList } = await import('./seed');
+  const have = new Set(existing.map((r) => r.name.trim().toLowerCase()));
+  for (const r of seedRoutineList()) if (!have.has(r.name.toLowerCase())) await saveRoutine(uid, r);
+  await setDoc(flag, { routines1: true }, { merge: true });
+}

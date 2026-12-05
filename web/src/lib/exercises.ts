@@ -124,6 +124,8 @@ const RAW: [string, Muscle, Equipment][] = [
   ['Weighted Back Extension', 'Back', 'Other'],
   ['Pendulum Squat', 'Quadriceps', 'Machine'],
   ['Kettlebell Swing', 'Full body', 'Kettlebell'],
+  ['Shrug', 'Shoulders', 'Cable'],
+  ['Behind the Back Curl', 'Forearms', 'Cable'],
   ['Thruster', 'Full body', 'Barbell'],
   ['Burpee', 'Full body', 'Bodyweight'],
   ['Treadmill', 'Cardio', 'Machine'],

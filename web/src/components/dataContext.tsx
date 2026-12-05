@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { clearUpdateRoutine, syncWatchPayload, useExercises, useHistory, useRoutines } from '../lib/data';
+import { clearUpdateRoutine, seedRoutines, syncWatchPayload, useExercises, useHistory, useRoutines } from '../lib/data';
 import { updateRoutineFrom } from './FinishFlow';
 import { computeRecords } from '../lib/stats';
 import type { Exercise, Muscle, Routine, Workout } from '../lib/types';
@@ -34,6 +34,13 @@ export function DataProvider({ user, children }: { user: User; children: ReactNo
   useEffect(() => {
     if (routines && history) syncWatchPayload(uid, routines, history, exercises);
   }, [uid, routines, history, exKey]); // eslint-disable-line
+  // Add Mohamed's routines once.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!routines || seeded.current) return;
+    seeded.current = true;
+    seedRoutines(uid, routines).catch(console.error);
+  }, [uid, routines]);
   // A workout finished on the watch can ask to update its routine.
   useEffect(() => {
     if (!routines || !history) return;
