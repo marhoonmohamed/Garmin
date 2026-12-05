@@ -125,7 +125,7 @@ export function SideTag({ side }: { side?: 'L' | 'R' }) {
   );
 }
 
-/** Gym name with its colour dot (Sitra teal, Salmaniya purple). */
+/** Gym name with its colour dot (Sitra teal, Salmaniya orange). */
 export function GymTag({ gym, label }: { gym: Gym | 'both'; label?: string }) {
   return (
     <span className={`gym-tag ${gym}`}>

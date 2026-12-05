@@ -401,7 +401,7 @@ class HomeDelegate extends WatchUi.InputDelegate {
             openWorkout();
             return true;
         }
-        openStartMenu(_view);
+        openGymPick(_view);
         return true;
     }
 
@@ -415,20 +415,31 @@ class HomeDelegate extends WatchUi.InputDelegate {
     }
 }
 
-// Sitra teal, Salmaniya purple (same as the phone app).
+// Sitra teal, Salmaniya orange (same as the phone app). Dark text on both.
 function gymColor(g) {
-    return g != null && g.equals("salmaniya") ? 0xB46CF0 : 0x30C8D6;
+    return g != null && g.equals("salmaniya") ? 0xFF9F0A : 0x30C8D6;
 }
 
-// Gym name on a pill in the gym's colour.
-function drawGymPill(dc, x, y, g, font) {
+// Gym name on a pill in the gym's colour, kept inside maxW x maxH.
+function drawGymPillIn(dc, x, y, g, font, maxW, maxH) {
     var name = Session.gymName(g);
     var th = dc.getFontHeight(font);
-    var tw = dc.getTextWidthInPixels(name, font) + th;
+    var ph = th * 1.15;
+    if (maxH != null && ph > maxH) {
+        ph = maxH;
+    }
+    var tw = dc.getTextWidthInPixels(name, font) + ph;
+    if (maxW != null && tw > maxW) {
+        tw = maxW;
+    }
     dc.setColor(gymColor(g), Graphics.COLOR_TRANSPARENT);
-    dc.fillRoundedRectangle(x - tw / 2, y - th * 0.6, tw, th * 1.2, th * 0.6);
-    dc.setColor(g != null && g.equals("salmaniya") ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+    dc.fillRoundedRectangle(x - tw / 2, y - ph / 2, tw, ph, ph / 2);
+    dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
     dc.drawText(x, y, font, name, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+}
+
+function drawGymPill(dc, x, y, g, font) {
+    drawGymPillIn(dc, x, y, g, font, null, null);
 }
 
 // Start menu title: the gym as a coloured pill.
@@ -441,11 +452,88 @@ class GymTitle extends WatchUi.Drawable {
     }
 
     function draw(dc) {
-        drawGymPill(dc, dc.getWidth() / 2, dc.getHeight() / 2, _gym, Graphics.FONT_SMALL);
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        drawGymPillIn(dc, w / 2, h / 2, _gym, Graphics.FONT_TINY, w * 0.9, h * 0.9);
     }
 }
 
-// The routines of one gym (the one picked last), with a switch to the other gym.
+// Start: pick the gym first (the one used last is on top), then its routines.
+function openGymPick(view) {
+    var v = new GymPickView();
+    WatchUi.pushView(v, new GymPickDelegate(view), WatchUi.SLIDE_UP);
+}
+
+class GymPickView extends WatchUi.View {
+    function initialize() {
+        View.initialize();
+    }
+
+    // [first gym, second gym]: last used first.
+    static function order() {
+        var g = getApp().session.curGym();
+        return [g, Session.otherGym(g)];
+    }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        clear(dc);
+        text(dc, w / 2, h * 0.17, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "Which gym?");
+        var o = order();
+        for (var i = 0; i < 2; i++) {
+            var y = i == 0 ? h * 0.38 : h * 0.62;
+            dc.setColor(gymColor(o[i]), Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(w * 0.14, y - h * 0.095, w * 0.72, h * 0.19, h * 0.095);
+            text(dc, w / 2, y, Graphics.FONT_MEDIUM, Graphics.COLOR_BLACK, Session.gymName(o[i]));
+        }
+        text(dc, w / 2, h * 0.84, Graphics.FONT_XTINY, C.GRAY, "Last used on top");
+    }
+}
+
+class GymPickDelegate extends WatchUi.InputDelegate {
+    private var _home;
+
+    function initialize(home) {
+        InputDelegate.initialize();
+        _home = home;
+    }
+
+    private function choose(i) {
+        var g = GymPickView.order()[i];
+        getApp().session.pickGym(g);
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        openStartMenu(_home);
+        return true;
+    }
+
+    function onTap(evt) {
+        var y = evt.getCoordinates()[1];
+        var h = System.getDeviceSettings().screenHeight;
+        if (y > h * 0.27 && y < h * 0.5) {
+            return choose(0);
+        }
+        if (y >= h * 0.5 && y < h * 0.74) {
+            return choose(1);
+        }
+        return true;
+    }
+
+    // Top button: the gym on top. Back: close.
+    function onKey(evt) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
+            return choose(0);
+        }
+        if (k == WatchUi.KEY_ESC) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            return true;
+        }
+        return false;
+    }
+}
+
+// The routines of the chosen gym.
 function openStartMenu(view) {
     var s = getApp().session;
     var gym = s.curGym();
@@ -461,9 +549,8 @@ function openStartMenu(view) {
         menu.addItem(new WatchUi.MenuItem(rs[i]["name"], n + (n == 1 ? " exercise" : " exercises"), i, null));
     }
     if (mine.size() == 0) {
-        menu.addItem(new WatchUi.MenuItem("No routines here", "Make one in the phone app", :none, null));
+        menu.addItem(new WatchUi.MenuItem("No routines here", "Add one in the phone app", :none, null));
     }
-    menu.addItem(new WatchUi.MenuItem("Switch to " + Session.gymName(Session.otherGym(gym)), "Other gym's routines", :switchGym, null));
     WatchUi.pushView(menu, new HomeMenuDelegate(view), WatchUi.SLIDE_UP);
 }
 
@@ -486,9 +573,6 @@ class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :join) {
             s.adopt(s.remoteActive());
             openWorkout();
-        } else if (id == :switchGym) {
-            s.pickGym(Session.otherGym(s.curGym()));
-            openStartMenu(_view);
         } else if (id == :refresh) {
             _view.refresh();
         } else if (id == :unpair) {
