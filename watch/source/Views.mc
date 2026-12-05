@@ -1217,13 +1217,14 @@ function openConfirm(what, replace) {
     var s = getApp().session;
     var m;
     if (what == :finish) {
-        m = new WatchUi.Menu2({:title => s.allDone() ? "All sets done!" : "Finish?"});
-        m.addItem(new WatchUi.MenuItem("Finish workout", s.doneCount() + " sets done", :yes, null));
-        m.addItem(new WatchUi.MenuItem("Keep going", null, :no, null));
+        m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK,
+            {:title => new MenuTitle(s.allDone() ? "All sets done!" : "Finish?", s.doneCount() + " sets done")});
+        m.addItem(new TextItem(:yes, "Finish workout", C.GREEN));
+        m.addItem(new TextItem(:no, "Continue", C.BLUE));
     } else {
-        m = new WatchUi.Menu2({:title => "Discard?"});
-        m.addItem(new WatchUi.MenuItem("Keep going", null, :no, null));
-        m.addItem(new WatchUi.MenuItem("Discard workout", "Nothing is saved", :yes, null));
+        m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Discard?", null)});
+        m.addItem(new TextItem(:no, "Continue", C.BLUE));
+        m.addItem(new TextItem(:yes, "Discard workout", 0xFF453A));
     }
     showMenu(m, new ConfirmDelegate(what), replace);
 }
