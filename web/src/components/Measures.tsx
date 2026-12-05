@@ -6,6 +6,7 @@ import { useData } from './dataContext';
 import { IconPlus } from './icons';
 import { NumInput } from './shared';
 import { ScreenHeader } from './ui';
+import { ask } from './ask';
 
 export function Measures() {
   const { uid } = useData();
@@ -45,7 +46,7 @@ export function Measures() {
             {fmtKg(m[key]!)}
             {unit}
           </span>
-          <button className="icon-btn" aria-label="Delete" onClick={() => confirm('Delete this entry?') && deleteMeasurement(uid, m.id!)}>
+          <button className="icon-btn" aria-label="Delete" onClick={() => ask({ title: 'Delete this entry?', ok: 'Delete', danger: true }).then((y) => { if (y) deleteMeasurement(uid, m.id!); })}>
             ✕
           </button>
         </div>

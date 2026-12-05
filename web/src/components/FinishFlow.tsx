@@ -5,6 +5,7 @@ import { num, prLabel, shortDuration, weekStreak } from '../lib/stats';
 import type { Routine, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { IconBack, IconCalendar, IconList, IconTrash, Trophy } from './icons';
+import { Sheet, ask as askSheet } from './ask';
 
 const toLocalInput = (t: number) => {
   const d = new Date(t);
@@ -79,14 +80,12 @@ export function SaveWorkout({
           <span className="grow">Date</span>
           <input type="datetime-local" value={toLocalInput(start)} max={toLocalInput(Date.now())} onChange={(e) => e.target.value && setStart(new Date(e.target.value).getTime())} />
         </label>
-        <button className="discard-link" onClick={() => confirm('Discard this workout? Nothing will be saved.') && onDiscard()}>
+        <button className="discard-link" onClick={() => askSheet({ title: 'Discard workout?', message: 'Nothing from this workout will be saved.', ok: 'Discard Workout', danger: true }).then((y) => y && onDiscard())}>
           <IconTrash size={18} /> Discard Workout
         </button>
       </div>
       {ask && routine && (
-        <div className="backdrop" onClick={() => setAsk(null)}>
-          <div className="action-sheet ask-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="grabber" />
+        <Sheet className="ask-sheet" onClose={() => setAsk(null)}>
             <IconList size={56} />
             <h2>Update “{routine.name}”</h2>
             <p>{ask}</p>
@@ -96,8 +95,7 @@ export function SaveWorkout({
             <button className="wide secondary" onClick={() => save(false)}>
               Keep Original Routine
             </button>
-          </div>
-        </div>
+        </Sheet>
       )}
     </div>
   );

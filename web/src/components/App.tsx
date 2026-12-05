@@ -20,6 +20,7 @@ import { SignIn } from './SignIn';
 import { Statistics } from './Statistics';
 import { WorkoutDetail } from './WorkoutDetail';
 import { WorkoutHome } from './WorkoutHome';
+import { AskHost, ask } from './ask';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -63,8 +64,12 @@ export function Shell() {
     push: (s) => setStacks({ ...stacks, [tab]: [...stack, s] }),
     pop: () => setStacks({ ...stacks, [tab]: stack.slice(0, -1) }),
     editRoutine: setEditing,
-    startWorkout: (w: Workout) => {
-      if (active.w && !confirm(`"${active.w.name}" is still in progress. Discard it and start this one?`)) return;
+    startWorkout: async (w: Workout) => {
+      if (
+        active.w &&
+        !(await ask({ title: 'Workout in progress', message: `"${active.w.name}" is still going. Discard it and start this one?`, ok: 'Discard and Start', danger: true }))
+      )
+        return;
       active.update(w);
       setStacks({ ...stacks, workout: [] });
       setTabState('workout');
@@ -92,6 +97,7 @@ export function Shell() {
           }}
         />
       </main>
+      <AskHost />
       <nav className="tabbar">
         {TABS.map(([id, label, icon]) => (
           <button key={id} className={tab === id ? 'active' : ''} onClick={() => nav.setTab(id)}>

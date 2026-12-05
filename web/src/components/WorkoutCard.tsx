@@ -5,6 +5,7 @@ import { useData } from './dataContext';
 import { IconCopy, IconTrash, Trophy } from './icons';
 import { useNav } from './nav';
 import { Avatar, ExThumb, MoreMenu } from './ui';
+import { ask } from './ask';
 
 /** Feed card: who/when, title, Time · Volume · Records, first 3 exercises. */
 export function WorkoutCard({ w }: { w: Workout }) {
@@ -72,10 +73,11 @@ export function workoutMenu(w: Workout, uid: string, nav: ReturnType<typeof useN
       icon: <IconTrash />,
       danger: true,
       onClick: () => {
-        if (confirm('Delete this workout for good?')) {
+        ask({ title: 'Delete workout?', message: 'This removes it from your history for good.', ok: 'Delete Workout', danger: true }).then((y) => {
+          if (!y) return;
           deleteWorkout(uid, w.id!);
           nav.pop();
-        }
+        });
       },
     },
   ];

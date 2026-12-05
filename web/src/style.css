@@ -423,3 +423,11 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .ask-sheet h2 { font-size: 24px; }
 .ask-sheet p { font-size: 17px; margin: 0 0 8px; }
 .ask-sheet button { padding: 15px; font-size: 18px; border-radius: 14px; }
+
+/* Confirm sheet (replaces the browser's confirm box) */
+.ask-text { text-align: center; padding: 4px 16px 14px; }
+.ask-text h3 { margin: 0 0 6px; font-size: 18px; }
+.ask-text p { margin: 0; color: var(--muted); font-size: 15px; }
+.ask-btn { width: 100%; padding: 15px; font-size: 17px; border-radius: 14px; margin-top: 8px; background: var(--accent); color: #fff; }
+.ask-btn.danger { background: var(--danger); }
+.ask-btn.cancel { background: #2c2e34; color: var(--text); }

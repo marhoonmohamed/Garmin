@@ -6,6 +6,7 @@ import { ExercisePicker } from './ExercisePicker';
 import { IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
 import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
+import { ask } from './ask';
 
 /** Full-screen editor for a new or existing routine. */
 export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose: () => void }) {
@@ -38,7 +39,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
   return (
     <div className="sheet">
       <div className="sheet-head">
-        <button className="secondary small-btn" onClick={() => (!changed || confirm('Discard all routine changes?')) && onClose()}>
+        <button className="secondary small-btn" onClick={() => (changed ? ask({ title: 'Discard changes?', message: 'Your changes to this routine will be lost.', ok: 'Discard Changes', danger: true }) : Promise.resolve(true)).then((y) => y && onClose())}>
           Cancel
         </button>
         <b>{routine.id ? 'Edit Routine' : 'Create Routine'}</b>

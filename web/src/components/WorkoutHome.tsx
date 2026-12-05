@@ -5,6 +5,7 @@ import { useData } from './dataContext';
 import { IconCopy, IconEdit, IconList, IconPlus, IconSearch, IconTrash } from './icons';
 import { useNav } from './nav';
 import { MoreMenu } from './ui';
+import { ask } from './ask';
 
 export const emptyRoutine = (): Routine => ({ name: '', notes: '', exercises: [], updatedAt: 0 });
 
@@ -17,10 +18,11 @@ export function routineMenu(r: Routine, uid: string, nav: ReturnType<typeof useN
       icon: <IconTrash />,
       danger: true,
       onClick: () => {
-        if (confirm(`Delete "${r.name}"? Your past workouts stay.`)) {
+        ask({ title: `Delete "${r.name}"?`, message: 'Your past workouts stay.', ok: 'Delete Routine', danger: true }).then((y) => {
+          if (!y) return;
           deleteRoutine(uid, r.id!);
           if (nav.tab === 'workout') nav.pop();
-        }
+        });
       },
     },
   ];

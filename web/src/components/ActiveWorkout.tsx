@@ -11,6 +11,7 @@ import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
 import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
+import { ask } from './ask';
 
 const RPE_KEY = 'liftlog.rpe';
 
@@ -97,12 +98,16 @@ export function ActiveWorkout({
     else if (picking) setEx(picking, (old) => ({ ...fromLibrary(picked[0]), id: old.id, restSeconds: old.restSeconds, note: old.note }));
     setPicking(null);
   };
-  const finish = () => {
+  const finish = async () => {
     if (doneSets(w) === 0) {
-      alert('Tick ✓ at least one set before finishing, or use Discard Workout.');
+      await ask({ title: 'No sets done', message: 'Tick ✓ at least one set before finishing, or use Discard Workout.', ok: 'OK', cancel: null });
       return;
     }
-    if (w.exercises.some((e) => e.sets.some((s) => !s.done)) && !confirm('Some sets are not ticked. Finish anyway? Unticked sets are not saved.')) return;
+    if (
+      w.exercises.some((e) => e.sets.some((s) => !s.done)) &&
+      !(await ask({ title: 'Finish workout?', message: 'Some sets are not ticked. Unticked sets are not saved.', ok: 'Finish Workout' }))
+    )
+      return;
     setSaving(true);
   };
 
@@ -269,7 +274,7 @@ export function ActiveWorkout({
         <button className="ghost-btn" onClick={() => setSettings(!settings)}>
           Settings
         </button>
-        <button className="ghost-btn danger" onClick={() => confirm('Discard this workout? Nothing will be saved.') && (setRest(null), update(null))}>
+        <button className="ghost-btn danger" onClick={() => ask({ title: 'Discard workout?', message: 'Nothing from this workout will be saved.', ok: 'Discard Workout', danger: true }).then((y) => y && (setRest(null), update(null)))}>
           Discard Workout
         </button>
       </div>

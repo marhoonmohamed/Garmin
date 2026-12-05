@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { exImage } from '../lib/howto';
 import { IconBack, IconMore } from './icons';
 import { useNav } from './nav';
+import { Sheet } from './ask';
 
 /** Top bar of a pushed screen: back, centred title, optional right side. */
 export function ScreenHeader({ title, right }: { title: string; right?: ReactNode }) {
@@ -27,9 +28,7 @@ export interface SheetItem {
 /** Bottom action sheet. */
 export function ActionSheet({ title, items, onClose }: { title?: string; items: SheetItem[]; onClose: () => void }) {
   return (
-    <div className="backdrop" onClick={onClose}>
-      <div className="action-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="grabber" />
+    <Sheet onClose={onClose}>
         {title && <div className="action-title">{title}</div>}
         {items.map((it) => (
           <button
@@ -44,8 +43,7 @@ export function ActionSheet({ title, items, onClose }: { title?: string; items: 
             {it.label}
           </button>
         ))}
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
