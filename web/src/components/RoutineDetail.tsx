@@ -64,7 +64,9 @@ export function RoutineDetail({ id }: { id: string }) {
               <span>{e.name}</span>
             </div>
             {e.note && <p className="muted small">{e.note}</p>}
-            <ShareTick on={isShared(e.exerciseId)} onChange={(on) => setSharedFor(uid, e.exerciseId, on).catch(console.error)} />
+            <div className="chips">
+              <ShareTick on={isShared(e.exerciseId)} onChange={(on) => setSharedFor(uid, e.exerciseId, on).catch(console.error)} />
+            </div>
             <div className="set-table three head">
               <span>SET</span>
               <span>KG</span>

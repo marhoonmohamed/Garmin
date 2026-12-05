@@ -84,18 +84,21 @@ export function SetKindSheet({ menu, onClose }: { menu: SetMenuState; onClose: (
   );
 }
 
-/** The "shared between both gyms" tick shown on each exercise of a routine. */
+/** The "Shared" tick (shared between both gyms: one history), shown beside Note. */
 export function ShareTick({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className={`share-tick ${on ? 'on' : ''}`} onClick={(e) => e.stopPropagation()}>
-      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+    <button
+      className={`chip share-chip ${on ? 'on' : ''}`}
+      aria-pressed={on}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!on);
+      }}
+    >
       <span className="box">
-        <IconCheck size={14} />
+        <IconCheck size={12} />
       </span>
-      <span className="txt">
-        Shared between both gyms
-        {!on && <span className="small"> · kept per gym</span>}
-      </span>
-    </label>
+      Shared
+    </button>
   );
 }

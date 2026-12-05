@@ -101,11 +101,11 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
               <button className="chip" onClick={() => setNotes({ ...notes, [ex.id]: !notes[ex.id] })}>
                 <IconNote size={16} /> Note
               </button>
+              <ShareTick on={sharedNow(ex.exerciseId)} onChange={(on) => setShare({ ...share, [ex.exerciseId]: on })} />
             </div>
             {(notes[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add routine note" value={ex.note ?? ''} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
             )}
-            <ShareTick on={sharedNow(ex.exerciseId)} onChange={(on) => setShare({ ...share, [ex.exerciseId]: on })} />
             <div className="plan-grid head">
               <span>SET</span>
               <span className="kg-head">
