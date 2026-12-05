@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doneSets, saveRoutine, uid4, volume } from '../lib/data';
 import { celebrate } from '../lib/feedback';
-import { num, shortDuration, weekStreak } from '../lib/stats';
+import { num, prLabel, shortDuration, weekStreak } from '../lib/stats';
 import type { Routine, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { IconBack, IconCalendar, IconList, IconTrash, Trophy } from './icons';
@@ -223,7 +223,7 @@ export function Celebration({ w, onDone }: { w: Workout; onDone: () => void }) {
                 <li key={s.id}>
                   <b>{name}</b>
                   <span className="gold">
-                    {s.kg} kg × {s.reps} · {s.prs!.join(', ')}
+                    {s.kg} kg × {s.reps} · {s.prs!.map(prLabel).join(', ')}
                   </span>
                 </li>
               ))}

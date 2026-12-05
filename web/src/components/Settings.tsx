@@ -5,7 +5,8 @@ import { Timestamp, doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { ScreenHeader } from './ui';
 import { useData } from './dataContext';
-import { importHevy } from '../lib/data';
+import { importHevy, useMeasurements } from '../lib/data';
+import { backupJson, saveFile, workoutsCsv } from '../lib/export';
 import { parseCsv, planHevyImport, type HevyPlan } from '../lib/hevyImport';
 
 export function Settings({ user }: { user: User }) {
@@ -20,6 +21,7 @@ export function Settings({ user }: { user: User }) {
       </p>
       <PairWatch user={user} />
       <HevyImport />
+      <ExportData />
     </>
   );
 }
@@ -136,6 +138,46 @@ function HevyImport() {
         </>
       )}
       {status && <p className="muted">{status}</p>}
+    </section>
+  );
+}
+
+function ExportData() {
+  const { uid, history, routines, exercises } = useData();
+  const measurements = useMeasurements(uid);
+  const day = new Date().toISOString().slice(0, 10);
+  const ready = !!history;
+  return (
+    <section className="card">
+      <h2>Export data</h2>
+      <p className="muted">
+        Workouts come out as a CSV with the same columns as Hevy&apos;s export, so it opens in Numbers or Excel. The backup has
+        everything: workouts, routines, your own exercises and measurements.
+      </p>
+      <div className="row">
+        <button disabled={!ready} onClick={() => saveFile(`lift-workouts-${day}.csv`, workoutsCsv(history ?? []), 'text/csv')}>
+          Export workouts (CSV)
+        </button>
+        <button
+          className="ghost-btn"
+          disabled={!ready}
+          onClick={() =>
+            saveFile(
+              `lift-backup-${day}.json`,
+              backupJson({
+                workouts: history ?? [],
+                routines: routines ?? [],
+                exercises: exercises.filter((e) => e.custom),
+                measurements: measurements ?? [],
+              }),
+              'application/json',
+            )
+          }
+        >
+          Full backup (JSON)
+        </button>
+      </div>
+      {ready && <p className="muted small">{history!.length} workouts</p>}
     </section>
   );
 }

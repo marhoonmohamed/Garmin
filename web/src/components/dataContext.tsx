@@ -26,14 +26,17 @@ export function DataProvider({ user, children }: { user: User; children: ReactNo
   const history = useHistory(uid);
   const exercises = useExercises(uid);
   const routines = useRoutines(uid);
-  const records = useMemo(() => computeRecords(history), [history]);
   const exKey = exercises.map((e) => e.id).join();
   const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exKey]); // eslint-disable-line
+  const records = useMemo(
+    () => computeRecords(history, new Set(exercises.filter((e) => e.equipment === 'Bodyweight').map((e) => e.id))),
+    [history, exKey], // eslint-disable-line
+  );
   const muscleOf = useMemo(() => new Map(exercises.map((e) => [e.id, e.muscle])), [exKey]); // eslint-disable-line
   // Keep the watch's copy of the routines up to date.
   useEffect(() => {
-    if (routines && history) syncWatchPayload(uid, routines, history, exercises);
-  }, [uid, routines, history, exKey]); // eslint-disable-line
+    if (routines && history) syncWatchPayload(uid, routines, history, exercises, records.best);
+  }, [uid, routines, history, exKey, records]); // eslint-disable-line
   // Add Mohamed's routines once.
   const seeded = useRef(false);
   useEffect(() => {

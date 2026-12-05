@@ -1313,10 +1313,8 @@ class RestView extends WatchUi.View {
         if (prs != null && prs.size() > 0) {
             dc.setColor(C.GOLD, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(w * 0.15, h * 0.08, w * 0.7, h * 0.17, h * 0.04);
-            var label = "";
-            for (var i = 0; i < prs.size(); i++) {
-                label += (i > 0 ? ", " : "") + prs[i];
-            }
+            // Full Hevy names are long, so show the first one and a count.
+            var label = prs[0] + (prs.size() > 1 ? " +" + (prs.size() - 1) : "");
             text(dc, w / 2, h * 0.135, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, "NEW RECORD");
             text(dc, w / 2, h * 0.195, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, label);
         } else {

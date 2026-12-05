@@ -21,6 +21,7 @@ import drawings from './drawings.json';
 
 const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
+import type { Best } from './stats';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
 
@@ -231,18 +232,15 @@ export function useActive(uid: string) {
  * planned kg/reps (routine target, else last time) and the exercise's records.
  * Written only when it changes.
  */
-export function syncWatchPayload(uid: string, routines: Routine[], history: Workout[], exercises: Exercise[]) {
+export function syncWatchPayload(uid: string, routines: Routine[], history: Workout[], exercises: Exercise[], bests: Map<string, Best>) {
+  const bw = new Set(exercises.filter((e) => e.equipment === 'Bodyweight').map((e) => e.id));
+  // [heaviest kg, best 1RM, best set volume, best session volume, most reps, most session reps, bodyweight 1/0]
   const best = (id: string) => {
-    let b: number[] | null = null;
-    for (const w of history)
-      for (const e of w.exercises)
-        if (e.exerciseId === id)
-          for (const s of e.sets) {
-            if (s.kind === 'warmup' || !s.reps || s.kg == null) continue;
-            const c = [s.kg, Math.round(e1rm(s.kg, s.reps) * 10) / 10, s.kg * s.reps];
-            b = b ? b.map((x, i) => Math.max(x, c[i])) : c;
-          }
-    return b;
+    const b = bests.get(id);
+    const flag = bw.has(id) ? 1 : 0;
+    if (!b && !flag) return null;
+    const r = (n: number) => Math.round(n * 10) / 10;
+    return b ? [b.kg, r(b.orm), r(b.vol), r(b.sess), b.reps, b.sreps, flag] : [0, 0, 0, 0, 0, 0, flag];
   };
   // Last time's sets as "80x6,80x6,75x8" (empty kg or reps as "").
   const prevText = (id: string) =>

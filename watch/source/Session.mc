@@ -626,57 +626,88 @@ class Session {
         return prs;
     }
 
+    // Hevy's record rules (same as the phone app). Weight & reps exercises:
+    // Heaviest Weight, Best 1RM, Best Set Volume, Best Session Volume.
+    // Bodyweight exercises: Most Reps, Most Session Reps (unweighted sets),
+    // Heaviest Weight and Best Set Volume (sets with added weight).
+    // Bests are [kg, 1RM, set volume, session volume, reps, session reps, bodyweight flag].
     private function checkRecords(e, s) {
         var out = [];
-        if (s["kind"].equals("warmup") || s["kg"] == null || s["reps"] == null || s["reps"] == 0) {
+        if (s["kind"].equals("warmup") || s["reps"] == null || s["reps"] == 0) {
             return out;
         }
-        var kg = s["kg"].toFloat();
+        var kg = s["kg"] == null ? 0.0 : s["kg"].toFloat();
         var reps = s["reps"];
-        var best = bestsFor(e["exerciseId"]);
-        // Include sets already done today.
+        var b = bestsFor(e["exerciseId"]);
+        var bw = b[6] > 0;
+        // Fold in the sets already done today.
+        var sessVol = 0.0;
+        var sessReps = 0;
         var sets = e["sets"];
         for (var j = 0; j < sets.size(); j++) {
             var x = sets[j];
-            if (x["done"] == true && x["kg"] != null && x["reps"] != null && !x["kind"].equals("warmup")) {
-                var c = [x["kg"].toFloat(), orm(x["kg"].toFloat(), x["reps"]), x["kg"].toFloat() * x["reps"]];
-                best = best == null ? c : [max(best[0], c[0]), max(best[1], c[1]), max(best[2], c[2])];
+            if (x == s || x["done"] != true || x["reps"] == null || x["reps"] == 0 || x["kind"].equals("warmup")) {
+                continue;
+            }
+            var xk = x["kg"] == null ? 0.0 : x["kg"].toFloat();
+            if (xk > 0) {
+                b[0] = max(b[0], xk);
+                b[1] = max(b[1], orm(xk, x["reps"]));
+                b[2] = max(b[2], xk * x["reps"]);
+                sessVol += xk * x["reps"];
+            } else {
+                b[4] = max(b[4], x["reps"].toFloat());
+                sessReps += x["reps"];
             }
         }
-        if (best == null) {
-            return out; // first time doing this exercise
-        }
-        if (kg > best[0]) {
-            out.add("Weight");
-        }
-        if (orm(kg, reps) > best[1] + 0.01) {
-            out.add("1RM");
-        }
-        if (kg * reps > best[2]) {
-            out.add("Volume");
+        if (kg > 0) {
+            if (b[0] > 0 && kg > b[0]) {
+                out.add("Heaviest Weight");
+            }
+            if (!bw && b[1] > 0 && orm(kg, reps) > b[1] + 0.01) {
+                out.add("Best 1RM");
+            }
+            if (b[2] > 0 && kg * reps > b[2]) {
+                out.add("Best Set Volume");
+            }
+            if (!bw && b[3] > 0 && sessVol <= b[3] && sessVol + kg * reps > b[3]) {
+                out.add("Best Session Volume");
+            }
+        } else if (bw) {
+            if (b[4] > 0 && reps > b[4]) {
+                out.add("Most Reps");
+            }
+            if (b[5] > 0 && sessReps <= b[5] && sessReps + reps > b[5]) {
+                out.add("Most Session Reps");
+            }
         }
         return out;
     }
 
+    // Always returns a fresh 7-value array (zeros = nothing logged yet).
     private function bestsFor(exerciseId) {
         var rs = routines();
         for (var i = 0; i < rs.size(); i++) {
             var ex = rs[i]["ex"];
             for (var j = 0; j < ex.size(); j++) {
                 if (ex[j]["e"].equals(exerciseId) && ex[j]["b"] != null) {
-                    var b = ex[j]["b"];
-                    return [b[0].toFloat(), b[1].toFloat(), b[2].toFloat()];
+                    return padBest(ex[j]["b"]);
                 }
             }
         }
         var e = libEntry(exerciseId);
         if (e != null && e.size() > 4 && e[4].length() > 0) {
-            var b = split(e[4], "/");
-            if (b.size() == 3) {
-                return [b[0].toFloat(), b[1].toFloat(), b[2].toFloat()];
-            }
+            return padBest(split(e[4], "/"));
         }
-        return null;
+        return [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    }
+
+    private static function padBest(src) {
+        var out = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        for (var i = 0; i < src.size() && i < 7; i++) {
+            out[i] = src[i] == null ? 0.0 : src[i].toFloat();
+        }
+        return out;
     }
 
     static function orm(kg, reps) {
@@ -989,25 +1020,37 @@ class Session {
         for (var i = 0; i < keep.size(); i++) {
             var e = keep[i];
             var txt = "";
-            var best = null;
+            var best = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+            var sessVol = 0.0;
+            var sessReps = 0.0;
             for (var j = 0; j < e["sets"].size(); j++) {
                 var x = e["sets"][j];
                 txt += (j > 0 ? "," : "") + (x["kg"] == null ? "" : fmtKg(x["kg"])) + "x" + (x["reps"] == null ? "" : x["reps"]);
-                if (x["kg"] != null && x["reps"] != null && x["reps"] > 0 && !x["kind"].equals("warmup")) {
-                    var kg = x["kg"].toFloat();
-                    var c = [kg, orm(kg, x["reps"]), kg * x["reps"]];
-                    best = best == null ? c : [max(best[0], c[0]), max(best[1], c[1]), max(best[2], c[2])];
+                if (x["reps"] != null && x["reps"] > 0 && !x["kind"].equals("warmup")) {
+                    var kg = x["kg"] == null ? 0.0 : x["kg"].toFloat();
+                    if (kg > 0) {
+                        best[0] = max(best[0], kg);
+                        best[1] = max(best[1], orm(kg, x["reps"]));
+                        best[2] = max(best[2], kg * x["reps"]);
+                        sessVol += kg * x["reps"];
+                    } else {
+                        best[4] = max(best[4], x["reps"].toFloat());
+                        sessReps += x["reps"];
+                    }
                 }
             }
+            best[3] = sessVol;
+            best[5] = sessReps;
             for (var r = 0; r < p["routines"].size(); r++) {
                 var ex = p["routines"][r]["ex"];
                 for (var k = 0; k < ex.size(); k++) {
                     if (ex[k]["e"].equals(e["exerciseId"])) {
                         ex[k]["p"] = txt;
-                        if (best != null) {
-                            var b = ex[k]["b"];
-                            ex[k]["b"] = b == null ? best : [max(b[0].toFloat(), best[0]), max(b[1].toFloat(), best[1]), max(b[2].toFloat(), best[2])];
+                        var b = padBest(ex[k]["b"] == null ? [] : ex[k]["b"]);
+                        for (var m = 0; m < 6; m++) {
+                            b[m] = max(b[m], best[m]);
                         }
+                        ex[k]["b"] = b;
                     }
                 }
             }

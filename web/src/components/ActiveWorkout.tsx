@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, uid4, volume } from '../lib/data';
-import { bestFor, num, type PR } from '../lib/stats';
+import { liveRecords, num } from '../lib/stats';
 import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
@@ -234,24 +234,13 @@ export function ActiveWorkout({
                       if (done && s.reps == null && p) patch.reps = p.reps;
                       if (done) {
                         // Record check against every earlier workout and the sets already ticked today.
-                        const kg = patch.kg ?? s.kg;
-                        const reps = patch.reps ?? s.reps;
-                        const before = bestFor([...(history ?? []), w], ex.exerciseId, s.id);
-                        if (before && s.kind !== 'warmup' && kg != null && reps) {
-                          const prs: PR[] = [];
-                          if (kg > before.kg) prs.push('Weight');
-                          if (e1rm(kg, reps) > before.orm + 1e-9) prs.push('1RM');
-                          if (kg * reps > before.vol) prs.push('Volume');
-                          if (prs.length) {
-                            patch.prs = prs;
-                            const text = prs.includes('Weight')
-                              ? `Heaviest Weight · ${fmtKg(kg)} kg`
-                              : prs.includes('1RM')
-                                ? `Best 1RM · ${fmtKg(e1rm(kg, reps))} kg`
-                                : `Best Set Volume · ${fmtKg(kg)} kg x ${reps}`;
-                            setToast({ exerciseId: ex.exerciseId, name: ex.name, text });
-                            celebrate();
-                          } else haptic();
+                        const set = { ...s, kg: patch.kg ?? s.kg, reps: patch.reps ?? s.reps };
+                        const bw = exerciseById.get(ex.exerciseId)?.equipment === 'Bodyweight';
+                        const { prs, text } = liveRecords(history ?? [], w, ex.exerciseId, set, bw);
+                        if (prs.length) {
+                          patch.prs = prs;
+                          setToast({ exerciseId: ex.exerciseId, name: ex.name, text });
+                          celebrate();
                         } else haptic();
                       }
                       setSet(ex.id, s.id, patch);

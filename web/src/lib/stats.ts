@@ -1,40 +1,141 @@
 import { e1rm, weekStart } from './data';
-import type { Muscle, Workout } from './types';
+import type { Muscle, WSet, Workout } from './types';
 
-export type PR = 'Weight' | '1RM' | 'Volume';
+/** Record names exactly as Hevy shows them. */
+export type PR =
+  | 'Heaviest Weight'
+  | 'Best 1RM'
+  | 'Best Set Volume'
+  | 'Best Session Volume'
+  | 'Most Reps'
+  | 'Most Session Reps';
+
+/** Older live badges used short names. */
+const LEGACY: Record<string, PR> = { Weight: 'Heaviest Weight', '1RM': 'Best 1RM', Volume: 'Best Set Volume' };
+export const prLabel = (p: string) => LEGACY[p] ?? p;
+
+/** Best values for one exercise (0 = nothing logged yet for that record). */
+export interface Best {
+  kg: number;
+  orm: number;
+  vol: number;
+  sess: number;
+  reps: number;
+  sreps: number;
+}
+const zero = (): Best => ({ kg: 0, orm: 0, vol: 0, sess: 0, reps: 0, sreps: 0 });
+
+/** A set that can count: done-or-logged, not a warm-up, with reps. */
+const counts = (s: WSet) => s.kind !== 'warmup' && !!s.reps;
+
+/** Folds one set into the per-set bests (weighted sets vs. bodyweight sets). */
+function addSet(b: Best, s: WSet) {
+  const kg = s.kg ?? 0;
+  const reps = s.reps ?? 0;
+  if (kg > 0) {
+    b.kg = Math.max(b.kg, kg);
+    b.orm = Math.max(b.orm, e1rm(kg, reps));
+    b.vol = Math.max(b.vol, kg * reps);
+  } else b.reps = Math.max(b.reps, reps);
+}
 
 /**
- * Personal records, replayed oldest to newest. A set earns a badge when it beats
- * everything logged before it for that exercise (the very first set ever earns none).
+ * Which records a set beats, using Hevy's rules:
+ * - weight & reps exercises: Heaviest Weight, Best 1RM, Best Set Volume, Best Session Volume
+ * - bodyweight exercises: Most Reps and Most Session Reps (unweighted sets),
+ *   Heaviest Weight and Best Set Volume (sets with added weight)
+ * A record needs something earlier to beat, so the first time never counts.
+ * `today` is this exercise's volume / reps from the other sets already done this session;
+ * the session record goes to the set that pushes the total past the old best.
  */
-export function computeRecords(history: Workout[] | null) {
+export function setRecords(b: Best, s: WSet, today: { vol: number; reps: number }, bodyweight: boolean): PR[] {
+  if (!counts(s)) return [];
+  const kg = s.kg ?? 0;
+  const reps = s.reps!;
+  const out: PR[] = [];
+  if (kg > 0) {
+    if (b.kg > 0 && kg > b.kg) out.push('Heaviest Weight');
+    if (!bodyweight && b.orm > 0 && e1rm(kg, reps) > b.orm + 1e-9) out.push('Best 1RM');
+    if (b.vol > 0 && kg * reps > b.vol) out.push('Best Set Volume');
+    if (!bodyweight && b.sess > 0 && today.vol <= b.sess && today.vol + kg * reps > b.sess) out.push('Best Session Volume');
+  } else if (bodyweight) {
+    if (b.reps > 0 && reps > b.reps) out.push('Most Reps');
+    if (b.sreps > 0 && today.reps <= b.sreps && today.reps + reps > b.sreps) out.push('Most Session Reps');
+  }
+  return out;
+}
+
+const tally = (t: { vol: number; reps: number }, s: WSet) => {
+  if ((s.kg ?? 0) > 0) t.vol += (s.kg ?? 0) * s.reps!;
+  else t.reps += s.reps!;
+};
+
+/**
+ * Personal records, replayed oldest to newest, plus each exercise's all-time bests.
+ * `bodyweight` holds the ids of bodyweight exercises.
+ */
+export function computeRecords(history: Workout[] | null, bodyweight: Set<string> = new Set()) {
   const bySet = new Map<string, PR[]>();
   const byWorkout = new Map<string, number>();
-  const best = new Map<string, { kg: number; orm: number; vol: number }>();
+  const best = new Map<string, Best>();
   for (const w of [...(history ?? [])].sort((a, b) => a.startedAt - b.startedAt)) {
     let count = 0;
-    for (const e of w.exercises)
+    const today = new Map<string, { vol: number; reps: number }>();
+    for (const e of w.exercises) {
+      const b = best.get(e.exerciseId) ?? zero();
+      best.set(e.exerciseId, b);
+      const t = today.get(e.exerciseId) ?? { vol: 0, reps: 0 };
+      today.set(e.exerciseId, t);
       for (const s of e.sets) {
-        if (s.kind === 'warmup' || !s.reps || s.kg == null) continue;
-        const cur = { kg: s.kg, orm: e1rm(s.kg, s.reps), vol: s.kg * s.reps };
-        const b = best.get(e.exerciseId);
-        if (!b) {
-          best.set(e.exerciseId, cur);
-          continue;
-        }
-        const prs: PR[] = [];
-        if (cur.kg > b.kg) prs.push('Weight');
-        if (cur.orm > b.orm + 1e-9) prs.push('1RM');
-        if (cur.vol > b.vol) prs.push('Volume');
-        best.set(e.exerciseId, { kg: Math.max(b.kg, cur.kg), orm: Math.max(b.orm, cur.orm), vol: Math.max(b.vol, cur.vol) });
+        if (!counts(s)) continue;
+        const prs = setRecords(b, s, t, bodyweight.has(e.exerciseId));
+        addSet(b, s);
+        tally(t, s);
         if (prs.length) {
           bySet.set(s.id, prs);
           count += prs.length;
         }
       }
+    }
+    for (const [id, t] of today) {
+      const b = best.get(id)!;
+      b.sess = Math.max(b.sess, t.vol);
+      b.sreps = Math.max(b.sreps, t.reps);
+    }
     if (w.id) byWorkout.set(w.id, count);
   }
-  return { bySet, byWorkout };
+  return { bySet, byWorkout, best };
+}
+
+/**
+ * Live check while ticking a set: records against all earlier workouts and the
+ * sets already done today (the set itself left out).
+ */
+export function liveRecords(history: Workout[], w: Workout, exerciseId: string, set: WSet, bodyweight: boolean) {
+  const b = { ...(computeRecords(history.filter((h) => h.id !== w.id), new Set()).best.get(exerciseId) ?? zero()) };
+  const t = { vol: 0, reps: 0 };
+  for (const e of w.exercises)
+    if (e.exerciseId === exerciseId)
+      for (const s of e.sets)
+        if (s.id !== set.id && s.done && counts(s)) {
+          addSet(b, s);
+          tally(t, s);
+        }
+  const prs = setRecords(b, set, t, bodyweight);
+  tally(t, set);
+  return { prs, text: prs.length ? prText(prs, set, t) : '' };
+}
+
+/** Toast text for the most important record a set beat. */
+function prText(prs: PR[], s: WSet, total: { vol: number; reps: number }) {
+  const kg = Math.round((s.kg ?? 0) * 10) / 10;
+  const p = prs[0];
+  if (p === 'Heaviest Weight') return `${p} · ${kg} kg`;
+  if (p === 'Best 1RM') return `${p} · ${Math.round(e1rm(s.kg ?? 0, s.reps ?? 0) * 10) / 10} kg`;
+  if (p === 'Best Set Volume') return `${p} · ${kg} kg x ${s.reps}`;
+  if (p === 'Best Session Volume') return `${p} · ${num(total.vol)} kg`;
+  if (p === 'Most Reps') return `${p} · ${s.reps} reps`;
+  return `${p} · ${total.reps} reps`;
 }
 
 export type Group = 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core' | 'Other';
@@ -126,19 +227,4 @@ export const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-U
 export function shortDuration(ms: number) {
   const m = Math.round(ms / 6e4);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m}min`;
-}
-
-/** Best weight, est. 1RM and set volume for an exercise across the given workouts. */
-export function bestFor(workouts: Workout[], exerciseId: string, skipSetId?: string) {
-  let b: { kg: number; orm: number; vol: number } | null = null;
-  for (const w of workouts)
-    for (const e of w.exercises) {
-      if (e.exerciseId !== exerciseId) continue;
-      for (const s of e.sets) {
-        if (s.id === skipSetId || s.kind === 'warmup' || !s.reps || s.kg == null || !s.done) continue;
-        const c = { kg: s.kg, orm: e1rm(s.kg, s.reps), vol: s.kg * s.reps };
-        b = b ? { kg: Math.max(b.kg, c.kg), orm: Math.max(b.orm, c.orm), vol: Math.max(b.vol, c.vol) } : c;
-      }
-    }
-  return b;
 }
