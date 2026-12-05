@@ -83,14 +83,17 @@ class Recorder {
             return {};
         }
         var out = {};
-        if (info.averageHeartRate != null && info.averageHeartRate > 0) {
-            out["avgHr"] = info.averageHeartRate;
+        var avg = info.averageHeartRate;
+        var max = info.maxHeartRate;
+        var kcal = info.calories;
+        if (avg != null && avg > 0) {
+            out["avgHr"] = avg;
         }
-        if (info.maxHeartRate != null && info.maxHeartRate > 0) {
-            out["maxHr"] = info.maxHeartRate;
+        if (max != null && max > 0) {
+            out["maxHr"] = max;
         }
-        if (info.calories != null && info.calories > 0) {
-            out["kcal"] = info.calories;
+        if (kcal != null && kcal > 0) {
+            out["kcal"] = kcal;
         }
         return out;
     }
