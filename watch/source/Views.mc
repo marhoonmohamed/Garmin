@@ -1525,3 +1525,57 @@ class DoneDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 }
+
+// ---- Still working out? ----------------------------------------------------------
+
+function openIdlePrompt() {
+    var app = getApp();
+    if (app.idlePromptOpen) {
+        return;
+    }
+    var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Still there?", "No set for 10 min")});
+    m.addItem(new TextItem(:here, "I'm still here", C.BLUE));
+    m.addItem(new TextItem(:finish, "Finish workout", C.GREEN));
+    m.addItem(new TextItem(:discard, "Discard workout", 0xFF453A));
+    app.idlePromptOpen = true;
+    WatchUi.pushView(m, new IdleDelegate(), WatchUi.SLIDE_UP);
+}
+
+function closeIdlePrompt() {
+    var app = getApp();
+    if (app.idlePromptOpen) {
+        app.idlePromptOpen = false;
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+}
+
+class IdleDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
+        Menu2InputDelegate.initialize();
+    }
+
+    function onSelect(item) {
+        var id = item.getId();
+        var app = getApp();
+        if (id == :here) {
+            app.session.stillHere();
+            closeIdlePrompt();
+            WatchUi.requestUpdate();
+            return;
+        }
+        if (id == :finish) {
+            app.session.finishIdle();
+        } else if (id == :discard) {
+            app.session.discard();
+        }
+        app.idleAsked = false;
+        closeIdlePrompt();
+        goHome();
+    }
+
+    function onBack() {
+        // Back = still here.
+        getApp().session.stillHere();
+        closeIdlePrompt();
+    }
+}

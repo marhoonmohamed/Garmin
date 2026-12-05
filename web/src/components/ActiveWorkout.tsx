@@ -267,7 +267,15 @@ export function ActiveWorkout({
                           celebrate();
                         } else haptic();
                       }
-                      setSet(ex.id, s.id, patch);
+                      // Ticking also marks "still here" for the inactivity check.
+                      const now = Date.now();
+                      update({
+                        ...w,
+                        ...(done ? { lastSetAt: now, aliveAt: now } : {}),
+                        exercises: w.exercises.map((e) =>
+                          e.id === ex.id ? { ...e, sets: e.sets.map((y) => (y.id === s.id ? { ...y, ...patch } : y)) } : e,
+                        ),
+                      });
                       if (done && ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds });
                     }}
                   >

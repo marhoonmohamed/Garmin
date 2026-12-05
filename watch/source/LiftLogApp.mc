@@ -14,6 +14,8 @@ class LiftLogApp extends Application.AppBase {
 
     // Rest timer
     private var _warned = false;
+    var idleAsked = false;
+    var idlePromptOpen = false;
     var restTotal = 0;      // seconds; 0 = count up
     var restPrs = null;
     private var _restStart = 0;
@@ -105,7 +107,28 @@ class LiftLogApp extends Application.AppBase {
             vibrate(400, 3);
             WatchUi.popView(WatchUi.SLIDE_DOWN);
         }
+        // No set ticked for 10 minutes: ask. No answer 20 minutes later: save it.
+        if (session.w != null) {
+            var idle = session.idleSec();
+            if (idle >= 1800) {
+                idleAsked = false;
+                session.finishIdle();
+                vibrate(400, 2);
+                closeIdlePrompt();
+                goHome();
+                return;
+            } else if (idle >= 600 && !idleAsked) {
+                idleAsked = true;
+                vibrate(500, 3);
+                openIdlePrompt();
+            } else if (idle < 600) {
+                idleAsked = false;
+            }
+        }
         // The phone finished or discarded the workout.
+        if (session.w == null && idlePromptOpen) {
+            closeIdlePrompt();
+        }
         if (screen == :workout && session.w == null) {
             screen = null;
             goHome();

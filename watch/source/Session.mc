@@ -22,6 +22,7 @@ class Session {
     private var _payloadCb = null;
     private var _outboxBusy = false;
     private var _routineWrite = null;
+    private var _auto = false;           // saving after inactivity
 
     function initialize(api) {
         _api = api;
@@ -626,6 +627,8 @@ class Session {
         if (s["done"] != true) {
             prs = checkRecords(e, s);
             s["done"] = true;
+            w["lastSetAt"] = nowMs();
+            w["aliveAt"] = w["lastSetAt"];
             if (prs.size() > 0) {
                 s["prs"] = prs;
             }
@@ -1072,6 +1075,51 @@ class Session {
         Application.Storage.setValue("payload", p);
     }
 
+    // ---- Inactivity ------------------------------------------------------------
+
+    private static function ms(v) {
+        return v == null ? 0l : v.toLong();
+    }
+
+    // Seconds since the last ticked set or "I'm still here" (else since the start).
+    function idleSec() {
+        if (w == null) {
+            return 0;
+        }
+        var last = ms(w["startedAt"]);
+        var a = ms(w["lastSetAt"]);
+        var b = ms(w["aliveAt"]);
+        if (a > last) {
+            last = a;
+        }
+        if (b > last) {
+            last = b;
+        }
+        return ((nowMs() - last) / 1000l).toNumber();
+    }
+
+    function stillHere() {
+        if (w != null) {
+            w["aliveAt"] = nowMs();
+            changed();
+        }
+    }
+
+    // Saves the workout ending at the last ticked set (nothing ticked: discards).
+    // Uses the same document id as the phone ("auto-<start>") so it's never saved twice.
+    function finishIdle() {
+        if (w == null) {
+            return;
+        }
+        if (doneCount() == 0) {
+            discard();
+            return;
+        }
+        _auto = true;
+        finish(false);
+        _auto = false;
+    }
+
     // Saves the workout: to Garmin (activity) and to Firestore (history).
     // updateRoutine asks the phone to make the routine match this workout.
     function finish(updateRoutine) {
@@ -1101,8 +1149,8 @@ class Session {
             applyRoutineUpdate(keep);
         }
         rememberResults(keep);
-        w["endedAt"] = nowMs();
-        w["updatedAt"] = w["endedAt"];
+        w["endedAt"] = _auto ? (w["lastSetAt"] != null ? ms(w["lastSetAt"]) : ms(w["startedAt"])) : nowMs();
+        w["updatedAt"] = nowMs();
         // Heart rate and calories from the Garmin recording, shown on the phone.
         if (recorder.isRecording()) {
             var sum = Recorder.summary();
@@ -1117,7 +1165,7 @@ class Session {
             if (outbox == null) {
                 outbox = [];
             }
-            var item = {"id" => newId(20), "w" => w};
+            var item = {"id" => _auto ? "auto-" + ms(w["startedAt"]).toString() : newId(20), "w" => w};
             if (_routineWrite != null) {
                 item["rw"] = _routineWrite;
             }

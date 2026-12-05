@@ -21,6 +21,7 @@ import { Statistics } from './Statistics';
 import { WorkoutDetail } from './WorkoutDetail';
 import { WorkoutHome } from './WorkoutHome';
 import { AskHost, ask } from './ask';
+import { IdleCheck } from './IdleCheck';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -98,6 +99,7 @@ export function Shell() {
         />
       </main>
       <AskHost />
+      <IdleCheck uid={uid} w={active.w} update={active.update} />
       <nav className="tabbar">
         {TABS.map(([id, label, icon]) => (
           <button key={id} className={tab === id ? 'active' : ''} onClick={() => nav.setTab(id)}>

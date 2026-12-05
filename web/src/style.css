@@ -459,3 +459,4 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .week-list { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 14px; }
 .week-list b { font-weight: 600; margin-left: 2px; }
 .week-map p { margin: 0; text-align: center; }
+.ask-btn.green { background: #34c759; color: #000; }

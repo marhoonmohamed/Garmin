@@ -72,7 +72,7 @@ export const saveActive = (uid: string, w: Workout | null) =>
   w ? setDoc(activeDoc(uid), clean(w)) : deleteDoc(activeDoc(uid));
 
 /** Saves a finished workout. Writes go to the local cache at once and sync later, so this never waits on the network. */
-export function finishWorkout(uid: string, w: Workout) {
+export function finishWorkout(uid: string, w: Workout, id?: string) {
   const done: Workout = {
     ...w,
     endedAt: w.endedAt ?? Date.now(),
@@ -80,7 +80,8 @@ export function finishWorkout(uid: string, w: Workout) {
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }))
       .filter((e) => e.sets.length > 0),
   };
-  addDoc(userCol(uid, 'workouts'), clean(done)).catch(console.error);
+  // A fixed id (used by auto-save) means the phone and watch write the same document, never two.
+  (id ? setDoc(doc(db, 'users', uid, 'workouts', id), clean(done)) : addDoc(userCol(uid, 'workouts'), clean(done))).catch(console.error);
   saveActive(uid, null).catch(console.error);
   return done;
 }

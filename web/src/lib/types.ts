@@ -57,6 +57,10 @@ export interface Workout {
   updatedAt?: number;
   /** Set by the watch: "update the routine to match this workout" (applied by the phone). */
   updateRoutine?: boolean;
+  /** When the last set was ticked (ms); an auto-saved workout ends here. */
+  lastSetAt?: number;
+  /** Last sign of life: a ticked set or "I'm still here" (ms). */
+  aliveAt?: number;
   /** From the watch's Garmin recording. */
   avgHr?: number;
   maxHr?: number;
