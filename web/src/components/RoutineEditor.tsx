@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { saveRoutine, setSharedFor, uid4 } from '../lib/data';
+import { saveRoutine, setSharedFor, setSidesFor, uid4 } from '../lib/data';
 import { routineGymLabel, routineGymValue } from '../lib/gyms';
 import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
-import { IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
+import { IconSwap, IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
 import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, ShareTick, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
@@ -78,6 +78,11 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
                   ...(i > 0 ? [{ label: 'Move Up', icon: <IconUp />, onClick: () => move(i, -1) }] : []),
                   ...(i < r.exercises.length - 1 ? [{ label: 'Move Down', icon: <IconDown />, onClick: () => move(i, 1) }] : []),
                   { label: 'Replace Exercise', icon: <IconSearch />, onClick: () => setPicking(ex.id) },
+                  {
+                    label: sides.includes(ex.exerciseId) ? 'Single Side: On (tap for both sides)' : 'Single Side (Left / Right)',
+                    icon: <IconSwap />,
+                    onClick: () => setSidesFor(uid, ex.exerciseId, !sides.includes(ex.exerciseId)).catch(console.error),
+                  },
                   { label: 'Remove Exercise', icon: <IconTrash />, danger: true, onClick: () => setEx(ex.id, () => null) },
                 ]}
               />
@@ -100,7 +105,6 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
             {(notes[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add routine note" value={ex.note ?? ''} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
             )}
-            {sides.includes(ex.exerciseId) && <p className="sides-note">Left and right separately · each set is left, then right</p>}
             <ShareTick on={sharedNow(ex.exerciseId)} onChange={(on) => setShare({ ...share, [ex.exerciseId]: on })} />
             <div className="plan-grid head">
               <span>SET</span>
@@ -111,27 +115,31 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
             </div>
             {(() => {
               let n = 0;
-              return ex.sets.map((s, j) => {
+              const single = sides.includes(ex.exerciseId);
+              return ex.sets.flatMap((s, j) => {
                 if (s.kind !== 'warmup') n += 1;
-                return (
-                  <div key={j} className="plan-grid">
+                const label = KIND_LABEL[s.kind] || n;
+                // Single-side exercises show each set as a left and a right row (same numbers).
+                return (single ? ['L', 'R'] : ['']).map((side) => (
+                  <div key={`${j}${side}`} className="plan-grid">
                     <button
                       className={`kind ${s.kind}`}
                       onClick={() =>
                         setSetMenu({
-                          title: `Set ${KIND_LABEL[s.kind] || n}`,
+                          title: `Set ${label}${side}`,
                           kind: s.kind,
                           pick: (k) => setSet(ex.id, j, { kind: k }),
                           remove: () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((_, i2) => i2 !== j) })),
                         })
                       }
                     >
-                      {KIND_LABEL[s.kind] || n}
+                      {label}
+                      {side}
                     </button>
                     <NumInput value={s.kg} placeholder="-" decimal onChange={(v) => setSet(ex.id, j, { kg: v })} />
                     <NumInput value={s.reps} placeholder="-" onChange={(v) => setSet(ex.id, j, { reps: v })} />
                   </div>
-                );
+                ));
               });
             })()}
             <div className="row">

@@ -64,7 +64,6 @@ export function RoutineDetail({ id }: { id: string }) {
               <span>{e.name}</span>
             </div>
             {e.note && <p className="muted small">{e.note}</p>}
-            {sides.includes(e.exerciseId) && <p className="sides-note">Left and right separately · each set is left, then right</p>}
             <ShareTick on={isShared(e.exerciseId)} onChange={(on) => setSharedFor(uid, e.exerciseId, on).catch(console.error)} />
             <div className="set-table three head">
               <span>SET</span>
@@ -73,13 +72,17 @@ export function RoutineDetail({ id }: { id: string }) {
             </div>
             {e.sets.map((s, i) => {
               if (s.kind !== 'warmup') n += 1;
-              return (
-                <div key={i} className="set-table three">
-                  <span className={`kind-text ${s.kind}`}>{s.kind === 'normal' ? n : s.kind[0].toUpperCase()}</span>
+              // Single-side exercises: each set is a left and a right.
+              return (sides.includes(e.exerciseId) ? ['L', 'R'] : ['']).map((side) => (
+                <div key={`${i}${side}`} className="set-table three">
+                  <span className={`kind-text ${s.kind}`}>
+                    {s.kind === 'normal' ? n : s.kind[0].toUpperCase()}
+                    {side}
+                  </span>
                   <span>{s.kg == null ? '–' : fmtKg(s.kg)}</span>
                   <span>{s.reps ?? '–'}</span>
                 </div>
-              );
+              ));
             })}
           </section>
         );

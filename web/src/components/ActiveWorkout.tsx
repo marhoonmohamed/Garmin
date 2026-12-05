@@ -182,7 +182,7 @@ export function ActiveWorkout({
                   ...(i < w.exercises.length - 1 ? [{ label: 'Move Down', icon: <IconDown />, onClick: () => move(i, 1) }] : []),
                   { label: 'Replace Exercise', icon: <IconSearch />, onClick: () => setPicking(ex.id) },
                   {
-                    label: ex.sides ? 'Both sides together' : 'Left and right separately',
+                    label: ex.sides ? 'Single Side: On (tap for both sides)' : 'Single Side (Left / Right)',
                     icon: <IconSwap />,
                     onClick: () => {
                       setSidesFor(uid, ex.exerciseId, !ex.sides).catch(console.error);
@@ -230,7 +230,6 @@ export function ActiveWorkout({
                 <b>{suggestText(tip)}</b> <span className="muted">· tap to fill</span>
               </button>
             )}
-            {ex.sides && <p className="sides-note">Left and right separately · start with your left</p>}
             {(notesOpen[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add a note" value={ex.note} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
             )}

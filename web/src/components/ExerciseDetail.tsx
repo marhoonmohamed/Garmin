@@ -128,8 +128,8 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
           <MuscleMap id={exercise.id} group={exercise.muscle} />
           <label className="switch-row">
             <span>
-              Left and right separately
-              <span className="muted small"> · log each side as its own set</span>
+              Single side (Left / Right)
+              <span className="muted small"> · each set is a left and a right</span>
             </span>
             <input type="checkbox" checked={twoSided} onChange={(e) => setSidesFor(uid, exercise.id, e.target.checked)} />
           </label>
