@@ -11,7 +11,7 @@ import { ask } from './ask';
 
 /** Full-screen editor for a new or existing routine. */
 export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose: () => void }) {
-  const { uid, exercises, muscleOf, isShared } = useData();
+  const { uid, exercises, muscleOf, isShared, sides } = useData();
   const [r, setR] = useState<Routine>(routine);
   // "Shared between both gyms" ticks changed here; saved with the routine.
   const [share, setShare] = useState<Record<string, boolean>>({});
@@ -100,6 +100,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
             {(notes[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add routine note" value={ex.note ?? ''} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
             )}
+            {sides.includes(ex.exerciseId) && <p className="sides-note">Left and right separately · each set is left, then right</p>}
             <ShareTick on={sharedNow(ex.exerciseId)} onChange={(on) => setShare({ ...share, [ex.exerciseId]: on })} />
             <div className="plan-grid head">
               <span>SET</span>
