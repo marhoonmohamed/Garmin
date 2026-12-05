@@ -35,6 +35,13 @@ export function parseHevyTime(s: string): number | null {
     const mon = MONTHS.indexOf(m[2].toLowerCase());
     if (mon >= 0) return new Date(+m[3], mon, +m[1], +m[4], +m[5]).getTime();
   }
+  const u = s.trim().match(/^(\w{3})\w* (\d{1,2}),? (\d{4}),? (\d{1,2}):(\d{2})\s*([AP]M)?/i);
+  if (u) {
+    const mon = MONTHS.indexOf(u[1].toLowerCase());
+    let h = +u[4];
+    if (u[6]) h = (h % 12) + (u[6].toUpperCase() === 'PM' ? 12 : 0);
+    if (mon >= 0) return new Date(+u[3], mon, +u[2], h, +u[5]).getTime();
+  }
   const t = Date.parse(s);
   return Number.isNaN(t) ? null : t;
 }
@@ -57,6 +64,29 @@ const ALIASES: Record<string, string> = {
   'plank': 'plank-bodyweight',
   'crunch': 'crunch-bodyweight',
   'hanging leg raise': 'hanging-leg-raise-bodyweight',
+  'seated shoulder press (machine)': 'shoulder-press-machine',
+  'shoulder press (machine plates)': 'shoulder-press-machine',
+  'seated cable row - bar grip': 'seated-cable-row-cable',
+  'standing calf raise (smith)': 'standing-calf-raise-smith-machine',
+  'lat pulldown - close grip (cable)': 'close-grip-lat-pulldown-cable',
+  'seated chest flys (cable)': 'seated-chest-fly-cable',
+  'triceps pressdown': 'triceps-pushdown-cable',
+  't bar row': 't-bar-row-barbell',
+  'face pull': 'face-pull-cable',
+  'pullover machine': 'pullover-machine',
+  'cable fly crossovers': 'cable-crossover-cable',
+  'seated calf raise': 'seated-calf-raise-machine',
+  'seated dip machine': 'triceps-dip-machine',
+  'standing leg curls': 'standing-leg-curl-machine',
+  'bench press - close grip (barbell)': 'close-grip-bench-press-barbell',
+  'seated incline curl (dumbbell)': 'incline-curl-dumbbell',
+  'landmine row': 'landmine-row-barbell',
+  'wrist roller': 'wrist-roller-other',
+  'seated palms up wrist curl': 'wrist-curl-barbell',
+  'chest fly (machine)': 'pec-deck-machine',
+  'standing military press (barbell)': 'overhead-press-barbell',
+  'skullcrusher (barbell)': 'skull-crusher-barbell',
+  'single leg extensions': 'leg-extension-machine',
 };
 
 const norm = (s: string) => s.toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
