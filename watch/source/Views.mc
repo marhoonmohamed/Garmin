@@ -350,12 +350,29 @@ function goHome() {
     WatchUi.switchToView(v, new HomeDelegate(v), WatchUi.SLIDE_RIGHT);
 }
 
-class HomeDelegate extends WatchUi.BehaviorDelegate {
+// InputDelegate (not BehaviorDelegate): on the Venu a BehaviorDelegate turns
+// every screen tap into "select", so taps never reach onTap.
+class HomeDelegate extends WatchUi.InputDelegate {
     private var _view;
 
     function initialize(view) {
-        BehaviorDelegate.initialize();
+        InputDelegate.initialize();
         _view = view;
+    }
+
+    function onKey(evt) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
+            return onSelect();
+        }
+        if (k == WatchUi.KEY_MENU) {
+            return onMenu();
+        }
+        return false;
+    }
+
+    function onHold(evt) {
+        return onMenu();
     }
 
     function onTap(evt) {
@@ -680,11 +697,11 @@ function stepValue(isKg, dir) {
     WatchUi.requestUpdate();
 }
 
-class WorkoutDelegate extends WatchUi.BehaviorDelegate {
+class WorkoutDelegate extends WatchUi.InputDelegate {
     private var _view;
 
     function initialize(view) {
-        BehaviorDelegate.initialize();
+        InputDelegate.initialize();
         _view = view;
     }
 
@@ -756,21 +773,11 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    function onNextPage() {
-        return true;
-    }
-
-    function onPreviousPage() {
-        return true;
-    }
-
-    // Taps never tick a set by themselves; only the check button or the top button.
-    function onSelect() {
-        return true;
-    }
-
+    // Top button: tick the set (or start the exercise). Back: exercise list,
+    // so a workout isn't closed by accident.
     function onKey(evt) {
-        if (evt.getKey() == WatchUi.KEY_ENTER) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
             if (WorkoutView.needsIntro()) {
                 getApp().introShown = getApp().session.curEx()["id"];
                 WatchUi.requestUpdate();
@@ -779,7 +786,11 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
             }
             return true;
         }
-        return BehaviorDelegate.onKey(evt);
+        if (k == WatchUi.KEY_ESC || k == WatchUi.KEY_MENU) {
+            openOverview(false);
+            return true;
+        }
+        return false;
     }
 
     function tick() {
@@ -809,16 +820,6 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Back shows the exercise list, so a workout isn't closed by accident.
-    function onBack() {
-        openOverview(false);
-        return true;
-    }
-
-    function onMenu() {
-        openOverview(false);
-        return true;
-    }
 }
 
 // ---- Exercise list ---------------------------------------------------------------
@@ -1240,9 +1241,9 @@ class RestView extends WatchUi.View {
     }
 }
 
-class RestDelegate extends WatchUi.BehaviorDelegate {
+class RestDelegate extends WatchUi.InputDelegate {
     function initialize() {
-        BehaviorDelegate.initialize();
+        InputDelegate.initialize();
     }
 
     function onTap(evt) {
@@ -1262,12 +1263,12 @@ class RestDelegate extends WatchUi.BehaviorDelegate {
         return skip();
     }
 
-    function onSelect() {
-        return skip();
-    }
-
-    function onBack() {
-        return skip();
+    function onKey(evt) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER || k == WatchUi.KEY_ESC) {
+            return skip();
+        }
+        return false;
     }
 
     private function skip() {
