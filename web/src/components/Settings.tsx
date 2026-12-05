@@ -4,6 +4,9 @@ import { signOut } from 'firebase/auth';
 import { Timestamp, doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { ScreenHeader } from './ui';
+import { useData } from './dataContext';
+import { importHevy } from '../lib/data';
+import { parseCsv, planHevyImport, type HevyPlan } from '../lib/hevyImport';
 
 export function Settings({ user }: { user: User }) {
   return (
@@ -16,6 +19,7 @@ export function Settings({ user }: { user: User }) {
         </a>
       </p>
       <PairWatch user={user} />
+      <HevyImport />
     </>
   );
 }
@@ -70,6 +74,68 @@ function PairWatch({ user }: { user: User }) {
       )}
       {code && left === 0 && <p className="muted">Code expired. Tap the button for a new one.</p>}
       {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+function HevyImport() {
+  const { uid, exercises } = useData();
+  const [plan, setPlan] = useState<HevyPlan | null>(null);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="card">
+      <h2>Import from Hevy</h2>
+      <p className="muted">
+        In Hevy: Profile › Settings › Export &amp; Import Data › Export Workouts. Save the file, then choose it here. Importing again
+        later only adds what's new.
+      </p>
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          setStatus('');
+          try {
+            const p = planHevyImport(parseCsv(await f.text()), exercises);
+            setPlan(p);
+            if (!p.workouts.length) setStatus('No workouts found in this file.');
+          } catch (err) {
+            setPlan(null);
+            setStatus((err as Error).message);
+          }
+        }}
+      />
+      {plan && plan.workouts.length > 0 && (
+        <>
+          <p>
+            Found <b>{plan.workouts.length}</b> workouts ({plan.sets} sets) from{' '}
+            {new Date(plan.workouts[0].startedAt).toLocaleDateString()} to{' '}
+            {new Date(plan.workouts[plan.workouts.length - 1].startedAt).toLocaleDateString()}.
+            {plan.missing.length > 0 && ` ${plan.missing.length} exercises will be added as your own: ${plan.missing.map((m) => m.name).join(', ')}.`}
+          </p>
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setStatus('Importing...');
+              try {
+                const n = await importHevy(uid, plan, (d) => setStatus(`Importing... ${d} of ${plan.workouts.length}`));
+                setStatus(`Done: ${n} workouts added to your history.`);
+                setPlan(null);
+              } catch (err) {
+                setStatus((err as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Import {plan.workouts.length} workouts
+          </button>
+        </>
+      )}
+      {status && <p className="muted">{status}</p>}
     </section>
   );
 }

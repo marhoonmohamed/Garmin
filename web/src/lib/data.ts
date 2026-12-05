@@ -12,6 +12,7 @@ import {
   setDoc,
   updateDoc,
   deleteField,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { BUILT_IN } from './exercises';
@@ -301,4 +302,28 @@ export async function seedRoutines(uid: string, existing: Routine[]) {
   const have = new Set(existing.map((r) => r.name.trim().toLowerCase()));
   for (const r of seedRoutineList()) if (!have.has(r.name.toLowerCase())) await saveRoutine(uid, r);
   await setDoc(flag, { routines1: true }, { merge: true });
+}
+
+/**
+ * Saves a Hevy import: adds missing exercises as your own, then writes each
+ * workout as workouts/hevy-<start time>, so importing twice doesn't duplicate.
+ */
+export async function importHevy(uid: string, plan: import('./hevyImport').HevyPlan, onProgress: (done: number) => void) {
+  const ids = new Map<string, string>();
+  for (const m of plan.missing) {
+    const ref = await addCustomExercise(uid, { name: m.name, muscle: 'Full body', equipment: m.equipment });
+    ids.set(`custom:${m.name.toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim()}`, ref.id);
+  }
+  let done = 0;
+  for (let i = 0; i < plan.workouts.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const w of plan.workouts.slice(i, i + 400)) {
+      const fixed = { ...w, exercises: w.exercises.map((e) => ({ ...e, exerciseId: ids.get(e.exerciseId) ?? e.exerciseId })) };
+      batch.set(doc(db, 'users', uid, 'workouts', `hevy-${w.startedAt}`), clean(fixed));
+    }
+    await batch.commit();
+    done = Math.min(plan.workouts.length, i + 400);
+    onProgress(done);
+  }
+  return done;
 }
