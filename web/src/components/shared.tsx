@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { uid4 } from '../lib/data';
 import type { SetKind, WSet } from '../lib/types';
 import { ActionSheet } from './ui';
+import { IconCheck } from './icons';
 
 export const KIND_LABEL: Record<SetKind, string> = { warmup: 'W', normal: '', drop: 'D', failure: 'F' };
 export const KIND_ORDER: SetKind[] = ['normal', 'warmup', 'drop', 'failure'];
@@ -80,5 +81,21 @@ export function SetKindSheet({ menu, onClose }: { menu: SetMenuState; onClose: (
         { label: 'Remove Set', icon: <span className="kind-badge remove">✕</span>, danger: true, onClick: menu.remove },
       ]}
     />
+  );
+}
+
+/** The "shared between both gyms" tick shown on each exercise of a routine. */
+export function ShareTick({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className={`share-tick ${on ? 'on' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span className="box">
+        <IconCheck size={14} />
+      </span>
+      <span className="txt">
+        Shared between both gyms
+        {!on && <span className="small"> · kept per gym</span>}
+      </span>
+    </label>
   );
 }

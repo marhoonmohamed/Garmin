@@ -25,7 +25,7 @@ const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 import type { Best } from './stats';
 import { applySides, collapse, pairCount } from './sides';
-import { gymOf, historyAt, recKey, perGym, type Gym } from './gyms';
+import { DEFAULT_GYM, gymOf, historyAt, isGym, recKey, type Gym, type IsShared } from './gyms';
 import { suggestNext } from './suggest';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
@@ -34,17 +34,28 @@ const userCol = (uid: string, name: string) => collection(db, 'users', uid, name
 const activeDoc = (uid: string) => doc(db, 'users', uid, 'state', 'active');
 const prefsDoc = (uid: string) => doc(db, 'users', uid, 'state', 'prefs');
 
-/** Your settings that both devices use: exercises done left/right separately. */
+/**
+ * Your settings that both devices use: exercises done left/right separately,
+ * "shared between both gyms" ticks, and the gym you picked last (with when).
+ */
 export interface Prefs {
   sides: string[];
+  share: Record<string, boolean>;
+  gym?: Gym;
+  gymAt?: number;
 }
 export function usePrefs(uid: string) {
-  const [p, setP] = useState<Prefs>({ sides: [] });
+  const [p, setP] = useState<Prefs>({ sides: [], share: {} });
   useEffect(
     () =>
       onSnapshot(prefsDoc(uid), (snap) => {
         const d = snap.data() ?? {};
-        setP({ sides: Array.isArray(d.sides) ? d.sides : [] });
+        setP({
+          sides: Array.isArray(d.sides) ? d.sides : [],
+          share: d.share && typeof d.share === 'object' ? d.share : {},
+          gym: isGym(d.gym) ? d.gym : undefined,
+          gymAt: typeof d.gymAt === 'number' ? d.gymAt : undefined,
+        });
       }),
     [uid],
   );
@@ -52,6 +63,11 @@ export function usePrefs(uid: string) {
 }
 export const setSidesFor = (uid: string, exerciseId: string, on: boolean) =>
   setDoc(prefsDoc(uid), { sides: on ? arrayUnion(exerciseId) : arrayRemove(exerciseId) }, { merge: true });
+/** Ticked = one history for both gyms; unticked = numbers kept per gym. */
+export const setSharedFor = (uid: string, exerciseId: string, on: boolean) =>
+  setDoc(prefsDoc(uid), { share: { [exerciseId]: on } }, { merge: true });
+/** Remembers the gym you picked, so both devices open on it next time. */
+export const pickGym = (uid: string, gym: Gym) => setDoc(prefsDoc(uid), { gym, gymAt: Date.now() }, { merge: true });
 
 // Firestore rejects `undefined`; strip it before writing.
 const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
@@ -162,6 +178,7 @@ export const deleteRoutine = (uid: string, id: string) => deleteDoc(doc(db, 'use
 /** Turns a finished workout into a routine (same exercises and sets, no ticks). */
 export const routineFromWorkout = (w: Workout): Routine => ({
   name: w.name,
+  gym: gymOf(w),
   notes: '',
   updatedAt: Date.now(),
   exercises: w.exercises.map((e) => ({
@@ -174,20 +191,21 @@ export const routineFromWorkout = (w: Workout): Routine => ({
 });
 
 /**
- * Starts a workout from a routine; blank targets fall back to last time's numbers
- * (at this routine's gym for machine exercises). Left/right exercises get both sides.
+ * Starts a workout from a routine, at the routine's gym. Blank targets fall back to
+ * last time's numbers (from that gym only, unless the exercise is shared between
+ * both gyms). Left/right exercises get both sides.
  */
-export function workoutFromRoutine(r: Routine, history: Workout[] | null, exercises: Exercise[] = [], sides: string[] = []): Workout {
+export function workoutFromRoutine(r: Routine, history: Workout[] | null, sides: string[] = [], isShared: IsShared = () => true): Workout {
   const gym = gymOf(r);
-  const eq = new Map(exercises.map((e) => [e.id, e.equipment]));
   const w: Workout = {
     name: r.name,
     startedAt: Date.now(),
     notes: '',
     source: 'web',
     routineId: r.id,
+    gym,
     exercises: r.exercises.map((e) => {
-      const prev = collapse(previousSets(historyAt(history, gym, eq.get(e.exerciseId)), e.exerciseId));
+      const prev = collapse(previousSets(historyAt(history, gym, isShared(e.exerciseId)), e.exerciseId));
       return {
         id: uid4(),
         exerciseId: e.exerciseId,
@@ -262,8 +280,8 @@ export function useActive(uid: string) {
 
 /**
  * A compact copy of the routines for the watch (users/{uid}/state/watch): each set's
- * planned kg/reps (routine target, else last time) and the exercise's records.
- * Written only when it changes.
+ * planned kg/reps (routine target, else last time) and the exercise's records, all
+ * from the routine's gym (or both gyms for shared exercises). Written only when it changes.
  */
 export function syncWatchPayload(
   uid: string,
@@ -272,38 +290,38 @@ export function syncWatchPayload(
   exercises: Exercise[],
   bests: Map<string, Best>,
   sides: string[] = [],
+  isShared: IsShared = () => true,
+  last: { gym: Gym; at: number } = { gym: DEFAULT_GYM, at: 0 },
 ) {
   const bw = new Set(exercises.filter((e) => e.equipment === 'Bodyweight').map((e) => e.id));
   const eqOf = new Map(exercises.map((x) => [x.id, x.equipment]));
   // [heaviest kg, best 1RM, best set volume, best session volume, most reps, most session reps, bodyweight 1/0]
-  // Machine exercises use the records from the routine's gym.
-  const best = (id: string, gym: Gym = 'main') => {
-    const b = bests.get(recKey(id, gym, perGym(eqOf.get(id))));
+  const best = (id: string, gym: Gym) => {
+    const b = bests.get(recKey(id, gym, isShared(id)));
     const flag = bw.has(id) ? 1 : 0;
     if (!b && !flag) return null;
     const r = (n: number) => Math.round(n * 10) / 10;
     return b ? [b.kg, r(b.orm), r(b.vol), r(b.sess), b.reps, b.sreps, flag] : [0, 0, 0, 0, 0, 0, flag];
   };
-  const prevAt = (id: string, gym: Gym) => collapse(previousSets(historyAt(history, gym, eqOf.get(id)), id));
+  const histAt = (id: string, gym: Gym) => historyAt(history, gym, isShared(id));
+  const prevAt = (id: string, gym: Gym) => collapse(previousSets(histAt(id, gym), id));
   // Last time's sets as "80x6,80x6,75x8" (empty kg or reps as ""), one per set (left side for left/right).
-  const prevText = (id: string, gym: Gym = 'main') =>
+  const prevText = (id: string, gym: Gym) =>
     prevAt(id, gym)
       .map((s) => `${s.kg ?? ''}x${s.reps ?? ''}`)
       .join(',');
   // Next-weight hint shown on the watch before each exercise.
   const tipText = (id: string, gym: Gym) => {
-    const t = suggestNext(historyAt(history, gym, eqOf.get(id)), id, eqOf.get(id));
+    const t = suggestNext(histAt(id, gym), id, eqOf.get(id));
     return t ? `${t.up ? 'Go up: ' : 'Try '}${Math.round(t.kg * 10) / 10} kg x ${t.reps}` : '';
   };
   const ids = new Set<string>();
-  const payload = {
-    // Exercises done left and right separately.
-    sides: sides.join(','),
-    routines: routines.map((r) => {
+  const list = routines.map((r) => {
       const gym = gymOf(r);
       return {
         id: r.id,
         name: r.name,
+        g: gym,
         ex: r.exercises.map((e) => {
           const prev = prevAt(e.exerciseId, gym);
           ids.add(e.exerciseId);
@@ -319,14 +337,30 @@ export function syncWatchPayload(
           };
         }),
       };
-    }),
+  });
+  const payload = {
+    // Exercises done left and right separately.
+    sides: sides.join(','),
+    // Routine exercises shared between both gyms: their numbers count at either gym.
+    shared: [...ids].filter((id) => isShared(id)).join(','),
+    // The gym picked last (and when), so the watch opens on it.
+    gym: last.gym,
+    gymAt: last.at,
+    routines: list,
   };
-  // Library for "replace" and "add exercise": one string per muscle group,
-  // entries "id|Name|drawing|previous|best" separated by ";".
+  // Library for "replace" and "add exercise": one string per muscle group, entries
+  // "id|Name|drawing|previous|best" separated by ";". Exercises kept per gym add
+  // "|previous|best" at Salmaniya (the first pair is Sitra).
   const groups: Record<string, string> = {};
   for (const x of exercises) {
-    const b = best(x.id);
-    const entry = [x.id, x.name.replace(/[|;]/g, ' '), DRAWINGS[x.id] ?? '', prevText(x.id), b ? b.join('/') : ''].join('|');
+    const fields = [x.id, x.name.replace(/[|;]/g, ' '), DRAWINGS[x.id] ?? ''];
+    const add = (gym: Gym) => {
+      const b = best(x.id, gym);
+      fields.push(prevText(x.id, gym), b ? b.join('/') : '');
+    };
+    add('sitra');
+    if (!isShared(x.id)) add('salmaniya');
+    const entry = fields.join('|');
     groups[x.muscle] = groups[x.muscle] ? `${groups[x.muscle]};${entry}` : entry;
   }
   const lib = { groups };
@@ -349,11 +383,19 @@ export const clearUpdateRoutine = (uid: string, id: string) =>
 export async function seedRoutines(uid: string, existing: Routine[]) {
   const flag = doc(db, 'users', uid, 'state', 'seed');
   const snap = await getDoc(flag);
-  if (snap.exists() && snap.data().routines1) return;
-  const { seedRoutineList } = await import('./seed');
-  const have = new Set(existing.map((r) => r.name.trim().toLowerCase()));
-  for (const r of seedRoutineList()) if (!have.has(r.name.toLowerCase())) await saveRoutine(uid, r);
-  await setDoc(flag, { routines1: true }, { merge: true });
+  const done = snap.exists() ? snap.data() : {};
+  if (!done.routines1) {
+    const { seedRoutineList } = await import('./seed');
+    const have = new Set(existing.map((r) => r.name.trim().toLowerCase()));
+    for (const r of seedRoutineList()) if (!have.has(r.name.toLowerCase())) await saveRoutine(uid, r);
+    await setDoc(flag, { routines1: true }, { merge: true });
+  }
+  // Exercises Mohamed does one side at a time (set once; he can switch them off later).
+  if (!done.sides1) {
+    const ids = ['lateral-raise-cable', 'triceps-kickback-cable', 'seated-row-machine', 'hammer-curl-dumbbell'];
+    await setDoc(prefsDoc(uid), { sides: arrayUnion(...ids) }, { merge: true });
+    await setDoc(flag, { sides1: true }, { merge: true });
+  }
 }
 
 /**

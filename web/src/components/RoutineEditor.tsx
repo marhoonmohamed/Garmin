@@ -1,22 +1,26 @@
 import { useState } from 'react';
-import { saveRoutine, uid4 } from '../lib/data';
+import { saveRoutine, setSharedFor, uid4 } from '../lib/data';
+import { gymName, gymOf } from '../lib/gyms';
 import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
-import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, restLabel } from './shared';
+import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, ShareTick, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
 
 /** Full-screen editor for a new or existing routine. */
 export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose: () => void }) {
-  const { uid, exercises, muscleOf } = useData();
+  const { uid, exercises, muscleOf, isShared } = useData();
   const [r, setR] = useState<Routine>(routine);
+  // "Shared between both gyms" ticks changed here; saved with the routine.
+  const [share, setShare] = useState<Record<string, boolean>>({});
+  const sharedNow = (id: string) => share[id] ?? isShared(id);
   const [picking, setPicking] = useState<'add' | string | null>(null);
   const [saving, setSaving] = useState(false);
   const [setMenu, setSetMenu] = useState<SetMenuState | null>(null);
   const [notes, setNotes] = useState<Record<string, boolean>>({});
-  const changed = JSON.stringify(r) !== JSON.stringify(routine);
+  const changed = JSON.stringify(r) !== JSON.stringify(routine) || Object.keys(share).length > 0;
 
   const setEx = (id: string, fn: (e: RExercise) => RExercise | null) =>
     setR({ ...r, exercises: r.exercises.map((e) => (e.id === id ? fn(e) : e)).filter((e): e is RExercise => !!e) });
@@ -48,7 +52,8 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
           disabled={saving || !r.name.trim() || r.exercises.length === 0}
           onClick={async () => {
             setSaving(true);
-            await saveRoutine(uid, { ...r, name: r.name.trim() });
+            await saveRoutine(uid, { ...r, gym: gymOf(r), name: r.name.trim() });
+            for (const [id, on] of Object.entries(share)) if (on !== isShared(id)) await setSharedFor(uid, id, on);
             onClose();
           }}
         >
@@ -57,6 +62,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
       </div>
       <div className="sheet-body">
         <input className="logger-title big" placeholder="Routine title" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} />
+        <span className="gym-label">{gymName(gymOf(r))} routine</span>
 
         {r.exercises.map((ex, i) => (
           <section key={ex.id} className="ex-block">
@@ -94,6 +100,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
             {(notes[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add routine note" value={ex.note ?? ''} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
             )}
+            <ShareTick on={sharedNow(ex.exerciseId)} onChange={(on) => setShare({ ...share, [ex.exerciseId]: on })} />
             <div className="plan-grid head">
               <span>SET</span>
               <span className="kg-head">

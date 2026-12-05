@@ -6,6 +6,7 @@ import { useNav } from './nav';
 import { Avatar, ExThumb, MoreMenu, ScreenHeader } from './ui';
 import { StatLine, workoutMenu } from './WorkoutCard';
 import { sideLabel } from '../lib/sides';
+import { gymName, gymOf } from '../lib/gyms';
 
 export function WorkoutDetail({ id }: { id: string }) {
   const { history, name, uid, records, muscleOf, exerciseById } = useData();
@@ -20,7 +21,9 @@ export function WorkoutDetail({ id }: { id: string }) {
         <Avatar name={name} />
         <div>
           <b>{name}</b>
-          <span className="muted small">{fullDate(w.startedAt)}</span>
+          <span className="muted small">
+            {fullDate(w.startedAt)} · {gymName(gymOf(w))}
+          </span>
         </div>
       </div>
       <h2 className="feed-title">{w.name}</h2>

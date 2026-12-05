@@ -158,18 +158,21 @@ class Session {
                 var j = rest.find(";");
                 var e = split(j == null ? rest : rest.substring(0, j), "|");
                 e.add(keys[k]);
-                return e; // [id, name, drawing, prev, best, group]
+                return e; // [id, name, drawing, prev, best, (prev, best at Salmaniya,) group]
             }
         }
         return null;
     }
 
     // This exercise's entry from the routine being done, else from a routine at
-    // the same gym (machines differ between gyms, so their numbers do too).
+    // the same gym (or any routine, if the exercise is shared between both gyms).
     private function routineEx(id) {
         var rs = routines();
         var rid = w == null ? null : w["routineId"];
         var gym = w == null ? null : w["gym"];
+        if (sharedOn(id)) {
+            gym = null;
+        }
         var fallback = null;
         for (var i = 0; i < rs.size(); i++) {
             var r = rs[i];
@@ -202,14 +205,26 @@ class Session {
         return e == null || e.size() < 3 || e[2].length() == 0 ? null : e[2];
     }
 
+    // Library entry field at this workout's gym: i = 3 last time, 4 records.
+    // Exercises kept per gym carry Salmaniya's pair in fields 5 and 6
+    // (libEntry adds the muscle group last, so those entries have 8 items).
+    private function libAt(e, i) {
+        if (e == null) {
+            return "";
+        }
+        if (e.size() >= 8 && w != null && w["gym"] != null && w["gym"].equals("salmaniya")) {
+            return e[i + 2];
+        }
+        return e.size() > i + 1 ? e[i] : "";
+    }
+
     // Last time's sets as text "80x6,80x6".
     private function prevText(id) {
         var r = routineEx(id);
         if (r != null && r["p"] != null) {
             return r["p"];
         }
-        var e = libEntry(id);
-        return e == null || e.size() < 4 ? "" : e[3];
+        return libAt(libEntry(id), 3);
     }
 
     // [kg or null, reps or null] for set number idx last time, or null.
@@ -240,7 +255,7 @@ class Session {
         if (out.size() == 0) {
             var mine = libEntry(id);
             if (mine != null) {
-                var g = groupEntries(mine[5]);
+                var g = groupEntries(mine[mine.size() - 1]);
                 for (var i = 0; i < g.size() && out.size() < 6; i++) {
                     if (!g[i][0].equals(id)) {
                         out.add(g[i]);
@@ -261,17 +276,72 @@ class Session {
 
     // Marked "left and right separately" on the phone.
     function sidesOn(id) {
+        return inList("sides", id);
+    }
+
+    // Ticked "shared between both gyms": one history at either gym.
+    function sharedOn(id) {
+        return inList("shared", id);
+    }
+
+    private function inList(key, id) {
         var p = payload();
-        if (p == null || !(p["sides"] instanceof String)) {
+        if (p == null || !(p[key] instanceof String)) {
             return false;
         }
-        var list = split(p["sides"], ",");
+        var list = split(p[key], ",");
         for (var i = 0; i < list.size(); i++) {
             if (list[i].equals(id)) {
                 return true;
             }
         }
         return false;
+    }
+
+    // ---- Gyms ----------------------------------------------------------------------
+    // "sitra" or "salmaniya". Opens on the gym picked last, on the phone or here.
+
+    static function gymName(g) {
+        return g != null && g.equals("salmaniya") ? "Salmaniya" : "Sitra";
+    }
+
+    static function otherGym(g) {
+        return g != null && g.equals("salmaniya") ? "sitra" : "salmaniya";
+    }
+
+    function curGym() {
+        var p = payload();
+        var g = p == null || p["gym"] == null ? "sitra" : p["gym"];
+        var at = p == null || p["gymAt"] == null ? 0l : p["gymAt"].toLong();
+        var mine = Application.Storage.getValue("gym");
+        var mineAt = Application.Storage.getValue("gymAt");
+        if (mine != null && mineAt != null && mineAt.toLong() > at) {
+            return mine;
+        }
+        return g;
+    }
+
+    function pickGym(g) {
+        Application.Storage.setValue("gym", g);
+        Application.Storage.setValue("gymAt", nowMs());
+    }
+
+    // Routine numbers in the payload, for this gym's routines only.
+    function routinesAt(g) {
+        var out = [];
+        var rs = routines();
+        for (var i = 0; i < rs.size(); i++) {
+            var rg = rs[i]["g"];
+            if (rg == null) {
+                // Older copy from the phone: tell by the name.
+                var n = rs[i]["name"] == null ? "" : rs[i]["name"].toString();
+                rg = n.find("Salmaniya") != null || n.find("salmaniya") != null ? "salmaniya" : "sitra";
+            }
+            if (rg.equals(g)) {
+                out.add(i);
+            }
+        }
+        return out;
     }
 
     // Every set without a side becomes a Left and a Right with the same numbers.
@@ -465,6 +535,7 @@ class Session {
         };
         if (r["g"] != null) {
             w["gym"] = r["g"];
+            pickGym(r["g"]);
         }
         ei = 0;
         si = 0;
@@ -811,9 +882,9 @@ class Session {
         if (re != null && re["b"] != null) {
             return padBest(re["b"]);
         }
-        var e = libEntry(exerciseId);
-        if (e != null && e.size() > 4 && e[4].length() > 0) {
-            return padBest(split(e[4], "/"));
+        var lb = libAt(libEntry(exerciseId), 4);
+        if (lb.length() > 0) {
+            return padBest(split(lb, "/"));
         }
         return [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     }
@@ -1185,9 +1256,9 @@ class Session {
             best[3] = sessVol;
             best[5] = sessReps;
             for (var r = 0; r < p["routines"].size(); r++) {
-                // Only routines at the same gym (machines differ between gyms).
+                // Only routines at the same gym, unless shared between both gyms.
                 var g = p["routines"][r]["g"];
-                if (g != null && w["gym"] != null && !g.equals(w["gym"])) {
+                if (g != null && w["gym"] != null && !g.equals(w["gym"]) && !sharedOn(e["exerciseId"])) {
                     continue;
                 }
                 var ex = p["routines"][r]["ex"];

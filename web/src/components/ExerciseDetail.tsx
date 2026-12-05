@@ -10,8 +10,8 @@ import { Trophy } from './icons';
 import { useNav } from './nav';
 import { Pills, ScreenHeader } from './ui';
 import { sideLabel } from '../lib/sides';
-import { GYMS, gymOf, perGym, type Gym } from '../lib/gyms';
-import { setSidesFor } from '../lib/data';
+import { GYMS, gymOf, type Gym } from '../lib/gyms';
+import { setSharedFor, setSidesFor } from '../lib/data';
 
 type Metric = 'heaviest' | 'e1rm' | 'bestSet' | 'volume' | 'reps';
 const METRICS: [Metric, string, string][] = [
@@ -43,12 +43,12 @@ export function ExercisePicture({ id }: { id: string }) {
 }
 
 export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
-  const { history, records, uid, sides } = useData();
-  // Machine exercises: numbers per gym (different machines). Starts on the gym you used last.
-  const separate = perGym(exercise.equipment);
+  const { history, records, uid, sides, isShared, lastGym } = useData();
+  // Not shared between both gyms: charts and records per gym. Starts on the gym you used it at last.
+  const separate = !isShared(exercise.id);
   const [gym, setGym] = useState<Gym>(() => {
     const last = (history ?? []).find((w) => w.exercises.some((e) => e.exerciseId === exercise.id));
-    return last ? gymOf(last) : 'main';
+    return last ? gymOf(last) : lastGym.gym;
   });
   const twoSided = sides.includes(exercise.id);
   const nav = useNav();
@@ -113,9 +113,9 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
       </div>
 
       {separate && tab !== 'howto' && (
-        <div className="gym-switch">
+        <div className="gym-switch gym-tabs">
           <Pills value={gym} onChange={setGym} options={GYMS} />
-          <span className="muted small">Machines differ between gyms, so this exercise keeps its numbers per gym.</span>
+          <span className="muted small">Not shared between gyms, so each gym has its own numbers.</span>
         </div>
       )}
 
@@ -132,6 +132,13 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
               <span className="muted small"> · log each side as its own set</span>
             </span>
             <input type="checkbox" checked={twoSided} onChange={(e) => setSidesFor(uid, exercise.id, e.target.checked)} />
+          </label>
+          <label className="switch-row">
+            <span>
+              Shared between both gyms
+              <span className="muted small"> · same machine, one history</span>
+            </span>
+            <input type="checkbox" checked={!separate} onChange={(e) => setSharedFor(uid, exercise.id, e.target.checked)} />
           </label>
           {sessions.length === 0 ? (
             <p className="muted">You haven't logged this exercise yet. Your chart and records appear after the first workout.</p>

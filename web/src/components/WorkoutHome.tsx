@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { deleteRoutine, saveRoutine, workoutFromRoutine } from '../lib/data';
+import { deleteRoutine, pickGym, saveRoutine, workoutFromRoutine } from '../lib/data';
+import { GYMS, gymName, gymOf, otherGym, type Gym } from '../lib/gyms';
 import type { Routine } from '../lib/types';
 import { useData } from './dataContext';
-import { IconCopy, IconEdit, IconList, IconPlus, IconSearch, IconTrash } from './icons';
+import { IconCopy, IconEdit, IconList, IconPin, IconPlus, IconSearch, IconTrash } from './icons';
 import { useNav } from './nav';
-import { MoreMenu } from './ui';
+import { MoreMenu, Pills } from './ui';
 import { ask } from './ask';
 
-export const emptyRoutine = (): Routine => ({ name: '', notes: '', exercises: [], updatedAt: 0 });
+export const emptyRoutine = (gym: Gym): Routine => ({ name: '', gym, notes: '', exercises: [], updatedAt: 0 });
 
 export function routineMenu(r: Routine, uid: string, nav: ReturnType<typeof useNav>) {
+  const to = otherGym(gymOf(r));
   return [
-    { label: 'Duplicate Routine', icon: <IconCopy />, onClick: () => saveRoutine(uid, { ...r, id: undefined, name: `${r.name} (copy)` }) },
+    { label: 'Duplicate Routine', icon: <IconCopy />, onClick: () => saveRoutine(uid, { ...r, id: undefined, gym: gymOf(r), name: `${r.name} (copy)` }) },
     { label: 'Edit Routine', icon: <IconEdit />, onClick: () => nav.editRoutine(r) },
+    { label: `Move to ${gymName(to)}`, icon: <IconPin />, onClick: () => saveRoutine(uid, { ...r, gym: to }) },
     {
       label: 'Delete Routine',
       icon: <IconTrash />,
@@ -29,24 +32,38 @@ export function routineMenu(r: Routine, uid: string, nav: ReturnType<typeof useN
 }
 
 export function WorkoutHome() {
-  const { routines, history, uid, exercises, sides } = useData();
+  const { routines, history, uid, sides, isShared, lastGym } = useData();
   const nav = useNav();
   const [open, setOpen] = useState(true);
+  // Opens on the gym you used last; switching it is remembered on both devices.
+  const [pick, setPick] = useState<Gym | null>(null);
+  const gym = pick ?? lastGym.gym;
+  const mine = routines?.filter((r) => gymOf(r) === gym);
   return (
     <>
       <header className="tab-head">
         <h1>Workout</h1>
       </header>
+      <div className="gym-tabs">
+        <Pills
+          value={gym}
+          options={GYMS}
+          onChange={(g) => {
+            setPick(g);
+            pickGym(uid, g).catch(console.error);
+          }}
+        />
+      </div>
       <button
         className="ghost-btn wide"
-        onClick={() => nav.startWorkout({ name: defaultName(), startedAt: Date.now(), notes: '', source: 'web', exercises: [] })}
+        onClick={() => nav.startWorkout({ name: defaultName(), startedAt: Date.now(), notes: '', source: 'web', gym, exercises: [] })}
       >
         <IconPlus /> Start Empty Workout
       </button>
 
       <h3 className="section-title">Routines</h3>
       <div className="row">
-        <button className="ghost-btn" onClick={() => nav.editRoutine(emptyRoutine())}>
+        <button className="ghost-btn" onClick={() => nav.editRoutine(emptyRoutine(gym))}>
           <IconList /> New Routine
         </button>
         <button className="ghost-btn" onClick={() => nav.push({ kind: 'exercises' })}>
@@ -55,10 +72,10 @@ export function WorkoutHome() {
       </div>
 
       <button className="fold" onClick={() => setOpen(!open)}>
-        {open ? '▾' : '▸'} My Routines ({routines?.length ?? 0})
+        {open ? '▾' : '▸'} {gymName(gym)} Routines ({mine?.length ?? 0})
       </button>
       {open &&
-        routines?.map((r) => (
+        mine?.map((r) => (
           <section key={r.id} className="routine-card" onClick={() => nav.push({ kind: 'routine', id: r.id! })}>
             <div className="ex-head">
               <b>{r.name}</b>
@@ -69,15 +86,17 @@ export function WorkoutHome() {
               className="wide"
               onClick={(e) => {
                 e.stopPropagation();
-                nav.startWorkout(workoutFromRoutine(r, history, exercises, sides));
+                nav.startWorkout(workoutFromRoutine(r, history, sides, isShared));
               }}
             >
               Start Routine
             </button>
           </section>
         ))}
-      {open && routines?.length === 0 && (
-        <p className="muted small pad">No routines yet. Tap New Routine, or open a past workout and use ••• then Save as Routine.</p>
+      {open && mine?.length === 0 && (
+        <p className="muted small pad">
+          No {gymName(gym)} routines yet. Tap New Routine, or use ••• on a routine and Move to {gymName(gym)}.
+        </p>
       )}
     </>
   );

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, setSidesFor, uid4, volume } from '../lib/data';
+import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, setSharedFor, setSidesFor, uid4, volume } from '../lib/data';
 import { liveRecords, num } from '../lib/stats';
 import { suggestNext, suggestText } from '../lib/suggest';
 import { collapse, expand, prevMatches, sideLabel, withSides } from '../lib/sides';
-import { gymOf, historyAt } from '../lib/gyms';
+import { GYMS, gymName, gymOf, historyAt, type Gym } from '../lib/gyms';
 import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
-import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPlus, IconSearch, IconSwap, IconTrash, IconUp } from './icons';
+import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPin, IconPlus, IconSearch, IconSwap, IconTrash, IconUp } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
 import { DEFAULT_REST, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
@@ -33,7 +33,7 @@ export function ActiveWorkout({
   visible: boolean;
   onOpen: () => void;
 }) {
-  const { uid, history, exercises, muscleOf, exerciseById, routines, sides } = useData();
+  const { uid, history, exercises, muscleOf, exerciseById, routines, sides, isShared } = useData();
   const nav = useNav();
   const [picking, setPicking] = useState<'add' | string | null>(null); // string = id to replace
   const [rest, setRest] = useState<Rest | null>(null);
@@ -92,7 +92,7 @@ export function ActiveWorkout({
     update({ ...w, exercises: list });
   };
   const fromLibrary = (ex: Exercise): WExercise => {
-    const prev = collapse(previousSets(historyAt(history, gymOf(w), ex.equipment), ex.id));
+    const prev = collapse(previousSets(historyAt(history, gymOf(w), isShared(ex.id)), ex.id));
     const sets = prev.length ? prev.map((p) => ({ ...newSet(p), kind: p.kind })) : [newSet()];
     const e: WExercise = { id: uid4(), exerciseId: ex.id, name: ex.name, note: '', restSeconds: 0, sets };
     return sides.includes(ex.id) ? withSides(e, true) : e;
@@ -147,12 +147,23 @@ export function ActiveWorkout({
           <b>{doneSets(w)}</b>
         </div>
       </div>
+      <label className="chip gym-chip">
+        <IconPin size={16} /> {gymName(gymOf(w))}
+        <select value={gymOf(w)} onChange={(e) => update({ ...w, gym: e.target.value as Gym })}>
+          {GYMS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       {w.source === 'watch' && <p className="watch-note">Started on your watch. Changes here sync both ways.</p>}
 
       {w.exercises.map((ex, i) => {
         const lib = exerciseById.get(ex.exerciseId);
-        // Machine exercises only look at workouts from this gym.
-        const hist = historyAt(history, gymOf(w), lib?.equipment);
+        // Exercises kept per gym only look at workouts from this gym.
+        const shared = isShared(ex.exerciseId);
+        const hist = historyAt(history, gymOf(w), shared);
         const prev = prevMatches(ex.sets, previousSets(hist, ex.exerciseId));
         const tip = suggestNext(hist, ex.exerciseId, lib?.equipment);
         let n = 0;
@@ -177,6 +188,11 @@ export function ActiveWorkout({
                       setSidesFor(uid, ex.exerciseId, !ex.sides).catch(console.error);
                       setEx(ex.id, (x) => withSides(x, !x.sides));
                     },
+                  },
+                  {
+                    label: shared ? 'Keep numbers per gym' : 'Share between both gyms',
+                    icon: <IconPin />,
+                    onClick: () => setSharedFor(uid, ex.exerciseId, !shared).catch(console.error),
                   },
                   { label: 'Remove Exercise', icon: <IconTrash />, danger: true, onClick: () => setEx(ex.id, () => null) },
                 ]}

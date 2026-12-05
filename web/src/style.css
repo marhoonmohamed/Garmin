@@ -465,3 +465,15 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border-radius: 14px; padding: 12px 14px; }
 .switch-row input { width: 22px; height: 22px; accent-color: var(--accent); flex-shrink: 0; }
 .gym-switch { display: flex; flex-direction: column; gap: 6px; }
+
+/* Two gyms */
+.gym-tabs .pills { background: var(--card); border-radius: 12px; padding: 3px; gap: 3px; }
+.gym-tabs .pills button { flex: 1; border-radius: 9px; background: transparent; padding: 8px 0; font-weight: 600; }
+.gym-tabs .pills button.on { background: var(--accent); }
+.share-tick { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); padding: 4px 0; cursor: pointer; }
+.share-tick .txt { flex: 1; min-width: 0; }
+.share-tick input { position: absolute; opacity: 0; pointer-events: none; width: 0; height: 0; }
+.share-tick .box { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--input-line); display: grid; place-items: center; color: transparent; flex-shrink: 0; box-sizing: border-box; }
+.share-tick.on { color: var(--text); }
+.share-tick.on .box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gym-label { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--muted); }

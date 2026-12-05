@@ -318,16 +318,17 @@ class HomeView extends WatchUi.View {
         clear(dc);
         text(dc, w / 2, h * 0.07, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clockText());
         text(dc, w / 2, h * 0.19, Graphics.FONT_MEDIUM, C.BLUE, "Lift");
-        var n = s.routines().size();
+        var gym = s.curGym();
+        var n = s.routinesAt(gym).size();
         var line;
         if (s.w != null) {
             line = "Workout in progress\n" + s.w["name"];
         } else if (s.remoteActive() != null) {
             line = "Phone workout running\n" + s.remoteActive()["name"];
         } else if (n == 0) {
-            line = "No routines yet.\nMake one in the phone app.";
+            line = "No " + Session.gymName(gym) + " routines.\nTap Start to switch gym.";
         } else {
-            line = n + (n == 1 ? " routine" : " routines") + "\nready to start";
+            line = n + (n == 1 ? " routine" : " routines") + "\nat " + Session.gymName(gym);
         }
         text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, line);
         // Sync button
@@ -395,19 +396,7 @@ class HomeDelegate extends WatchUi.InputDelegate {
             openWorkout();
             return true;
         }
-        var menu = new WatchUi.Menu2({:title => "Start workout"});
-        if (s.remoteActive() != null) {
-            menu.addItem(new WatchUi.MenuItem("Join phone workout", s.remoteActive()["name"], :join, null));
-        }
-        var rs = s.routines();
-        for (var i = 0; i < rs.size(); i++) {
-            var n = rs[i]["ex"].size();
-            menu.addItem(new WatchUi.MenuItem(rs[i]["name"], n + (n == 1 ? " exercise" : " exercises"), i, null));
-        }
-        if (rs.size() == 0) {
-            menu.addItem(new WatchUi.MenuItem("No routines yet", "Make one in the phone app", :none, null));
-        }
-        WatchUi.pushView(menu, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
+        openStartMenu(_view);
         return true;
     }
 
@@ -419,6 +408,28 @@ class HomeDelegate extends WatchUi.InputDelegate {
         WatchUi.pushView(m, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
         return true;
     }
+}
+
+// The routines of one gym (the one picked last), with a switch to the other gym.
+function openStartMenu(view) {
+    var s = getApp().session;
+    var gym = s.curGym();
+    var menu = new WatchUi.Menu2({:title => Session.gymName(gym)});
+    if (s.remoteActive() != null) {
+        menu.addItem(new WatchUi.MenuItem("Join phone workout", s.remoteActive()["name"], :join, null));
+    }
+    var rs = s.routines();
+    var mine = s.routinesAt(gym);
+    for (var k = 0; k < mine.size(); k++) {
+        var i = mine[k];
+        var n = rs[i]["ex"].size();
+        menu.addItem(new WatchUi.MenuItem(rs[i]["name"], n + (n == 1 ? " exercise" : " exercises"), i, null));
+    }
+    if (mine.size() == 0) {
+        menu.addItem(new WatchUi.MenuItem("No routines here", "Make one in the phone app", :none, null));
+    }
+    menu.addItem(new WatchUi.MenuItem("Switch to " + Session.gymName(Session.otherGym(gym)), "Other gym's routines", :switchGym, null));
+    WatchUi.pushView(menu, new HomeMenuDelegate(view), WatchUi.SLIDE_UP);
 }
 
 class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
@@ -440,6 +451,9 @@ class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :join) {
             s.adopt(s.remoteActive());
             openWorkout();
+        } else if (id == :switchGym) {
+            s.pickGym(Session.otherGym(s.curGym()));
+            openStartMenu(_view);
         } else if (id == :refresh) {
             _view.refresh();
         } else if (id == :unpair) {

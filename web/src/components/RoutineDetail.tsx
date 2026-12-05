@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { fmtKg, shortDate, volume, workoutFromRoutine } from '../lib/data';
+import { fmtKg, setSharedFor, shortDate, volume, workoutFromRoutine } from '../lib/data';
+import { gymName, gymOf } from '../lib/gyms';
+import { IconPin } from './icons';
+import { ShareTick } from './shared';
 import { num } from '../lib/stats';
 import { BarChart } from './Charts';
 import { useData } from './dataContext';
@@ -10,7 +13,7 @@ import { routineMenu } from './WorkoutHome';
 type M = 'volume' | 'reps' | 'duration';
 
 export function RoutineDetail({ id }: { id: string }) {
-  const { routines, history, uid, muscleOf, exerciseById, exercises, sides } = useData();
+  const { routines, history, uid, muscleOf, exerciseById, sides, isShared } = useData();
   const nav = useNav();
   const [m, setM] = useState<M>('volume');
   const r = routines?.find((x) => x.id === id);
@@ -27,8 +30,11 @@ export function RoutineDetail({ id }: { id: string }) {
     <>
       <ScreenHeader title="Routine" right={<MoreMenu title={r.name} items={routineMenu(r, uid, nav)} />} />
       <h2 className="feed-title">{r.name}</h2>
+      <span className="gym-label">
+        <IconPin size={15} /> {gymName(gymOf(r))}
+      </span>
       {r.notes && <p className="muted">{r.notes}</p>}
-      <button className="wide" onClick={() => nav.startWorkout(workoutFromRoutine(r, history, exercises, sides))}>
+      <button className="wide" onClick={() => nav.startWorkout(workoutFromRoutine(r, history, sides, isShared))}>
         Start Routine
       </button>
 
@@ -57,6 +63,7 @@ export function RoutineDetail({ id }: { id: string }) {
               <span>{e.name}</span>
             </div>
             {e.note && <p className="muted small">{e.note}</p>}
+            <ShareTick on={isShared(e.exerciseId)} onChange={(on) => setSharedFor(uid, e.exerciseId, on).catch(console.error)} />
             <div className="set-table three head">
               <span>SET</span>
               <span>KG</span>

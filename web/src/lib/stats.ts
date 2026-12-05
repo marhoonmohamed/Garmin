@@ -1,6 +1,6 @@
 import { e1rm, weekStart } from './data';
 import type { Muscle, WSet, Workout } from './types';
-import { gymOf, recKey } from './gyms';
+import { gymOf, recKey, type IsShared } from './gyms';
 import { pairCount } from './sides';
 
 /** Record names exactly as Hevy shows them. */
@@ -74,9 +74,10 @@ const tally = (t: { vol: number; reps: number }, s: WSet) => {
 
 /**
  * Personal records, replayed oldest to newest, plus each exercise's all-time bests.
- * `bodyweight` holds the ids of bodyweight exercises.
+ * `bodyweight` holds the ids of bodyweight exercises. Exercises that aren't shared
+ * between both gyms get their records per gym.
  */
-export function computeRecords(history: Workout[] | null, bodyweight: Set<string> = new Set(), separate: Set<string> = new Set()) {
+export function computeRecords(history: Workout[] | null, bodyweight: Set<string> = new Set(), isShared: IsShared = () => true) {
   const bySet = new Map<string, PR[]>();
   const byWorkout = new Map<string, number>();
   const best = new Map<string, Best>();
@@ -84,7 +85,7 @@ export function computeRecords(history: Workout[] | null, bodyweight: Set<string
     let count = 0;
     const today = new Map<string, { vol: number; reps: number }>();
     const gym = gymOf(w);
-    const key = (id: string) => recKey(id, gym, separate.has(id));
+    const key = (id: string) => recKey(id, gym, isShared(id));
     for (const e of w.exercises) {
       const b = best.get(key(e.exerciseId)) ?? zero();
       best.set(key(e.exerciseId), b);

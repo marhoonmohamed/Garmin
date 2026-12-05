@@ -57,7 +57,7 @@ export interface Workout {
   source: 'web' | 'watch';
   /** Set when the workout was started from a routine. */
   routineId?: string;
-  /** Which gym ('main' / 'salmaniya'); missing = from the name. */
+  /** Which gym ('sitra' / 'salmaniya'); missing = from the name. */
   gym?: string;
   /** Last change (ms), so the phone and watch can tell which copy is newer. */
   updatedAt?: number;
@@ -93,7 +93,7 @@ export interface RExercise {
 export interface Routine {
   id?: string;
   name: string;
-  /** Which gym ('main' / 'salmaniya'); missing = from the name. */
+  /** Which gym ('sitra' / 'salmaniya'); missing = from the name. */
   gym?: string;
   notes: string;
   exercises: RExercise[];
