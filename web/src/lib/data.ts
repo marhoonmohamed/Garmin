@@ -24,7 +24,7 @@ import drawings from './drawings.json';
 const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 import type { Best } from './stats';
-import { applySides, collapse, pairCount } from './sides';
+import { applySides, pairCount, plain } from './sides';
 import { DEFAULT_GYM, gymOf, historyAt, isGym, recKey, routineGyms, startGym, type Gym, type IsShared } from './gyms';
 import { suggestNext } from './suggest';
 
@@ -186,7 +186,7 @@ export const routineFromWorkout = (w: Workout): Routine => ({
     exerciseId: e.exerciseId,
     name: e.name,
     restSeconds: e.restSeconds,
-    sets: collapse(e.sets).map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
+    sets: plain(e.sets).map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
   })),
 });
 
@@ -211,7 +211,7 @@ export function workoutFromRoutine(
     routineId: r.id,
     gym,
     exercises: r.exercises.map((e) => {
-      const prev = collapse(previousSets(historyAt(history, gym, isShared(e.exerciseId)), e.exerciseId));
+      const prev = plain(previousSets(historyAt(history, gym, isShared(e.exerciseId)), e.exerciseId));
       return {
         id: uid4(),
         exerciseId: e.exerciseId,
@@ -310,7 +310,7 @@ export function syncWatchPayload(
     return b ? [b.kg, r(b.orm), r(b.vol), r(b.sess), b.reps, b.sreps, flag] : [0, 0, 0, 0, 0, 0, flag];
   };
   const histAt = (id: string, gym: Gym) => historyAt(history, gym, isShared(id));
-  const prevAt = (id: string, gym: Gym) => collapse(previousSets(histAt(id, gym), id));
+  const prevAt = (id: string, gym: Gym) => plain(previousSets(histAt(id, gym), id));
   // Last time's sets as "80x6,80x6,75x8" (empty kg or reps as ""), one per set (left side for left/right).
   const prevText = (id: string, gym: Gym) =>
     prevAt(id, gym)

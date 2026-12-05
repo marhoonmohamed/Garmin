@@ -473,3 +473,6 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .share-chip .box { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--muted); display: inline-grid; place-items: center; color: transparent; box-sizing: border-box; }
 .share-chip.on .box { background: var(--accent); border-color: var(--accent); color: #fff; }
 .gym-label { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--muted); }
+.side-tag { display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; padding: 2px 5px; border-radius: 6px; font-size: 12px; font-weight: 700; line-height: 1.2; vertical-align: middle; }
+.side-tag.left { background: rgba(47, 140, 255, 0.2); color: #5aa4ff; }
+.side-tag.right { background: rgba(255, 204, 0, 0.18); color: #ffcc00; }

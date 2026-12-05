@@ -9,7 +9,7 @@ import { useData } from './dataContext';
 import { Trophy } from './icons';
 import { useNav } from './nav';
 import { Pills, ScreenHeader } from './ui';
-import { sideLabel } from '../lib/sides';
+import { SideTag } from './shared';
 import { GYMS, gymOf, type Gym } from '../lib/gyms';
 import { setSharedFor, setSidesFor } from '../lib/data';
 
@@ -206,7 +206,7 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
                   return (
                     <div key={s.id} className="set-table">
                       <span className={`kind-text ${s.kind}`}>{s.kind === 'normal' ? n : s.kind[0].toUpperCase()}
-                    {sideLabel(s)}
+                    <SideTag side={s.side} />
                   </span>
                       <span>
                         {fmtKg(s.kg ?? 0)} kg x {s.reps ?? 0}

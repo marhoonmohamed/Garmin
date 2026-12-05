@@ -347,20 +347,25 @@ class Session {
     }
 
     // Every set without a side becomes a Left and a Right with the same numbers.
+    // The sets already alternate: 1st left, 2nd right, 3rd left... (warm-ups have
+    // no side). A last left without its right gets one added.
     private function expandSides(e) {
-        var out = [];
         var sets = e["sets"];
+        var k = 0;
+        var last = null;
         for (var j = 0; j < sets.size(); j++) {
             var x = sets[j];
-            if (x["side"] != null) {
-                out.add(x);
+            if (x["kind"] != null && x["kind"].equals("warmup")) {
+                x["side"] = null;
                 continue;
             }
-            x["side"] = "L";
-            out.add(x);
-            out.add({"id" => newId(8), "kind" => x["kind"], "kg" => x["kg"], "reps" => x["reps"], "rpe" => null, "done" => false, "side" => "R"});
+            x["side"] = k % 2 == 0 ? "L" : "R";
+            last = x;
+            k += 1;
         }
-        e["sets"] = out;
+        if (k % 2 == 1 && last != null) {
+            sets.add({"id" => newId(8), "kind" => last["kind"], "kg" => last["kg"], "reps" => last["reps"], "rpe" => null, "done" => false, "side" => "R"});
+        }
         e["sides"] = true;
     }
 
@@ -427,10 +432,9 @@ class Session {
             expandSides(e);
         }
         var sets = e["sets"];
-        var ix = pairIndexes(sets);
         for (var j = 0; j < sets.size(); j++) {
             if (sets[j]["done"] != true) {
-                var n = newSetFor(id, ix[j], sets[j]["kind"]);
+                var n = newSetFor(id, j, sets[j]["kind"]);
                 sets[j]["kg"] = n["kg"];
                 sets[j]["reps"] = n["reps"];
             }
@@ -445,7 +449,8 @@ class Session {
             return;
         }
         var sets = [];
-        for (var j = 0; j < 3; j++) {
+        var count = sidesOn(id) ? 4 : 3; // left/right: 2 pairs
+        for (var j = 0; j < count; j++) {
             sets.add(newSetFor(id, j, "normal"));
         }
         var rest = curEx() == null ? 90 : curEx()["restSeconds"];
@@ -1183,9 +1188,6 @@ class Session {
             var cs = [];
             for (var j = 0; j < e["sets"].size(); j++) {
                 var x = e["sets"][j];
-                if (isSide(x, "R")) {
-                    continue; // routines keep one set per left/right pair
-                }
                 sets.add({"kind" => x["kind"], "kg" => x["kg"], "reps" => x["reps"]});
                 cs.add({"k" => x["kind"], "w" => x["kg"], "r" => x["reps"]});
             }
@@ -1239,10 +1241,8 @@ class Session {
             var sessReps = 0.0;
             for (var j = 0; j < e["sets"].size(); j++) {
                 var x = e["sets"][j];
-                // "Last time" keeps one entry per set (the left one for left/right pairs).
-                if (!isSide(x, "R")) {
-                    txt += (txt.length() > 0 ? "," : "") + (x["kg"] == null ? "" : fmtKg(x["kg"])) + "x" + (x["reps"] == null ? "" : x["reps"]);
-                }
+                // "Last time": one entry per set, in order (left/right sets alternate).
+                txt += (txt.length() > 0 ? "," : "") + (x["kg"] == null ? "" : fmtKg(x["kg"])) + "x" + (x["reps"] == null ? "" : x["reps"]);
                 if (x["reps"] != null && x["reps"] > 0 && !x["kind"].equals("warmup")) {
                     var kg = x["kg"] == null ? 0.0 : x["kg"].toFloat();
                     if (kg > 0) {

@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { sidesByPosition } from '../lib/sides';
 import { fmtKg, setSharedFor, shortDate, volume, workoutFromRoutine } from '../lib/data';
 import { gymName, routineGymLabel } from '../lib/gyms';
 import { IconPin } from './icons';
-import { ShareTick } from './shared';
+import { ShareTick, SideTag } from './shared';
 import { num } from '../lib/stats';
 import { BarChart } from './Charts';
 import { useData } from './dataContext';
@@ -72,20 +73,23 @@ export function RoutineDetail({ id }: { id: string }) {
               <span>KG</span>
               <span>REPS</span>
             </div>
-            {e.sets.map((s, i) => {
-              if (s.kind !== 'warmup') n += 1;
-              // Single-side exercises: each set is a left and a right.
-              return (sides.includes(e.exerciseId) ? ['L', 'R'] : ['']).map((side) => (
-                <div key={`${i}${side}`} className="set-table three">
-                  <span className={`kind-text ${s.kind}`}>
-                    {s.kind === 'normal' ? n : s.kind[0].toUpperCase()}
-                    {side}
-                  </span>
-                  <span>{s.kg == null ? '–' : fmtKg(s.kg)}</span>
-                  <span>{s.reps ?? '–'}</span>
-                </div>
-              ));
-            })}
+            {(() => {
+              // Single-side exercises: the sets alternate left, right, left...
+              const sd = sides.includes(e.exerciseId) ? sidesByPosition(e.sets) : [];
+              return e.sets.map((s, i) => {
+                if (s.kind !== 'warmup' && sd[i] !== 'R') n += 1;
+                return (
+                  <div key={i} className="set-table three">
+                    <span className={`kind-text ${s.kind}`}>
+                      {s.kind === 'normal' ? n : s.kind[0].toUpperCase()}
+                      <SideTag side={sd[i]} />
+                    </span>
+                    <span>{s.kg == null ? '–' : fmtKg(s.kg)}</span>
+                    <span>{s.reps ?? '–'}</span>
+                  </div>
+                );
+              });
+            })()}
           </section>
         );
       })}

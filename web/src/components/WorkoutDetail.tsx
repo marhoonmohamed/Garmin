@@ -5,7 +5,7 @@ import { Trophy } from './icons';
 import { useNav } from './nav';
 import { Avatar, ExThumb, MoreMenu, ScreenHeader } from './ui';
 import { StatLine, workoutMenu } from './WorkoutCard';
-import { sideLabel } from '../lib/sides';
+import { SideTag } from './shared';
 import { gymName, gymOf } from '../lib/gyms';
 
 export function WorkoutDetail({ id }: { id: string }) {
@@ -76,7 +76,7 @@ export function WorkoutDetail({ id }: { id: string }) {
               return (
                 <div key={s.id} className="set-table">
                   <span className={`kind-text ${s.kind}`}>{s.kind === 'normal' ? n : s.kind[0].toUpperCase()}
-                    {sideLabel(s)}
+                    <SideTag side={s.side} />
                   </span>
                   <span>
                     {fmtKg(s.kg ?? 0)} kg x {s.reps ?? 0}

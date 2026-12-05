@@ -636,8 +636,19 @@ class WorkoutView extends WatchUi.View {
         if (side != null) {
             var isLeft = side.equals("L");
             dc.setColor(isLeft ? C.BLUE : C.GOLD, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(w * 0.41, h * 0.283, w * 0.18, h * 0.045, h * 0.0225);
-            text(dc, w / 2, h * 0.305, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, isLeft ? "LEFT" : "RIGHT");
+            dc.fillRoundedRectangle(w * 0.38, h * 0.283, w * 0.24, h * 0.045, h * 0.0225);
+            // Arrow pointing to the side, then the word
+            var ay = h * 0.305;
+            var ah = h * 0.014;
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            if (isLeft) {
+                var ax = w * 0.405;
+                dc.fillPolygon([[ax, ay], [ax + ah * 1.4, ay - ah], [ax + ah * 1.4, ay + ah]]);
+            } else {
+                var ax = w * 0.595;
+                dc.fillPolygon([[ax, ay], [ax - ah * 1.4, ay - ah], [ax - ah * 1.4, ay + ah]]);
+            }
+            text(dc, isLeft ? w * 0.515 : w * 0.485, ay, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, isLeft ? "LEFT" : "RIGHT");
         }
         var reps = set["reps"];
         drawBox(dc, w * 0.1, h * 0.335, w * 0.46, h * 0.525, fmtKg(set["kg"]), kgSel, done);
@@ -652,7 +663,7 @@ class WorkoutView extends WatchUi.View {
         }
 
         // Previous
-        var p = s.previousFor(e["exerciseId"], s.pairOf(s.si));
+        var p = s.previousFor(e["exerciseId"], s.si);
         var prevTxt = p == null ? "No previous" : "Previous: " + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
         drawFit(dc, w / 2, h * 0.66, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
 

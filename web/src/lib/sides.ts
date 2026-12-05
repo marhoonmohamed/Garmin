@@ -1,5 +1,6 @@
-// Exercises done one side at a time (e.g. single-arm rows): each set is logged as a
-// Left then a Right. "Sets" always means pairs, so 2 sets = 2 left + 2 right.
+// Exercises done one side at a time (e.g. single-arm rows). The sets alternate:
+// 1st set left, 2nd right, 3rd left... (warm-ups have no side). A Left + Right
+// pair counts as one set.
 import type { WExercise, WSet, Workout } from './types';
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -40,31 +41,39 @@ export function pairsOf(sets: WSet[]): Pair[] {
 /** Number of sets, counting a Left + Right pair once. */
 export const pairCount = (sets: WSet[]) => pairsOf(sets).length;
 
-/** One set per pair (the left one), without sides: for routines. */
-export const collapse = (sets: WSet[]): WSet[] =>
-  pairsOf(sets).map((p) => {
-    const { side: _side, ...rest } = (p.L ?? p.R)!;
-    return rest;
+/** Sets without their side labels (routines don't store sides). */
+export const plain = <T extends { side?: 'L' | 'R' }>(sets: T[]): T[] =>
+  sets.map((x) => {
+    const { side: _side, ...rest } = x;
+    return rest as T;
   });
 
-/** Every set without a side becomes a Left and a Right with the same numbers. */
-export const expand = (sets: WSet[]): WSet[] =>
-  sets.flatMap((s) => (s.side ? [s] : [{ ...s, side: 'L' as const }, { ...s, id: rid(), side: 'R' as const, prs: undefined, done: false }]));
-
-/** For each set, last time's matching set: same pair number, same side when there is one. */
-export function prevMatches(sets: WSet[], prev: WSet[]) {
-  const pp = pairsOf(prev);
-  const ix = pairIndex(sets);
-  return sets.map((s, j) => {
-    const p = pp[ix[j]];
-    if (!p) return undefined;
-    return s.side === 'R' ? (p.R ?? p.L) : (p.L ?? p.R);
-  });
+/** Side of each set by position: L, R, L, R… (warm-ups have none). */
+export function sidesByPosition(sets: { kind: string }[]): ('L' | 'R' | undefined)[] {
+  let k = 0;
+  return sets.map((x) => (x.kind === 'warmup' ? undefined : k++ % 2 === 0 ? 'L' : 'R'));
 }
 
-/** Turns an exercise into left/right sets, or back into plain sets. */
+/** Labels the sets L, R, L, R… in order; a last Left without its Right gets one. */
+export function labelSides(sets: WSet[]): WSet[] {
+  const by = sidesByPosition(sets);
+  const out: WSet[] = sets.map((x, j) => {
+    const { side: _side, ...rest } = x;
+    return by[j] ? { ...rest, side: by[j] } : rest;
+  });
+  if (by.filter(Boolean).length % 2 === 1) {
+    const last = out.filter((x) => x.side).at(-1)!;
+    out.push({ ...last, id: rid(), side: 'R', done: false, prs: undefined });
+  }
+  return out;
+}
+
+/** For each set, last time's set in the same position. */
+export const prevMatches = (sets: WSet[], prev: WSet[]) => sets.map((_, j) => prev[j]);
+
+/** Marks an exercise's sets left/right (in order), or back to plain sets. */
 export const withSides = (e: WExercise, on: boolean): WExercise =>
-  on ? { ...e, sides: true, sets: expand(e.sets) } : { ...e, sides: undefined, sets: collapse(e.sets) };
+  on ? { ...e, sides: true, sets: labelSides(e.sets) } : { ...e, sides: undefined, sets: plain(e.sets) };
 
 /** Applies your left/right choices to a workout that's about to start. */
 export const applySides = (w: Workout, sides: Set<string>): Workout => ({

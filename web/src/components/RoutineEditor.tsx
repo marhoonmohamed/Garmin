@@ -5,7 +5,8 @@ import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { IconSwap, IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
-import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, ShareTick, restLabel } from './shared';
+import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, ShareTick, SideTag, restLabel } from './shared';
+import { sidesByPosition } from '../lib/sides';
 import { ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
 
@@ -115,18 +116,18 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
             </div>
             {(() => {
               let n = 0;
-              const single = sides.includes(ex.exerciseId);
-              return ex.sets.flatMap((s, j) => {
-                if (s.kind !== 'warmup') n += 1;
+              // Single-side exercises: the sets alternate left, right, left...
+              const sd = sides.includes(ex.exerciseId) ? sidesByPosition(ex.sets) : [];
+              return ex.sets.map((s, j) => {
+                if (s.kind !== 'warmup' && sd[j] !== 'R') n += 1;
                 const label = KIND_LABEL[s.kind] || n;
-                // Single-side exercises show each set as a left and a right row (same numbers).
-                return (single ? ['L', 'R'] : ['']).map((side) => (
-                  <div key={`${j}${side}`} className="plan-grid">
+                return (
+                  <div key={j} className="plan-grid">
                     <button
                       className={`kind ${s.kind}`}
                       onClick={() =>
                         setSetMenu({
-                          title: `Set ${label}${side}`,
+                          title: `Set ${label}${sd[j] ?? ''}`,
                           kind: s.kind,
                           pick: (k) => setSet(ex.id, j, { kind: k }),
                           remove: () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((_, i2) => i2 !== j) })),
@@ -134,16 +135,22 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
                       }
                     >
                       {label}
-                      {side}
+                      <SideTag side={sd[j]} />
                     </button>
                     <NumInput value={s.kg} placeholder="-" decimal onChange={(v) => setSet(ex.id, j, { kg: v })} />
                     <NumInput value={s.reps} placeholder="-" onChange={(v) => setSet(ex.id, j, { reps: v })} />
                   </div>
-                ));
+                );
               });
             })()}
             <div className="row">
-              <button className="ghost-btn" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: [...x.sets, { ...(x.sets.at(-1) ?? { kg: null, reps: null }), kind: 'normal' }] }))}>
+              <button className="ghost-btn" onClick={() =>
+                  setEx(ex.id, (x) => {
+                    const add = { ...(x.sets.at(-1) ?? { kg: null, reps: null }), kind: 'normal' as const };
+                    // Single side: add a left and a right.
+                    return { ...x, sets: [...x.sets, ...(sides.includes(x.exerciseId) ? [add, { ...add }] : [add])] };
+                  })
+                }>
                 <IconPlus size={18} /> Add Set
               </button>
             </div>

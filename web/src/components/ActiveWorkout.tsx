@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, setSharedFor, setSidesFor, uid4, volume } from '../lib/data';
 import { liveRecords, num } from '../lib/stats';
 import { suggestNext, suggestText } from '../lib/suggest';
-import { collapse, expand, prevMatches, sideLabel, withSides } from '../lib/sides';
+import { plain, prevMatches, sideLabel, withSides } from '../lib/sides';
 import { GYMS, gymName, gymOf, historyAt, type Gym } from '../lib/gyms';
 import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
@@ -12,7 +12,7 @@ import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
 import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPin, IconPlus, IconSearch, IconSwap, IconTrash, IconUp } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
-import { DEFAULT_REST, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
+import { DEFAULT_REST, SideTag, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
 
@@ -92,7 +92,7 @@ export function ActiveWorkout({
     update({ ...w, exercises: list });
   };
   const fromLibrary = (ex: Exercise): WExercise => {
-    const prev = collapse(previousSets(historyAt(history, gymOf(w), isShared(ex.id)), ex.id));
+    const prev = plain(previousSets(historyAt(history, gymOf(w), isShared(ex.id)), ex.id));
     const sets = prev.length ? prev.map((p) => ({ ...newSet(p), kind: p.kind })) : [newSet()];
     const e: WExercise = { id: uid4(), exerciseId: ex.id, name: ex.name, note: '', restSeconds: 0, sets };
     return sides.includes(ex.id) ? withSides(e, true) : e;
@@ -262,7 +262,14 @@ export function ActiveWorkout({
                       })
                     }
                   >
-                    {s.done && s.prs?.length ? '🏆' : label}
+                    {s.done && s.prs?.length ? (
+                      '🏆'
+                    ) : (
+                      <>
+                        {KIND_LABEL[s.kind] || n}
+                        <SideTag side={s.side} />
+                      </>
+                    )}
                   </button>
                   <button className="prev" disabled={!p} onClick={() => p && setSet(ex.id, s.id, { kg: p.kg, reps: p.reps })}>
                     {p ? `${fmtKg(p.kg ?? 0)}kg x ${p.reps ?? 0}` : '–'}
@@ -327,7 +334,7 @@ export function ActiveWorkout({
                     const last = x.sets.at(-1);
                     const add = newSet(last);
                     // Left/right: add a whole pair.
-                    return { ...x, sets: [...x.sets, ...(x.sides ? expand([{ ...add, side: undefined }]) : [add])] };
+                    return { ...x, sets: [...x.sets, ...(x.sides ? [{ ...add, side: 'L' as const }, { ...newSet(last), side: 'R' as const }] : [add])] };
                   })
                 }
               >

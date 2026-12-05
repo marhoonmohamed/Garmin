@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { doneSets, saveRoutine, uid4, volume } from '../lib/data';
 import { celebrate } from '../lib/feedback';
 import { num, prLabel, shortDuration, weekStreak } from '../lib/stats';
-import { collapse, pairCount } from '../lib/sides';
+import { pairCount, plain } from '../lib/sides';
 import type { Routine, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { IconBack, IconCalendar, IconList, IconTrash, Trophy } from './icons';
@@ -107,7 +107,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 /** Describes how the finished workout differs from its routine, or null if it matches. */
 export function routineChanges(r: Routine, w: Workout): string | null {
   // Left/right pairs count as one set, like in the routine.
-  const done = w.exercises.map((e) => ({ ...e, sets: collapse(e.sets.filter((s) => s.done)) })).filter((e) => e.sets.length);
+  const done = w.exercises.map((e) => ({ ...e, sets: plain(e.sets.filter((s) => s.done)) })).filter((e) => e.sets.length);
   const inRoutine = new Set(r.exercises.map((e) => e.exerciseId));
   const inWorkout = new Set(done.map((e) => e.exerciseId));
   const added = [...inWorkout].filter((id) => !inRoutine.has(id)).length;
@@ -144,7 +144,7 @@ export function updateRoutineFrom(uid: string, r: Routine, w: Workout) {
       name: e.name,
       note: r.exercises.find((x) => x.exerciseId === e.exerciseId)?.note,
       restSeconds: e.restSeconds,
-      sets: collapse(e.sets).map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
+      sets: plain(e.sets).map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
     }));
   return saveRoutine(uid, { ...r, exercises });
 }
