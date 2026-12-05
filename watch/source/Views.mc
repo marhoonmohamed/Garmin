@@ -659,10 +659,11 @@ class WorkoutView extends WatchUi.View {
         var bw = x1 - x0;
         var bh = y1 - y0;
         var rad = bh * 0.22;
-        dc.setColor(done ? C.DONE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        // A done set keeps a black box with a green border.
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x0, y0, bw, bh, rad);
-        dc.setPenWidth(3);
-        dc.setColor(selected ? C.BLUE : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(done ? 4 : 3);
+        dc.setColor(done ? C.GREEN : (selected ? C.BLUE : 0x3A3A3C), Graphics.COLOR_TRANSPARENT);
         dc.drawRoundedRectangle(x0, y0, bw, bh, rad);
         dc.setPenWidth(1);
         var r = fitText(dc, cur, bw - 16, [Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE, Graphics.FONT_MEDIUM]);
