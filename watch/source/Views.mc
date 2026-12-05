@@ -708,7 +708,7 @@ class WorkoutView extends WatchUi.View {
             }
             var left = INTRO_MS - (now - _introAt);
             if (left > 0) {
-                drawIntro(dc, e, 1.0 - left.toFloat() / INTRO_MS);
+                drawIntro(dc, e);
                 return;
             }
             app.introShown = e["id"];
@@ -801,8 +801,7 @@ class WorkoutView extends WatchUi.View {
     }
 
     // New exercise: big drawing, name and sets, with < Start > like the set screen.
-    // The Start button fills up over the 3 seconds (progress 0..1).
-    private function drawIntro(dc, e, progress) {
+    private function drawIntro(dc, e) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var s = getApp().session;
@@ -833,17 +832,8 @@ class WorkoutView extends WatchUi.View {
         dc.fillCircle(w * 0.735, by, br);
         drawChevron(dc, w * 0.265, by, br * 0.6, true);
         drawChevron(dc, w * 0.735, by, br * 0.6, false);
-        var px = w * 0.37;
-        var pw = w * 0.26;
-        dc.setColor(0x17467F, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(px, by - br, pw, br * 2, br);
-        var fw = (pw * progress).toNumber();
-        if (fw > 0) {
-            dc.setClip(px.toNumber(), (by - br).toNumber(), fw, (br * 2 + 1).toNumber());
-            dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(px, by - br, pw, br * 2, br);
-            dc.clearClip();
-        }
+        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.37, by - br, w * 0.26, br * 2, br);
         text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Start");
     }
 

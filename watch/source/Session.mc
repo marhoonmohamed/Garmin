@@ -63,8 +63,20 @@ class Session {
 
     // ---- Payload (routines from the web app) -----------------------------------
 
+    // Kept in memory: reading it from storage every time made menus slow.
+    private var _payload = null;
+    private var _lib = null;
+
     function payload() {
-        return Application.Storage.getValue("payload");
+        if (_payload == null) {
+            _payload = Application.Storage.getValue("payload");
+        }
+        return _payload;
+    }
+
+    private function savePayload(p) {
+        _payload = p;
+        Application.Storage.setValue("payload", p);
     }
 
     function routines() {
@@ -81,7 +93,7 @@ class Session {
     function onPayload(code, data) {
         var ok = code == 200 && data instanceof Dictionary;
         if (ok) {
-            Application.Storage.setValue("payload", Fs.decFields(data["fields"]));
+            savePayload(Fs.decFields(data["fields"]));
         }
         if (_payloadCb != null) {
             _payloadCb.invoke(ok);
@@ -99,14 +111,17 @@ class Session {
         if (code == 200 && data instanceof Dictionary) {
             var f = Fs.decFields(data["fields"]);
             if (f["groups"] != null) {
-                Application.Storage.setValue("lib", f["groups"]);
+                _lib = f["groups"];
+                Application.Storage.setValue("lib", _lib);
             }
         }
     }
 
     function lib() {
-        var l = Application.Storage.getValue("lib");
-        return l == null ? {} : l;
+        if (_lib == null) {
+            _lib = Application.Storage.getValue("lib");
+        }
+        return _lib == null ? {} : _lib;
     }
 
     static function split(str, sep) {
@@ -1213,7 +1228,7 @@ class Session {
         }
         if (old != null) {
             old["ex"] = compact;
-            Application.Storage.setValue("payload", p);
+            savePayload(p);
         }
         // Sent together with the workout (see flushOutbox), so it is retried
         // if the phone isn't connected right now.
@@ -1278,7 +1293,7 @@ class Session {
                 }
             }
         }
-        Application.Storage.setValue("payload", p);
+        savePayload(p);
     }
 
     // ---- Inactivity ------------------------------------------------------------
