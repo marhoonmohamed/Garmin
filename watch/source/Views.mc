@@ -318,8 +318,6 @@ class HomeView extends WatchUi.View {
         clear(dc);
         text(dc, w / 2, h * 0.07, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clockText());
         text(dc, w / 2, h * 0.19, Graphics.FONT_MEDIUM, C.BLUE, "Lift");
-        var gym = s.curGym();
-        var n = s.routinesAt(gym).size();
         var line;
         if (s.w != null) {
             line = "Workout in progress\n" + s.w["name"];
@@ -331,10 +329,8 @@ class HomeView extends WatchUi.View {
         if (line != null) {
             text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, line);
         } else {
-            // Ready: routine count and the gym, in the gym's colour.
-            text(dc, w / 2, h * 0.345, Graphics.FONT_SMALL, Graphics.COLOR_WHITE,
-                n == 0 ? "No routines here" : n + (n == 1 ? " routine" : " routines"));
-            drawGymPill(dc, w / 2, h * 0.455, gym, Graphics.FONT_TINY);
+            // Ready: the gym is picked after Start.
+            text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Ready to lift");
         }
         // Sync button
         dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
