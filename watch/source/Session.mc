@@ -21,6 +21,7 @@ class Session {
     private var _pullCb = null;
     private var _payloadCb = null;
     private var _outboxBusy = false;
+    private var _routineWrite = null;
 
     function initialize(api) {
         _api = api;
@@ -915,15 +916,76 @@ class Session {
         return t;
     }
 
+    // Makes the routine match this workout's done sets: saved to Firestore
+    // (only the exercise list changes) and to the watch's own copy, so the
+    // next start already uses it.
+    private function applyRoutineUpdate(keep) {
+        var rid = w["routineId"];
+        if (rid == null) {
+            return;
+        }
+        var rexs = [];
+        var compact = [];
+        var p = payload();
+        var old = null;
+        if (p != null && p["routines"] != null) {
+            for (var i = 0; i < p["routines"].size(); i++) {
+                if (p["routines"][i]["id"].equals(rid)) {
+                    old = p["routines"][i];
+                }
+            }
+        }
+        for (var i = 0; i < keep.size(); i++) {
+            var e = keep[i];
+            var sets = [];
+            var cs = [];
+            for (var j = 0; j < e["sets"].size(); j++) {
+                var x = e["sets"][j];
+                sets.add({"kind" => x["kind"], "kg" => x["kg"], "reps" => x["reps"]});
+                cs.add({"k" => x["kind"], "w" => x["kg"], "r" => x["reps"]});
+            }
+            rexs.add({
+                "id" => newId(10),
+                "exerciseId" => e["exerciseId"],
+                "name" => e["name"],
+                "restSeconds" => e["restSeconds"] == null ? 0 : e["restSeconds"],
+                "sets" => sets
+            });
+            var c = {"e" => e["exerciseId"], "n" => e["name"], "r" => e["restSeconds"], "s" => cs, "b" => null, "p" => "", "a" => ""};
+            if (old != null) {
+                for (var k = 0; k < old["ex"].size(); k++) {
+                    var o = old["ex"][k];
+                    if (o["e"].equals(e["exerciseId"])) {
+                        c["b"] = o["b"];
+                        c["p"] = o["p"];
+                        c["a"] = o["a"];
+                    }
+                }
+            }
+            compact.add(c);
+        }
+        if (old != null) {
+            old["ex"] = compact;
+            Application.Storage.setValue("payload", p);
+        }
+        // Sent together with the workout (see flushOutbox), so it is retried
+        // if the phone isn't connected right now.
+        _routineWrite = {
+            "update" => {
+                "name" => Api.docName(Api.userPath("routines/" + rid)),
+                "fields" => Fs.encFields({"exercises" => rexs, "updatedAt" => nowMs()})
+            },
+            "updateMask" => {"fieldPaths" => ["exercises", "updatedAt"]}
+        };
+    }
+
     // Saves the workout: to Garmin (activity) and to Firestore (history).
     // updateRoutine asks the phone to make the routine match this workout.
     function finish(updateRoutine) {
         if (w == null) {
             return;
         }
-        if (updateRoutine) {
-            w["updateRoutine"] = true;
-        }
+
         var exs = w["exercises"];
         var keep = [];
         for (var i = 0; i < exs.size(); i++) {
@@ -941,6 +1003,10 @@ class Session {
             }
         }
         w["exercises"] = keep;
+        _routineWrite = null;
+        if (updateRoutine && keep.size() > 0) {
+            applyRoutineUpdate(keep);
+        }
         w["endedAt"] = nowMs();
         w["updatedAt"] = w["endedAt"];
         recorder.save();
@@ -949,7 +1015,11 @@ class Session {
             if (outbox == null) {
                 outbox = [];
             }
-            outbox.add({"id" => newId(20), "w" => w});
+            var item = {"id" => newId(20), "w" => w};
+            if (_routineWrite != null) {
+                item["rw"] = _routineWrite;
+            }
+            outbox.add(item);
             Application.Storage.setValue("outbox", outbox);
         } else {
             discardRemote();
@@ -995,6 +1065,9 @@ class Session {
         var writes = [{"update" => {"name" => Api.docName(Api.userPath("workouts/" + item["id"])), "fields" => Fs.encFields(item["w"])}}];
         if (w == null) {
             writes.add({"delete" => Api.docName(Api.userPath("state/active"))});
+        }
+        if (item["rw"] != null) {
+            writes.add(item["rw"]);
         }
         _api.commit(writes, method(:onOutboxSent));
     }
