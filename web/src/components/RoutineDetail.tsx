@@ -10,7 +10,7 @@ import { routineMenu } from './WorkoutHome';
 type M = 'volume' | 'reps' | 'duration';
 
 export function RoutineDetail({ id }: { id: string }) {
-  const { routines, history, uid, muscleOf, exerciseById } = useData();
+  const { routines, history, uid, muscleOf, exerciseById, exercises, sides } = useData();
   const nav = useNav();
   const [m, setM] = useState<M>('volume');
   const r = routines?.find((x) => x.id === id);
@@ -28,7 +28,7 @@ export function RoutineDetail({ id }: { id: string }) {
       <ScreenHeader title="Routine" right={<MoreMenu title={r.name} items={routineMenu(r, uid, nav)} />} />
       <h2 className="feed-title">{r.name}</h2>
       {r.notes && <p className="muted">{r.notes}</p>}
-      <button className="wide" onClick={() => nav.startWorkout(workoutFromRoutine(r, history))}>
+      <button className="wide" onClick={() => nav.startWorkout(workoutFromRoutine(r, history, exercises, sides))}>
         Start Routine
       </button>
 

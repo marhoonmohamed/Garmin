@@ -135,3 +135,14 @@ export const IconChevron = (p: P) => (
   </Svg>
 );
 export const Trophy = () => <span className="trophy">🏆</span>;
+export const IconSwap = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8" />
+  </Svg>
+);
+export const IconPin = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z" />
+    <circle cx="12" cy="10" r="2.3" />
+  </Svg>
+);

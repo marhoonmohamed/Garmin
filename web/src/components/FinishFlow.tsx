@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { doneSets, saveRoutine, uid4, volume } from '../lib/data';
 import { celebrate } from '../lib/feedback';
 import { num, prLabel, shortDuration, weekStreak } from '../lib/stats';
+import { collapse, pairCount } from '../lib/sides';
 import type { Routine, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { IconBack, IconCalendar, IconList, IconTrash, Trophy } from './icons';
@@ -105,7 +106,8 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** Describes how the finished workout differs from its routine, or null if it matches. */
 export function routineChanges(r: Routine, w: Workout): string | null {
-  const done = w.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) })).filter((e) => e.sets.length);
+  // Left/right pairs count as one set, like in the routine.
+  const done = w.exercises.map((e) => ({ ...e, sets: collapse(e.sets.filter((s) => s.done)) })).filter((e) => e.sets.length);
   const inRoutine = new Set(r.exercises.map((e) => e.exerciseId));
   const inWorkout = new Set(done.map((e) => e.exerciseId));
   const added = [...inWorkout].filter((id) => !inRoutine.has(id)).length;
@@ -142,7 +144,7 @@ export function updateRoutineFrom(uid: string, r: Routine, w: Workout) {
       name: e.name,
       note: r.exercises.find((x) => x.exerciseId === e.exerciseId)?.note,
       restSeconds: e.restSeconds,
-      sets: e.sets.map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
+      sets: collapse(e.sets).map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
     }));
   return saveRoutine(uid, { ...r, exercises });
 }
@@ -204,7 +206,8 @@ export function Celebration({ w, onDone }: { w: Workout; onDone: () => void }) {
           .slice(0, 6)
           .map((e) => (
             <li key={e.id}>
-              {e.sets.filter((s) => s.done).length} × {e.name}
+              {pairCount(e.sets.filter((s) => s.done))} × {e.name}
+              {e.sides ? ' (each side)' : ''}
             </li>
           ))}
       </ul>

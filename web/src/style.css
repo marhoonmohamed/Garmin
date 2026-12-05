@@ -460,3 +460,8 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .week-list b { font-weight: 600; margin-left: 2px; }
 .week-map p { margin: 0; text-align: center; }
 .ask-btn.green { background: #34c759; color: #000; }
+.sides-note { margin: 6px 0 0; font-size: 13px; color: #7aa7ff; }
+.gym-chip { align-self: flex-start; position: relative; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border-radius: 14px; padding: 12px 14px; }
+.switch-row input { width: 22px; height: 22px; accent-color: var(--accent); flex-shrink: 0; }
+.gym-switch { display: flex; flex-direction: column; gap: 6px; }

@@ -6,6 +6,7 @@ import { IconCopy, IconTrash, Trophy } from './icons';
 import { useNav } from './nav';
 import { Avatar, ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
+import { pairCount } from '../lib/sides';
 
 /** Feed card: who/when, title, Time · Volume · Records, first 3 exercises. */
 export function WorkoutCard({ w }: { w: Workout }) {
@@ -38,7 +39,8 @@ export function WorkoutCard({ w }: { w: Workout }) {
           <div key={e.id} className="feed-ex-row">
             <ExThumb id={e.exerciseId} muscle={muscleOf.get(e.exerciseId)} />
             <span>
-              {e.sets.length} set{e.sets.length === 1 ? '' : 's'} {e.name}
+              {pairCount(e.sets)} set{pairCount(e.sets) === 1 ? '' : 's'}
+              {e.sides ? ' each side' : ''} {e.name}
             </span>
           </div>
         ))}

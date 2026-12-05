@@ -599,6 +599,14 @@ class WorkoutView extends WatchUi.View {
         var done = set["done"] == true;
         text(dc, w * 0.28, h * 0.305, Graphics.FONT_XTINY, kgSel ? C.BLUE : Graphics.COLOR_WHITE, "Kg");
         text(dc, w * 0.72, h * 0.305, Graphics.FONT_XTINY, kgSel ? Graphics.COLOR_WHITE : C.BLUE, "Reps");
+        // Left / right exercises: which side this set is
+        var side = s.curSide();
+        if (side != null) {
+            var isLeft = side.equals("L");
+            dc.setColor(isLeft ? C.BLUE : C.GOLD, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(w * 0.41, h * 0.283, w * 0.18, h * 0.045, h * 0.0225);
+            text(dc, w / 2, h * 0.305, Graphics.FONT_XTINY, Graphics.COLOR_BLACK, isLeft ? "LEFT" : "RIGHT");
+        }
         var reps = set["reps"];
         drawBox(dc, w * 0.1, h * 0.335, w * 0.46, h * 0.525, fmtKg(set["kg"]), kgSel, done);
         drawBox(dc, w * 0.54, h * 0.335, w * 0.9, h * 0.525, reps == null ? "--" : reps.toString(), !kgSel, done);
@@ -612,7 +620,7 @@ class WorkoutView extends WatchUi.View {
         }
 
         // Previous
-        var p = s.previousFor(e["exerciseId"], s.si);
+        var p = s.previousFor(e["exerciseId"], s.pairOf(s.si));
         var prevTxt = p == null ? "No previous" : "Previous: " + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
         drawFit(dc, w / 2, h * 0.66, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
 
@@ -648,12 +656,15 @@ class WorkoutView extends WatchUi.View {
             dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
         }
         drawFit(dc, w / 2, h * 0.55, e["name"], w * 0.8, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
-        var n = e["sets"].size();
+        var n = Session.pairCount(e["sets"]);
+        var two = e["sides"] == true;
         text(dc, w / 2, h * 0.615, Graphics.FONT_XTINY, C.GRAY,
-            "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets"));
+            "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets") + (two ? " each side" : ""));
         // Next-weight hint from the phone ("Try 68 kg x 8" / "Go up: 34 kg x 8").
         var tip = s.tipFor(e["exerciseId"]);
-        if (tip != null) {
+        if (two) {
+            text(dc, w / 2, h * 0.675, Graphics.FONT_XTINY, C.BLUE, "Start with your left");
+        } else if (tip != null) {
             text(dc, w / 2, h * 0.675, Graphics.FONT_XTINY, tip.find("Go up") != null ? C.GREEN : C.BLUE, tip);
         }
         var by = h * 0.80;
@@ -883,12 +894,25 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
         }
         var restFor = s.curEx() == null ? 0 : s.curEx()["restSeconds"];
         var wasDone = s.curSet() != null && s.curSet()["done"] == true;
+        // Left side done: go straight to the right side; rest comes after it.
+        var leftFirst = false;
+        var e0 = s.curEx();
+        if (!wasDone && e0 != null && Session.isSide(s.curSet(), "L") && s.si + 1 < e0["sets"].size()) {
+            var nx = e0["sets"][s.si + 1];
+            leftFirst = Session.isSide(nx, "R") && nx["done"] != true;
+        }
         var prs = s.completeSet();
         if (!wasDone && s.allDone()) {
             // That was the last set: offer to finish right away.
             vibrate(prs.size() > 0 ? 600 : 200, prs.size() > 0 ? 2 : 1);
             WatchUi.requestUpdate();
             openConfirm(:finish, false);
+            return true;
+        }
+        if (!wasDone && leftFirst) {
+            getApp().selected = :kg;
+            vibrate(prs.size() > 0 ? 600 : 80, prs.size() > 0 ? 2 : 1);
+            WatchUi.requestUpdate();
             return true;
         }
         if (!wasDone) {
@@ -1032,7 +1056,7 @@ function openOverview(replace) {
                 d += 1;
             }
         }
-        menu.addItem(new ExItem(i, exs[i]["name"], d + "/" + sets.size() + " sets", s.drawingFor(exs[i]["exerciseId"]), i == s.ei));
+        menu.addItem(new ExItem(i, exs[i]["name"], setsText(sets), s.drawingFor(exs[i]["exerciseId"]), i == s.ei));
     }
     menu.addItem(new TextItem(:head, "Actions", null));
     menu.addItem(new TextItem(:addEx, "Add Exercise", C.BLUE));
@@ -1132,7 +1156,7 @@ class ExerciseView extends WatchUi.View {
                 d += 1;
             }
         }
-        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, C.GRAY, d + "/" + sets.size() + " sets done");
+        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, C.GRAY, setsText(sets) + " done");
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.18, h * 0.56, w * 0.64, h * 0.11, h * 0.055);
         text(dc, w / 2, h * 0.615, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "Go to exercise");
@@ -1578,4 +1602,19 @@ class IdleDelegate extends WatchUi.Menu2InputDelegate {
         getApp().session.stillHere();
         closeIdlePrompt();
     }
+}
+
+// "2/3 sets" counting a left + right pair as one set ("each side" for those).
+function setsText(sets) {
+    var done = [];
+    var two = false;
+    for (var j = 0; j < sets.size(); j++) {
+        if (sets[j]["side"] != null) {
+            two = true;
+        }
+        if (sets[j]["done"] == true) {
+            done.add(sets[j]);
+        }
+    }
+    return Session.pairCount(done) + "/" + Session.pairCount(sets) + " sets" + (two ? " each side" : "");
 }

@@ -1,5 +1,7 @@
 import { e1rm, weekStart } from './data';
 import type { Muscle, WSet, Workout } from './types';
+import { gymOf, recKey } from './gyms';
+import { pairCount } from './sides';
 
 /** Record names exactly as Hevy shows them. */
 export type PR =
@@ -74,16 +76,18 @@ const tally = (t: { vol: number; reps: number }, s: WSet) => {
  * Personal records, replayed oldest to newest, plus each exercise's all-time bests.
  * `bodyweight` holds the ids of bodyweight exercises.
  */
-export function computeRecords(history: Workout[] | null, bodyweight: Set<string> = new Set()) {
+export function computeRecords(history: Workout[] | null, bodyweight: Set<string> = new Set(), separate: Set<string> = new Set()) {
   const bySet = new Map<string, PR[]>();
   const byWorkout = new Map<string, number>();
   const best = new Map<string, Best>();
   for (const w of [...(history ?? [])].sort((a, b) => a.startedAt - b.startedAt)) {
     let count = 0;
     const today = new Map<string, { vol: number; reps: number }>();
+    const gym = gymOf(w);
+    const key = (id: string) => recKey(id, gym, separate.has(id));
     for (const e of w.exercises) {
-      const b = best.get(e.exerciseId) ?? zero();
-      best.set(e.exerciseId, b);
+      const b = best.get(key(e.exerciseId)) ?? zero();
+      best.set(key(e.exerciseId), b);
       const t = today.get(e.exerciseId) ?? { vol: 0, reps: 0 };
       today.set(e.exerciseId, t);
       for (const s of e.sets) {
@@ -98,7 +102,7 @@ export function computeRecords(history: Workout[] | null, bodyweight: Set<string
       }
     }
     for (const [id, t] of today) {
-      const b = best.get(id)!;
+      const b = best.get(key(id))!;
       b.sess = Math.max(b.sess, t.vol);
       b.sreps = Math.max(b.sreps, t.reps);
     }
@@ -169,7 +173,7 @@ export function muscleSplit(workouts: Workout[], muscleOf: Map<string, Muscle>) 
   let total = 0;
   for (const w of workouts)
     for (const e of w.exercises) {
-      const k = e.sets.filter((s) => s.kind !== 'warmup').length;
+      const k = pairCount(e.sets.filter((s) => s.kind !== 'warmup'));
       const g = muscleGroup(muscleOf.get(e.exerciseId));
       n.set(g, (n.get(g) ?? 0) + k);
       total += k;

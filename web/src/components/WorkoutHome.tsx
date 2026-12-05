@@ -29,7 +29,7 @@ export function routineMenu(r: Routine, uid: string, nav: ReturnType<typeof useN
 }
 
 export function WorkoutHome() {
-  const { routines, history, uid } = useData();
+  const { routines, history, uid, exercises, sides } = useData();
   const nav = useNav();
   const [open, setOpen] = useState(true);
   return (
@@ -69,7 +69,7 @@ export function WorkoutHome() {
               className="wide"
               onClick={(e) => {
                 e.stopPropagation();
-                nav.startWorkout(workoutFromRoutine(r, history));
+                nav.startWorkout(workoutFromRoutine(r, history, exercises, sides));
               }}
             >
               Start Routine
