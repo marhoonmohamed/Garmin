@@ -22,6 +22,7 @@ import drawings from './drawings.json';
 const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 import type { Best } from './stats';
+import { suggestNext } from './suggest';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
 
@@ -247,6 +248,12 @@ export function syncWatchPayload(uid: string, routines: Routine[], history: Work
     previousSets(history, id)
       .map((s) => `${s.kg ?? ''}x${s.reps ?? ''}`)
       .join(',');
+  const eqOf = new Map(exercises.map((x) => [x.id, x.equipment]));
+  // Next-weight hint shown on the watch before each exercise.
+  const tipText = (id: string) => {
+    const t = suggestNext(history, id, eqOf.get(id));
+    return t ? `${t.up ? 'Go up: ' : 'Try '}${Math.round(t.kg * 10) / 10} kg x ${t.reps}` : '';
+  };
   const ids = new Set<string>();
   const payload = {
     routines: routines.map((r) => ({
@@ -263,6 +270,7 @@ export function syncWatchPayload(uid: string, routines: Routine[], history: Work
           b: best(e.exerciseId),
           p: prevText(e.exerciseId),
           a: alternativesFor(e.exerciseId, exercises, 6).map((x) => x.id).join(','),
+          t: tipText(e.exerciseId),
         };
       }),
     })),

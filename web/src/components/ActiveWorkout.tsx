@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, uid4, volume } from '../lib/data';
 import { liveRecords, num } from '../lib/stats';
+import { suggestNext, suggestText } from '../lib/suggest';
 import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
@@ -148,6 +149,7 @@ export function ActiveWorkout({
       {w.exercises.map((ex, i) => {
         const prev = previousSets(history, ex.exerciseId);
         const lib = exerciseById.get(ex.exerciseId);
+        const tip = suggestNext(history, ex.exerciseId, lib?.equipment);
         let n = 0;
         return (
           <section key={ex.id} className="ex-block">
@@ -182,6 +184,23 @@ export function ActiveWorkout({
                 <IconNote size={16} /> Note
               </button>
             </div>
+            {tip && ex.sets.some((s) => !s.done) && (
+              <button
+                className={`tip ${tip.up ? 'up' : ''}`}
+                onClick={() =>
+                  // Fill the unticked sets at last time's top weight (lighter back-off sets stay as they are).
+                  setEx(ex.id, (x) => ({
+                    ...x,
+                    sets: x.sets.map((y) =>
+                      y.done || y.kind === 'warmup' || (y.kg != null && Math.abs(y.kg - tip.from) > 0.01) ? y : { ...y, kg: tip.kg, reps: tip.reps },
+                    ),
+                  }))
+                }
+              >
+                {tip.up ? 'Go up: ' : 'Try '}
+                <b>{suggestText(tip)}</b> <span className="muted">· tap to fill</span>
+              </button>
+            )}
             {(notesOpen[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add a note" value={ex.note} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
             )}

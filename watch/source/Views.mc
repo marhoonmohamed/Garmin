@@ -646,11 +646,16 @@ class WorkoutView extends WatchUi.View {
         if (bmp != null) {
             dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
         }
-        drawFit(dc, w / 2, h * 0.58, e["name"], w * 0.8, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.55, e["name"], w * 0.8, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         var n = e["sets"].size();
-        text(dc, w / 2, h * 0.65, Graphics.FONT_XTINY, C.GRAY,
+        text(dc, w / 2, h * 0.615, Graphics.FONT_XTINY, C.GRAY,
             "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets"));
-        var by = h * 0.78;
+        // Next-weight hint from the phone ("Try 68 kg x 8" / "Go up: 34 kg x 8").
+        var tip = s.tipFor(e["exerciseId"]);
+        if (tip != null) {
+            text(dc, w / 2, h * 0.675, Graphics.FONT_XTINY, tip.find("Go up") != null ? C.GREEN : C.BLUE, tip);
+        }
+        var by = h * 0.80;
         var br = w * 0.075;
         dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(w * 0.265, by, br);
@@ -1345,11 +1350,19 @@ class RestView extends WatchUi.View {
             drawFit(dc, w / 2, h * 0.6, "Next: " + e["name"], w * 0.78, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
             text(dc, w / 2, h * 0.665, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, fmtKg(set["kg"]) + " kg x " + (set["reps"] == null ? "--" : set["reps"]));
         }
+        // Buttons: -15 s, Skip, +15 s
+        var by = h * 0.8;
+        var br = w * 0.075;
         if (app.restTotal > 0) {
-            text(dc, w * 0.2, h * 0.82, Graphics.FONT_SMALL, C.GRAY, "-15");
-            text(dc, w * 0.8, h * 0.82, Graphics.FONT_SMALL, C.GRAY, "+15");
+            dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(w * 0.24, by, br);
+            dc.fillCircle(w * 0.76, by, br);
+            text(dc, w * 0.24, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "-15");
+            text(dc, w * 0.76, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "+15");
         }
-        text(dc, w / 2, h * 0.82, Graphics.FONT_SMALL, C.BLUE, "Skip");
+        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.35, by - br, w * 0.3, br * 2, br);
+        text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Skip");
     }
 }
 

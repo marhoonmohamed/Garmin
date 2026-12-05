@@ -13,6 +13,7 @@ class LiftLogApp extends Application.AppBase {
     var introShown = null;  // exercise whose picture screen was already shown
 
     // Rest timer
+    private var _warned = false;
     var restTotal = 0;      // seconds; 0 = count up
     var restPrs = null;
     private var _restStart = 0;
@@ -55,6 +56,7 @@ class LiftLogApp extends Application.AppBase {
         restPrs = prs;
         _restStart = Time.now().value();
         _restEnd = _restStart + restTotal;
+        _warned = restTotal <= 15;
     }
 
     function stopRest() {
@@ -65,6 +67,9 @@ class LiftLogApp extends Application.AppBase {
 
     function addRest(sec) {
         _restEnd += sec;
+        if (_restEnd - Time.now().value() > 10) {
+            _warned = false;
+        }
         if (_restEnd - Time.now().value() > restTotal) {
             restTotal = _restEnd - Time.now().value();
         }
@@ -84,6 +89,11 @@ class LiftLogApp extends Application.AppBase {
 
     function onTick() as Void {
         _ticks += 1;
+        // A short buzz 10 seconds before the rest ends, so you can get set.
+        if (screen == :rest && restTotal > 0 && !_warned && _restEnd - Time.now().value() <= 10) {
+            _warned = true;
+            vibrate(150, 1);
+        }
         if (screen == :rest && restTotal > 0 && Time.now().value() >= _restEnd) {
             stopRest();
             vibrate(400, 3);

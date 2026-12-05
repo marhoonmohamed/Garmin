@@ -76,6 +76,25 @@ class Recorder {
         _session = null;
     }
 
+    // Average / max heart rate and calories of the recording so far (each may be null).
+    static function summary() {
+        var info = Activity.getActivityInfo();
+        if (info == null) {
+            return {};
+        }
+        var out = {};
+        if (info.averageHeartRate != null && info.averageHeartRate > 0) {
+            out["avgHr"] = info.averageHeartRate;
+        }
+        if (info.maxHeartRate != null && info.maxHeartRate > 0) {
+            out["maxHr"] = info.maxHeartRate;
+        }
+        if (info.calories != null && info.calories > 0) {
+            out["kcal"] = info.calories;
+        }
+        return out;
+    }
+
     static function heartRate() {
         var info = Activity.getActivityInfo();
         return info == null ? null : info.currentHeartRate;

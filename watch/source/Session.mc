@@ -172,6 +172,15 @@ class Session {
         return null;
     }
 
+    // Next-weight hint text for an exercise, or null.
+    function tipFor(id) {
+        var r = routineEx(id);
+        if (r != null && r["t"] instanceof String && (r["t"] as String).length() > 0) {
+            return r["t"];
+        }
+        return null;
+    }
+
     function drawingFor(id) {
         var e = libEntry(id);
         return e == null || e.size() < 3 || e[2].length() == 0 ? null : e[2];
@@ -1046,6 +1055,7 @@ class Session {
                 for (var k = 0; k < ex.size(); k++) {
                     if (ex[k]["e"].equals(e["exerciseId"])) {
                         ex[k]["p"] = txt;
+                        ex[k]["t"] = null; // the phone sends a fresh hint
                         var b = padBest(ex[k]["b"] == null ? [] : ex[k]["b"]);
                         for (var m = 0; m < 6; m++) {
                             b[m] = max(b[m], best[m]);
@@ -1089,6 +1099,14 @@ class Session {
         rememberResults(keep);
         w["endedAt"] = nowMs();
         w["updatedAt"] = w["endedAt"];
+        // Heart rate and calories from the Garmin recording, shown on the phone.
+        if (recorder.isRecording()) {
+            var sum = Recorder.summary();
+            var keys = sum.keys();
+            for (var k = 0; k < keys.size(); k++) {
+                w[keys[k]] = sum[keys[k]];
+            }
+        }
         recorder.save();
         if (keep.size() > 0) {
             var outbox = Application.Storage.getValue("outbox");

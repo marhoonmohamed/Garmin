@@ -121,7 +121,7 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color:
   background: #6b3fd1; color: white; font-weight: 600; font-size: 18px;
 }
 .feed-title { font-size: 18px; font-weight: 600; }
-.stat-line { display: flex; gap: 28px; }
+.stat-line { display: flex; gap: 10px 28px; flex-wrap: wrap; }
 .stat-line > div { display: flex; flex-direction: column; }
 .stat-line span { color: var(--muted); font-size: 12px; }
 .stat-line b { font-size: 16px; font-weight: 500; }
@@ -445,3 +445,17 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .muscle-names .dot.help { background: #ff9a93; }
 .muscle-map.compact { position: absolute; right: 8px; bottom: 8px; margin: 0; padding: 6px; background: rgba(28, 30, 34, 0.85); z-index: 1; }
 .muscle-map.compact .muscle-fig { width: 34px; height: 54px; }
+
+/* Next-weight hint */
+.tip { display: block; width: 100%; text-align: left; background: rgba(47, 140, 255, 0.12); color: var(--text); border-radius: 10px; padding: 9px 12px; margin-top: 8px; font-size: 15px; font-weight: 400; }
+.tip.up { background: rgba(52, 199, 89, 0.14); }
+.tip .muted { font-size: 13px; }
+
+/* Weekly muscle map */
+.week-map { background: var(--card); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.muscle-figs.big .muscle-fig { width: 120px; height: 192px; }
+.week-legend { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; font-size: 12px; }
+.week-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
+.week-list { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 14px; }
+.week-list b { font-weight: 600; margin-left: 2px; }
+.week-map p { margin: 0; text-align: center; }

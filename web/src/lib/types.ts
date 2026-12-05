@@ -57,6 +57,10 @@ export interface Workout {
   updatedAt?: number;
   /** Set by the watch: "update the routine to match this workout" (applied by the phone). */
   updateRoutine?: boolean;
+  /** From the watch's Garmin recording. */
+  avgHr?: number;
+  maxHr?: number;
+  kcal?: number;
   exercises: WExercise[];
 }
 

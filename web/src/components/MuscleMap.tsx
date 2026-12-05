@@ -1,4 +1,4 @@
-import type { Muscle } from '../lib/types';
+import type { Muscle, Workout } from '../lib/types';
 import { howTo } from '../lib/howto';
 
 /** Muscle names used by the how-to data (Free Exercise DB). */
@@ -56,7 +56,7 @@ const BACK: Shape[] = [
   { d: 'M37.5 150 h6 v4 h-7 Z', both: true },
 ];
 
-function Figure({ shapes, color }: { shapes: Shape[]; color: (m?: M) => string }) {
+export function Figure({ shapes, color }: { shapes: Shape[]; color: (m?: M) => string }) {
   return (
     <svg viewBox="0 0 100 160" className="muscle-fig" aria-hidden>
       {shapes.map((s, i) => (
@@ -95,6 +95,66 @@ export function MuscleMap({ id, group, compact }: { id: string; group?: Muscle; 
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+const ALL: M[] = [
+  'chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abdominals', 'traps', 'lats', 'middle back',
+  'lower back', 'glutes', 'quadriceps', 'hamstrings', 'adductors', 'abductors', 'calves',
+];
+// More sets = brighter red. Roughly 10+ sets a week per muscle is a full week.
+const STEPS: [number, string, string][] = [
+  [0, '#2e3138', 'None'],
+  [1, '#5c2b29', '1-3'],
+  [4, '#94352f', '4-6'],
+  [7, '#cf3f36', '7-9'],
+  [10, '#ff453a', '10+'],
+];
+const stepColor = (n: number) => [...STEPS].reverse().find(([min]) => n >= min)![1];
+
+/**
+ * Sets per muscle in the given workouts, drawn on the body. A working set counts 1 for
+ * each main muscle and ½ for each helping muscle.
+ */
+export function WeeklyMuscleMap({ workouts, groupOf }: { workouts: Workout[]; groupOf: Map<string, Muscle> }) {
+  const n = new Map<M, number>();
+  for (const w of workouts)
+    for (const e of w.exercises) {
+      const k = e.sets.filter((s) => s.kind !== 'warmup' && s.done !== false).length;
+      if (!k) continue;
+      const { primary, secondary } = musclesFor(e.exerciseId, groupOf.get(e.exerciseId));
+      for (const m of primary) n.set(m, (n.get(m) ?? 0) + k);
+      for (const m of secondary) n.set(m, (n.get(m) ?? 0) + k / 2);
+    }
+  const sets = (m?: M) => (m ? Math.floor(n.get(m) ?? 0) : -1);
+  const color = (m?: M) => (!m ? '#4a4d55' : stepColor(sets(m)));
+  const ranked = ALL.map((m) => [m, sets(m)] as const).sort((a, b) => b[1] - a[1]);
+  const skipped = ranked.filter(([, k]) => k === 0).map(([m]) => cap(m));
+  return (
+    <div className="week-map">
+      <div className="muscle-figs big">
+        <Figure shapes={FRONT} color={color} />
+        <Figure shapes={BACK} color={color} />
+      </div>
+      <div className="week-legend">
+        {STEPS.map(([, c, label]) => (
+          <span key={label}>
+            <i style={{ background: c }} /> {label}
+          </span>
+        ))}
+        <span className="muted">sets</span>
+      </div>
+      <div className="week-list">
+        {ranked
+          .filter(([, k]) => k > 0)
+          .map(([m, k]) => (
+            <span key={m}>
+              {cap(m)} <b>{k}</b>
+            </span>
+          ))}
+      </div>
+      {skipped.length > 0 && workouts.length > 0 && <p className="muted small">Not trained yet: {skipped.join(', ')}</p>}
     </div>
   );
 }

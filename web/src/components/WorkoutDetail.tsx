@@ -30,7 +30,14 @@ export function WorkoutDetail({ id }: { id: string }) {
           ['Sets', doneSets(w)],
         ]}
       />
-      <StatLine items={[['Records', <><Trophy /> {records.byWorkout.get(id) ?? 0}</>]]} />
+      <StatLine
+        items={[
+          ['Records', <><Trophy /> {records.byWorkout.get(id) ?? 0}</>],
+          ...(w.avgHr ? [['Avg Heart Rate', `${w.avgHr} bpm`] as [string, string]] : []),
+          ...(w.maxHr ? [['Max', `${w.maxHr} bpm`] as [string, string]] : []),
+          ...(w.kcal ? [['Calories', `${w.kcal} kcal`] as [string, string]] : []),
+        ]}
+      />
       {w.notes && <p className="muted">{w.notes}</p>}
 
       <h3 className="section-title">Muscle Split</h3>

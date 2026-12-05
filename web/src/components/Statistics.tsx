@@ -1,4 +1,5 @@
 import { muscleSplit } from '../lib/stats';
+import { WeeklyMuscleMap } from './MuscleMap';
 import { useData } from './dataContext';
 import { useNav } from './nav';
 import { ExThumb, ScreenHeader } from './ui';
@@ -33,6 +34,8 @@ export function Statistics() {
   return (
     <>
       <ScreenHeader title="Statistics" />
+      <h3 className="section-title">Last 7 days</h3>
+      <WeeklyMuscleMap workouts={all.filter((w) => w.startedAt >= now - 7 * DAY)} groupOf={muscleOf} />
       <h3 className="section-title">Muscle distribution</h3>
       <p className="muted small">Working sets, last 30 days compared with the 30 days before.</p>
       {cur.length === 0 && <p className="muted">No workouts in the last 30 days.</p>}
