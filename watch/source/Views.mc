@@ -633,26 +633,33 @@ class WorkoutView extends WatchUi.View {
         }
     }
 
-    // New exercise: big drawing, name and sets. Tap to start.
+    // New exercise: big drawing, name and sets, with < Start > like the set screen.
     private function drawIntro(dc, e) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var s = getApp().session;
-        var r = (w * 0.2).toNumber();
-        var cy = h * 0.38;
+        var r = (w * 0.17).toNumber();
+        var cy = h * 0.34;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(w / 2, cy, r);
         var bmp = getApp().thumbs.get(s.drawingFor(e["exerciseId"]), (r * 1.38).toNumber());
         if (bmp != null) {
             dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
         }
-        drawFit(dc, w / 2, h * 0.66, e["name"], w * 0.8, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.58, e["name"], w * 0.8, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         var n = e["sets"].size();
-        text(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, C.GRAY,
+        text(dc, w / 2, h * 0.65, Graphics.FONT_XTINY, C.GRAY,
             "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets"));
+        var by = h * 0.78;
+        var br = w * 0.075;
+        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(w * 0.265, by, br);
+        dc.fillCircle(w * 0.735, by, br);
+        drawChevron(dc, w * 0.265, by, br * 0.6, true);
+        drawChevron(dc, w * 0.735, by, br * 0.6, false);
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.32, h * 0.78, w * 0.36, h * 0.09, h * 0.045);
-        text(dc, w / 2, h * 0.825, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Start");
+        dc.fillRoundedRectangle(w * 0.37, by - br, w * 0.26, br * 2, br);
+        text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Start");
     }
 
     private function drawBox(dc, x0, y0, x1, y1, cur, selected, done) {
@@ -727,8 +734,16 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             return true;
         }
         if (WorkoutView.needsIntro()) {
-            app.introShown = s.curEx()["id"];
-            WatchUi.requestUpdate();
+            if (y > h * 0.68 && y < h * 0.88) {
+                if (x < w * 0.35) {
+                    s.prevExercise();
+                } else if (x > w * 0.65) {
+                    s.nextExercise();
+                } else {
+                    app.introShown = s.curEx()["id"];
+                }
+                WatchUi.requestUpdate();
+            }
             return true;
         }
         // Kg / Reps boxes: first tap selects, second opens the exact picker
