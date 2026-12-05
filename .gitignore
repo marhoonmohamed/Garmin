@@ -8,3 +8,4 @@ watch/bin/
 *.iq
 developer_key*
 .firebase/
+build/
