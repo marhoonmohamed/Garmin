@@ -7,8 +7,8 @@ import { Sheet } from './ask';
 const ASK_AFTER = 10 * 60e3; // no set ticked for 10 minutes: ask
 const SAVE_AFTER = 30 * 60e3; // still no answer 20 minutes later: save it
 
-/** Same rule as the watch: last tick or "still here", else the start. */
-export const lastAlive = (w: Workout) => Math.max(w.startedAt, w.lastSetAt ?? 0, w.aliveAt ?? 0);
+/** Last sign of life: a ticked set, "still here", or any change to the workout (from either device). */
+export const lastAlive = (w: Workout) => Math.max(w.startedAt, w.lastSetAt ?? 0, w.aliveAt ?? 0, w.updatedAt ?? 0);
 
 /** The id both devices use for an auto-saved workout, so it's never saved twice. */
 export const autoId = (w: Workout) => `auto-${w.startedAt}`;
@@ -36,16 +36,19 @@ export function IdleCheck({ uid, w, update }: { uid: string; w: Workout | null |
     };
   }, []);
   const idle = w ? now - lastAlive(w) : 0;
-  const asking = !!w && idle >= ASK_AFTER && idle < SAVE_AFTER;
+  // A workout running on the watch is saved by the watch itself: the phone only
+  // sees it when the two are connected, so it must never end it on a guess.
+  const fromWatch = w?.source === 'watch';
+  const asking = !!w && idle >= ASK_AFTER && (fromWatch || idle < SAVE_AFTER);
   useEffect(() => {
     if (asking) haptic();
   }, [asking]);
   useEffect(() => {
-    if (w && idle >= SAVE_AFTER && saved.current !== w.startedAt) {
+    if (w && !fromWatch && idle >= SAVE_AFTER && saved.current !== w.startedAt) {
       saved.current = w.startedAt;
       saveIdle(uid, w, update);
     }
-  }, [w, idle, uid, update]);
+  }, [w, idle, uid, update, fromWatch]);
   if (!w || !asking) return null;
   const mins = Math.floor(idle / 60e3);
   const stillHere = () => {
@@ -56,10 +59,14 @@ export function IdleCheck({ uid, w, update }: { uid: string; w: Workout | null |
     <Sheet onClose={stillHere}>
       <div className="ask-text">
         <h3>Still working out?</h3>
-        <p>
-          No set ticked for {mins} minutes. If you don&apos;t answer, &ldquo;{w.name}&rdquo; is saved automatically in{' '}
-          {Math.max(1, Math.ceil((SAVE_AFTER - idle) / 60e3))} minutes, ending at your last set.
-        </p>
+        {fromWatch ? (
+          <p>No set ticked for {mins} minutes on &ldquo;{w.name}&rdquo; (running on your watch).</p>
+        ) : (
+          <p>
+            No set ticked for {mins} minutes. If you don&apos;t answer, &ldquo;{w.name}&rdquo; is saved automatically in{' '}
+            {Math.max(1, Math.ceil((SAVE_AFTER - idle) / 60e3))} minutes, ending at your last set.
+          </p>
+        )}
       </div>
       <button className="ask-btn" onClick={stillHere}>
         I&apos;m still here
