@@ -431,3 +431,15 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .ask-btn { width: 100%; padding: 15px; font-size: 17px; border-radius: 14px; margin-top: 8px; background: var(--accent); color: #fff; }
 .ask-btn.danger { background: var(--danger); }
 .ask-btn.cancel { background: #2c2e34; color: var(--text); }
+
+/* Muscle map */
+.muscle-map { display: flex; align-items: center; gap: 16px; background: var(--card); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
+.muscle-figs { display: flex; gap: 4px; flex-shrink: 0; }
+.muscle-fig { width: 80px; height: 128px; }
+.muscle-names { display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.muscle-names .muted { margin-right: 4px; }
+.muscle-names .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.muscle-names .dot.main { background: #ff453a; }
+.muscle-names .dot.help { background: #ff9a93; }
+.muscle-map.compact { position: absolute; right: 8px; bottom: 8px; margin: 0; padding: 6px; background: rgba(28, 30, 34, 0.85); z-index: 1; }
+.muscle-map.compact .muscle-fig { width: 34px; height: 54px; }

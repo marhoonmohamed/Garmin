@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { e1rm, fmtKg, shortDate } from '../lib/data';
 import { exImage, howTo } from '../lib/howto';
+import { MuscleMap } from './MuscleMap';
 import { fullDate, num } from '../lib/stats';
 import type { Exercise, WSet } from '../lib/types';
 import { LineChart } from './Charts';
@@ -105,8 +106,8 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
           <ExercisePicture id={exercise.id} />
           <div>
             <h2 className="feed-title">{exercise.name}</h2>
-            <span className="muted small">Primary: {exercise.muscle}</span>
           </div>
+          <MuscleMap id={exercise.id} group={exercise.muscle} />
           {sessions.length === 0 ? (
             <p className="muted">You haven't logged this exercise yet. Your chart and records appear after the first workout.</p>
           ) : (
@@ -198,6 +199,7 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
         <>
           <ExercisePicture id={exercise.id} />
           <h2 className="feed-title">{exercise.name}</h2>
+          <MuscleMap id={exercise.id} group={exercise.muscle} />
           {info ? (
             <>
               <ol className="steps">
