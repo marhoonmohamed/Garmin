@@ -13,6 +13,8 @@ import {
   updateDoc,
   deleteField,
   writeBatch,
+  arrayRemove,
+  arrayUnion,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { BUILT_IN } from './exercises';
@@ -22,12 +24,34 @@ import drawings from './drawings.json';
 const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 import type { Best } from './stats';
+import { applySides, collapse, pairCount } from './sides';
+import { gymOf, historyAt, recKey, perGym, type Gym } from './gyms';
 import { suggestNext } from './suggest';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
 
 const userCol = (uid: string, name: string) => collection(db, 'users', uid, name);
 const activeDoc = (uid: string) => doc(db, 'users', uid, 'state', 'active');
+const prefsDoc = (uid: string) => doc(db, 'users', uid, 'state', 'prefs');
+
+/** Your settings that both devices use: exercises done left/right separately. */
+export interface Prefs {
+  sides: string[];
+}
+export function usePrefs(uid: string) {
+  const [p, setP] = useState<Prefs>({ sides: [] });
+  useEffect(
+    () =>
+      onSnapshot(prefsDoc(uid), (snap) => {
+        const d = snap.data() ?? {};
+        setP({ sides: Array.isArray(d.sides) ? d.sides : [] });
+      }),
+    [uid],
+  );
+  return p;
+}
+export const setSidesFor = (uid: string, exerciseId: string, on: boolean) =>
+  setDoc(prefsDoc(uid), { sides: on ? arrayUnion(exerciseId) : arrayRemove(exerciseId) }, { merge: true });
 
 // Firestore rejects `undefined`; strip it before writing.
 const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
@@ -101,7 +125,8 @@ export const volume = (w: Workout) =>
     0,
   );
 
-export const doneSets = (w: Workout) => w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+/** Sets done; a left + right pair counts as one set. */
+export const doneSets = (w: Workout) => w.exercises.reduce((n, e) => n + pairCount(e.sets.filter((s) => s.done)), 0);
 
 export function formatDuration(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -144,20 +169,25 @@ export const routineFromWorkout = (w: Workout): Routine => ({
     exerciseId: e.exerciseId,
     name: e.name,
     restSeconds: e.restSeconds,
-    sets: e.sets.map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
+    sets: collapse(e.sets).map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
   })),
 });
 
-/** Starts a workout from a routine; blank targets fall back to last time's numbers. */
-export function workoutFromRoutine(r: Routine, history: Workout[] | null): Workout {
-  return {
+/**
+ * Starts a workout from a routine; blank targets fall back to last time's numbers
+ * (at this routine's gym for machine exercises). Left/right exercises get both sides.
+ */
+export function workoutFromRoutine(r: Routine, history: Workout[] | null, exercises: Exercise[] = [], sides: string[] = []): Workout {
+  const gym = gymOf(r);
+  const eq = new Map(exercises.map((e) => [e.id, e.equipment]));
+  const w: Workout = {
     name: r.name,
     startedAt: Date.now(),
     notes: '',
     source: 'web',
     routineId: r.id,
     exercises: r.exercises.map((e) => {
-      const prev = previousSets(history, e.exerciseId);
+      const prev = collapse(previousSets(historyAt(history, gym, eq.get(e.exerciseId)), e.exerciseId));
       return {
         id: uid4(),
         exerciseId: e.exerciseId,
@@ -175,6 +205,7 @@ export function workoutFromRoutine(r: Routine, history: Workout[] | null): Worko
       };
     }),
   };
+  return applySides(w, new Set(sides));
 }
 
 export const useMeasurements = (uid: string) => useList<Measurement>(uid, 'measurements', 'date', 'desc');
@@ -234,47 +265,61 @@ export function useActive(uid: string) {
  * planned kg/reps (routine target, else last time) and the exercise's records.
  * Written only when it changes.
  */
-export function syncWatchPayload(uid: string, routines: Routine[], history: Workout[], exercises: Exercise[], bests: Map<string, Best>) {
+export function syncWatchPayload(
+  uid: string,
+  routines: Routine[],
+  history: Workout[],
+  exercises: Exercise[],
+  bests: Map<string, Best>,
+  sides: string[] = [],
+) {
   const bw = new Set(exercises.filter((e) => e.equipment === 'Bodyweight').map((e) => e.id));
+  const eqOf = new Map(exercises.map((x) => [x.id, x.equipment]));
   // [heaviest kg, best 1RM, best set volume, best session volume, most reps, most session reps, bodyweight 1/0]
-  const best = (id: string) => {
-    const b = bests.get(id);
+  // Machine exercises use the records from the routine's gym.
+  const best = (id: string, gym: Gym = 'main') => {
+    const b = bests.get(recKey(id, gym, perGym(eqOf.get(id))));
     const flag = bw.has(id) ? 1 : 0;
     if (!b && !flag) return null;
     const r = (n: number) => Math.round(n * 10) / 10;
     return b ? [b.kg, r(b.orm), r(b.vol), r(b.sess), b.reps, b.sreps, flag] : [0, 0, 0, 0, 0, 0, flag];
   };
-  // Last time's sets as "80x6,80x6,75x8" (empty kg or reps as "").
-  const prevText = (id: string) =>
-    previousSets(history, id)
+  const prevAt = (id: string, gym: Gym) => collapse(previousSets(historyAt(history, gym, eqOf.get(id)), id));
+  // Last time's sets as "80x6,80x6,75x8" (empty kg or reps as ""), one per set (left side for left/right).
+  const prevText = (id: string, gym: Gym = 'main') =>
+    prevAt(id, gym)
       .map((s) => `${s.kg ?? ''}x${s.reps ?? ''}`)
       .join(',');
-  const eqOf = new Map(exercises.map((x) => [x.id, x.equipment]));
   // Next-weight hint shown on the watch before each exercise.
-  const tipText = (id: string) => {
-    const t = suggestNext(history, id, eqOf.get(id));
+  const tipText = (id: string, gym: Gym) => {
+    const t = suggestNext(historyAt(history, gym, eqOf.get(id)), id, eqOf.get(id));
     return t ? `${t.up ? 'Go up: ' : 'Try '}${Math.round(t.kg * 10) / 10} kg x ${t.reps}` : '';
   };
   const ids = new Set<string>();
   const payload = {
-    routines: routines.map((r) => ({
-      id: r.id,
-      name: r.name,
-      ex: r.exercises.map((e) => {
-        const prev = previousSets(history, e.exerciseId);
-        ids.add(e.exerciseId);
-        return {
-          e: e.exerciseId,
-          n: e.name,
-          r: e.restSeconds,
-          s: e.sets.map((s, i) => ({ k: s.kind, w: s.kg ?? prev[i]?.kg ?? null, r: s.reps ?? prev[i]?.reps ?? null })),
-          b: best(e.exerciseId),
-          p: prevText(e.exerciseId),
-          a: alternativesFor(e.exerciseId, exercises, 6).map((x) => x.id).join(','),
-          t: tipText(e.exerciseId),
-        };
-      }),
-    })),
+    // Exercises done left and right separately.
+    sides: sides.join(','),
+    routines: routines.map((r) => {
+      const gym = gymOf(r);
+      return {
+        id: r.id,
+        name: r.name,
+        ex: r.exercises.map((e) => {
+          const prev = prevAt(e.exerciseId, gym);
+          ids.add(e.exerciseId);
+          return {
+            e: e.exerciseId,
+            n: e.name,
+            r: e.restSeconds,
+            s: e.sets.map((s, i) => ({ k: s.kind, w: s.kg ?? prev[i]?.kg ?? null, r: s.reps ?? prev[i]?.reps ?? null })),
+            b: best(e.exerciseId, gym),
+            p: prevText(e.exerciseId, gym),
+            a: alternativesFor(e.exerciseId, exercises, 6).map((x) => x.id).join(','),
+            t: tipText(e.exerciseId, gym),
+          };
+        }),
+      };
+    }),
   };
   // Library for "replace" and "add exercise": one string per muscle group,
   // entries "id|Name|drawing|previous|best" separated by ";".

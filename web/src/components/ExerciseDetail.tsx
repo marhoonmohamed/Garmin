@@ -9,6 +9,9 @@ import { useData } from './dataContext';
 import { Trophy } from './icons';
 import { useNav } from './nav';
 import { Pills, ScreenHeader } from './ui';
+import { sideLabel } from '../lib/sides';
+import { GYMS, gymOf, perGym, type Gym } from '../lib/gyms';
+import { setSidesFor } from '../lib/data';
 
 type Metric = 'heaviest' | 'e1rm' | 'bestSet' | 'volume' | 'reps';
 const METRICS: [Metric, string, string][] = [
@@ -40,7 +43,14 @@ export function ExercisePicture({ id }: { id: string }) {
 }
 
 export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
-  const { history, records } = useData();
+  const { history, records, uid, sides } = useData();
+  // Machine exercises: numbers per gym (different machines). Starts on the gym you used last.
+  const separate = perGym(exercise.equipment);
+  const [gym, setGym] = useState<Gym>(() => {
+    const last = (history ?? []).find((w) => w.exercises.some((e) => e.exerciseId === exercise.id));
+    return last ? gymOf(last) : 'main';
+  });
+  const twoSided = sides.includes(exercise.id);
   const nav = useNav();
   const [tab, setTab] = useState<Tab>('summary');
   const bodyweight = exercise.equipment === 'Bodyweight';
@@ -50,9 +60,10 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
   const sessions = useMemo(
     () =>
       (history ?? [])
+        .filter((w) => !separate || gymOf(w) === gym)
         .map((w) => ({ w, sets: w.exercises.filter((e) => e.exerciseId === exercise.id).flatMap((e) => e.sets) }))
         .filter((x) => x.sets.length > 0),
-    [history, exercise.id],
+    [history, exercise.id, separate, gym],
   );
 
   const value = (sets: WSet[], m: Metric) => {
@@ -101,6 +112,13 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
         ))}
       </div>
 
+      {separate && tab !== 'howto' && (
+        <div className="gym-switch">
+          <Pills value={gym} onChange={setGym} options={GYMS} />
+          <span className="muted small">Machines differ between gyms, so this exercise keeps its numbers per gym.</span>
+        </div>
+      )}
+
       {tab === 'summary' && (
         <>
           <ExercisePicture id={exercise.id} />
@@ -108,6 +126,13 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
             <h2 className="feed-title">{exercise.name}</h2>
           </div>
           <MuscleMap id={exercise.id} group={exercise.muscle} />
+          <label className="switch-row">
+            <span>
+              Left and right separately
+              <span className="muted small"> · log each side as its own set</span>
+            </span>
+            <input type="checkbox" checked={twoSided} onChange={(e) => setSidesFor(uid, exercise.id, e.target.checked)} />
+          </label>
           {sessions.length === 0 ? (
             <p className="muted">You haven't logged this exercise yet. Your chart and records appear after the first workout.</p>
           ) : (
@@ -169,11 +194,13 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
                   <span>WEIGHT &amp; REPS</span>
                 </div>
                 {sets.map((s) => {
-                  if (s.kind !== 'warmup') n += 1;
+                  if (s.kind !== 'warmup' && s.side !== 'R') n += 1;
                   const prs = records.bySet.get(s.id);
                   return (
                     <div key={s.id} className="set-table">
-                      <span className={`kind-text ${s.kind}`}>{s.kind === 'normal' ? n : s.kind[0].toUpperCase()}</span>
+                      <span className={`kind-text ${s.kind}`}>{s.kind === 'normal' ? n : s.kind[0].toUpperCase()}
+                    {sideLabel(s)}
+                  </span>
                       <span>
                         {fmtKg(s.kg ?? 0)} kg x {s.reps ?? 0}
                         {prs && (

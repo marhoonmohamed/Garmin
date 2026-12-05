@@ -1,4 +1,5 @@
 import { muscleSplit } from '../lib/stats';
+import { pairCount } from '../lib/sides';
 import { WeeklyMuscleMap } from './MuscleMap';
 import { useData } from './dataContext';
 import { useNav } from './nav';
@@ -22,7 +23,7 @@ export function Statistics() {
   const perExercise = new Map<string, number>();
   for (const w of last)
     for (const e of w.exercises) {
-      const k = e.sets.filter((s) => s.kind !== 'warmup').length;
+      const k = pairCount(e.sets.filter((s) => s.kind !== 'warmup'));
       const m = muscleOf.get(e.exerciseId) ?? 'Other';
       perMuscle.set(m, (perMuscle.get(m) ?? 0) + k);
       perExercise.set(e.exerciseId, (perExercise.get(e.exerciseId) ?? 0) + 1);

@@ -164,17 +164,28 @@ class Session {
         return null;
     }
 
+    // This exercise's entry from the routine being done, else from a routine at
+    // the same gym (machines differ between gyms, so their numbers do too).
     private function routineEx(id) {
         var rs = routines();
+        var rid = w == null ? null : w["routineId"];
+        var gym = w == null ? null : w["gym"];
+        var fallback = null;
         for (var i = 0; i < rs.size(); i++) {
-            var ex = rs[i]["ex"];
+            var r = rs[i];
+            var ex = r["ex"];
             for (var j = 0; j < ex.size(); j++) {
                 if (ex[j]["e"].equals(id)) {
-                    return ex[j];
+                    if (rid != null && r["id"] != null && r["id"].equals(rid)) {
+                        return ex[j];
+                    }
+                    if (fallback == null && (gym == null || r["g"] == null || r["g"].equals(gym))) {
+                        fallback = ex[j];
+                    }
                 }
             }
         }
-        return null;
+        return fallback;
     }
 
     // Next-weight hint text for an exercise, or null.
@@ -240,6 +251,86 @@ class Session {
         return out;
     }
 
+    // ---- Left / right ------------------------------------------------------------
+    // Exercises done one side at a time: each set is a Left then a Right.
+    // "Sets" count pairs, so 3 sets = 3 left + 3 right.
+
+    static function isSide(x, side) {
+        return x["side"] != null && x["side"].equals(side);
+    }
+
+    // Marked "left and right separately" on the phone.
+    function sidesOn(id) {
+        var p = payload();
+        if (p == null || !(p["sides"] instanceof String)) {
+            return false;
+        }
+        var list = split(p["sides"], ",");
+        for (var i = 0; i < list.size(); i++) {
+            if (list[i].equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Every set without a side becomes a Left and a Right with the same numbers.
+    private function expandSides(e) {
+        var out = [];
+        var sets = e["sets"];
+        for (var j = 0; j < sets.size(); j++) {
+            var x = sets[j];
+            if (x["side"] != null) {
+                out.add(x);
+                continue;
+            }
+            x["side"] = "L";
+            out.add(x);
+            out.add({"id" => newId(8), "kind" => x["kind"], "kg" => x["kg"], "reps" => x["reps"], "rpe" => null, "done" => false, "side" => "R"});
+        }
+        e["sets"] = out;
+        e["sides"] = true;
+    }
+
+    // Pair number (from 0) of each set: a Right joins the Left just before it.
+    static function pairIndexes(sets) {
+        var out = [];
+        var k = -1;
+        var open = false;
+        for (var j = 0; j < sets.size(); j++) {
+            if (isSide(sets[j], "R") && open) {
+                out.add(k);
+                open = false;
+            } else {
+                k += 1;
+                out.add(k);
+                open = isSide(sets[j], "L");
+            }
+        }
+        return out;
+    }
+
+    static function pairCount(sets) {
+        var ix = pairIndexes(sets);
+        return ix.size() == 0 ? 0 : ix[ix.size() - 1] + 1;
+    }
+
+    // Pair number of set idx in the current exercise (= set index when there are no sides).
+    function pairOf(idx) {
+        var e = curEx();
+        if (e == null) {
+            return idx;
+        }
+        var ix = pairIndexes(e["sets"]);
+        return idx < ix.size() ? ix[idx] : idx;
+    }
+
+    // "L", "R" or null for the current set.
+    function curSide() {
+        var x = curSet();
+        return x == null ? null : x["side"];
+    }
+
     private function newSetFor(id, idx, kind) {
         var p = previousFor(id, idx);
         return {
@@ -260,10 +351,14 @@ class Session {
         var e = exs[i];
         e["exerciseId"] = id;
         e["name"] = name;
+        if (sidesOn(id) && e["sides"] != true) {
+            expandSides(e);
+        }
         var sets = e["sets"];
+        var ix = pairIndexes(sets);
         for (var j = 0; j < sets.size(); j++) {
             if (sets[j]["done"] != true) {
-                var n = newSetFor(id, j, sets[j]["kind"]);
+                var n = newSetFor(id, ix[j], sets[j]["kind"]);
                 sets[j]["kg"] = n["kg"];
                 sets[j]["reps"] = n["reps"];
             }
@@ -290,6 +385,9 @@ class Session {
             "restSeconds" => rest,
             "sets" => sets
         });
+        if (sidesOn(id)) {
+            expandSides(w["exercises"][w["exercises"].size() - 1]);
+        }
         ei = w["exercises"].size() - 1;
         si = 0;
         changed();
@@ -353,6 +451,9 @@ class Session {
                 "restSeconds" => e["r"] == null ? 0 : e["r"],
                 "sets" => sets
             });
+            if (sidesOn(e["e"])) {
+                expandSides(exs[exs.size() - 1]);
+            }
         }
         w = {
             "name" => r["name"],
@@ -362,6 +463,9 @@ class Session {
             "routineId" => r["id"],
             "exercises" => exs
         };
+        if (r["g"] != null) {
+            w["gym"] = r["g"];
+        }
         ei = 0;
         si = 0;
         _synced = false;
@@ -420,7 +524,8 @@ class Session {
         var n = 0;
         var total = 0;
         for (var j = 0; j < e["sets"].size(); j++) {
-            if (!e["sets"][j]["kind"].equals("warmup")) {
+            // A Right side belongs to the Left before it: count the pair once.
+            if (!e["sets"][j]["kind"].equals("warmup") && !isSide(e["sets"][j], "R")) {
                 total += 1;
                 if (j <= si) {
                     n += 1;
@@ -702,14 +807,9 @@ class Session {
 
     // Always returns a fresh 7-value array (zeros = nothing logged yet).
     private function bestsFor(exerciseId) {
-        var rs = routines();
-        for (var i = 0; i < rs.size(); i++) {
-            var ex = rs[i]["ex"];
-            for (var j = 0; j < ex.size(); j++) {
-                if (ex[j]["e"].equals(exerciseId) && ex[j]["b"] != null) {
-                    return padBest(ex[j]["b"]);
-                }
-            }
+        var re = routineEx(exerciseId);
+        if (re != null && re["b"] != null) {
+            return padBest(re["b"]);
         }
         var e = libEntry(exerciseId);
         if (e != null && e.size() > 4 && e[4].length() > 0) {
@@ -756,6 +856,7 @@ class Session {
             return;
         }
         var last = e["sets"].size() > 0 ? e["sets"][e["sets"].size() - 1] : null;
+        var two = e["sides"] == true;
         e["sets"].add({
             "id" => newId(8),
             "kind" => "normal",
@@ -765,6 +866,19 @@ class Session {
             "done" => false
         });
         si = e["sets"].size() - 1;
+        if (two) {
+            // Left/right: add the whole pair, starting on the left.
+            e["sets"][si]["side"] = "L";
+            e["sets"].add({
+                "id" => newId(8),
+                "kind" => "normal",
+                "kg" => last == null ? null : last["kg"],
+                "reps" => last == null ? null : last["reps"],
+                "rpe" => null,
+                "done" => false,
+                "side" => "R"
+            });
+        }
         changed();
     }
 
@@ -774,11 +888,18 @@ class Session {
             return;
         }
         var sets = e["sets"];
+        // Left/right: remove the whole pair.
+        var ix = pairIndexes(sets);
+        var pair = ix[si];
+        var two = sets[si]["side"] != null;
         var out = [];
         for (var j = 0; j < sets.size(); j++) {
-            if (j != si) {
+            if (two ? ix[j] != pair : j != si) {
                 out.add(sets[j]);
             }
+        }
+        if (out.size() == 0) {
+            return;
         }
         e["sets"] = out;
         clampPtr();
@@ -988,6 +1109,9 @@ class Session {
             var cs = [];
             for (var j = 0; j < e["sets"].size(); j++) {
                 var x = e["sets"][j];
+                if (isSide(x, "R")) {
+                    continue; // routines keep one set per left/right pair
+                }
                 sets.add({"kind" => x["kind"], "kg" => x["kg"], "reps" => x["reps"]});
                 cs.add({"k" => x["kind"], "w" => x["kg"], "r" => x["reps"]});
             }
@@ -1041,7 +1165,10 @@ class Session {
             var sessReps = 0.0;
             for (var j = 0; j < e["sets"].size(); j++) {
                 var x = e["sets"][j];
-                txt += (j > 0 ? "," : "") + (x["kg"] == null ? "" : fmtKg(x["kg"])) + "x" + (x["reps"] == null ? "" : x["reps"]);
+                // "Last time" keeps one entry per set (the left one for left/right pairs).
+                if (!isSide(x, "R")) {
+                    txt += (txt.length() > 0 ? "," : "") + (x["kg"] == null ? "" : fmtKg(x["kg"])) + "x" + (x["reps"] == null ? "" : x["reps"]);
+                }
                 if (x["reps"] != null && x["reps"] > 0 && !x["kind"].equals("warmup")) {
                     var kg = x["kg"] == null ? 0.0 : x["kg"].toFloat();
                     if (kg > 0) {
@@ -1058,6 +1185,11 @@ class Session {
             best[3] = sessVol;
             best[5] = sessReps;
             for (var r = 0; r < p["routines"].size(); r++) {
+                // Only routines at the same gym (machines differ between gyms).
+                var g = p["routines"][r]["g"];
+                if (g != null && w["gym"] != null && !g.equals(w["gym"])) {
+                    continue;
+                }
                 var ex = p["routines"][r]["ex"];
                 for (var k = 0; k < ex.size(); k++) {
                     if (ex[k]["e"].equals(e["exerciseId"])) {

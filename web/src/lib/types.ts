@@ -32,6 +32,8 @@ export interface WSet {
   done: boolean;
   /** Records this set beat when it was ticked (shown live with a trophy). */
   prs?: string[];
+  /** Left / right side, for exercises done one side at a time. */
+  side?: 'L' | 'R';
 }
 
 export interface WExercise {
@@ -40,6 +42,8 @@ export interface WExercise {
   name: string;
   note: string;
   restSeconds: number;
+  /** Done one side at a time: each set is a Left then a Right. */
+  sides?: boolean;
   sets: WSet[];
 }
 
@@ -53,6 +57,8 @@ export interface Workout {
   source: 'web' | 'watch';
   /** Set when the workout was started from a routine. */
   routineId?: string;
+  /** Which gym ('main' / 'salmaniya'); missing = from the name. */
+  gym?: string;
   /** Last change (ms), so the phone and watch can tell which copy is newer. */
   updatedAt?: number;
   /** Set by the watch: "update the routine to match this workout" (applied by the phone). */
@@ -87,6 +93,8 @@ export interface RExercise {
 export interface Routine {
   id?: string;
   name: string;
+  /** Which gym ('main' / 'salmaniya'); missing = from the name. */
+  gym?: string;
   notes: string;
   exercises: RExercise[];
   updatedAt: number;

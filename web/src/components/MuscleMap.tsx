@@ -1,5 +1,6 @@
 import type { Muscle, Workout } from '../lib/types';
 import { howTo } from '../lib/howto';
+import { pairCount } from '../lib/sides';
 
 /** Muscle names used by the how-to data (Free Exercise DB). */
 type M =
@@ -121,7 +122,7 @@ export function WeeklyMuscleMap({ workouts, groupOf }: { workouts: Workout[]; gr
   const n = new Map<M, number>();
   for (const w of workouts)
     for (const e of w.exercises) {
-      const k = e.sets.filter((s) => s.kind !== 'warmup' && s.done !== false).length;
+      const k = pairCount(e.sets.filter((s) => s.kind !== 'warmup' && s.done !== false));
       if (!k) continue;
       const { primary, secondary } = musclesFor(e.exerciseId, groupOf.get(e.exerciseId));
       for (const m of primary) n.set(m, (n.get(m) ?? 0) + k);

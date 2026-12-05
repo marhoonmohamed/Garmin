@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, uid4, volume } from '../lib/data';
+import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, setSidesFor, uid4, volume } from '../lib/data';
 import { liveRecords, num } from '../lib/stats';
 import { suggestNext, suggestText } from '../lib/suggest';
+import { collapse, expand, prevMatches, sideLabel, withSides } from '../lib/sides';
+import { gymOf, historyAt } from '../lib/gyms';
 import { celebrate, haptic } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
-import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
+import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPlus, IconSearch, IconSwap, IconTrash, IconUp } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
 import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
@@ -31,7 +33,7 @@ export function ActiveWorkout({
   visible: boolean;
   onOpen: () => void;
 }) {
-  const { uid, history, exercises, muscleOf, exerciseById, routines } = useData();
+  const { uid, history, exercises, muscleOf, exerciseById, routines, sides } = useData();
   const nav = useNav();
   const [picking, setPicking] = useState<'add' | string | null>(null); // string = id to replace
   const [rest, setRest] = useState<Rest | null>(null);
@@ -90,9 +92,10 @@ export function ActiveWorkout({
     update({ ...w, exercises: list });
   };
   const fromLibrary = (ex: Exercise): WExercise => {
-    const prev = previousSets(history, ex.id);
+    const prev = collapse(previousSets(historyAt(history, gymOf(w), ex.equipment), ex.id));
     const sets = prev.length ? prev.map((p) => ({ ...newSet(p), kind: p.kind })) : [newSet()];
-    return { id: uid4(), exerciseId: ex.id, name: ex.name, note: '', restSeconds: 0, sets };
+    const e: WExercise = { id: uid4(), exerciseId: ex.id, name: ex.name, note: '', restSeconds: 0, sets };
+    return sides.includes(ex.id) ? withSides(e, true) : e;
   };
   const onPick = (picked: Exercise[]) => {
     if (picking === 'add') update({ ...w, exercises: [...w.exercises, ...picked.map(fromLibrary)] });
@@ -147,9 +150,11 @@ export function ActiveWorkout({
       {w.source === 'watch' && <p className="watch-note">Started on your watch. Changes here sync both ways.</p>}
 
       {w.exercises.map((ex, i) => {
-        const prev = previousSets(history, ex.exerciseId);
         const lib = exerciseById.get(ex.exerciseId);
-        const tip = suggestNext(history, ex.exerciseId, lib?.equipment);
+        // Machine exercises only look at workouts from this gym.
+        const hist = historyAt(history, gymOf(w), lib?.equipment);
+        const prev = prevMatches(ex.sets, previousSets(hist, ex.exerciseId));
+        const tip = suggestNext(hist, ex.exerciseId, lib?.equipment);
         let n = 0;
         return (
           <section key={ex.id} className="ex-block">
@@ -165,6 +170,14 @@ export function ActiveWorkout({
                   ...(i > 0 ? [{ label: 'Move Up', icon: <IconUp />, onClick: () => move(i, -1) }] : []),
                   ...(i < w.exercises.length - 1 ? [{ label: 'Move Down', icon: <IconDown />, onClick: () => move(i, 1) }] : []),
                   { label: 'Replace Exercise', icon: <IconSearch />, onClick: () => setPicking(ex.id) },
+                  {
+                    label: ex.sides ? 'Both sides together' : 'Left and right separately',
+                    icon: <IconSwap />,
+                    onClick: () => {
+                      setSidesFor(uid, ex.exerciseId, !ex.sides).catch(console.error);
+                      setEx(ex.id, (x) => withSides(x, !x.sides));
+                    },
+                  },
                   { label: 'Remove Exercise', icon: <IconTrash />, danger: true, onClick: () => setEx(ex.id, () => null) },
                 ]}
               />
@@ -201,6 +214,7 @@ export function ActiveWorkout({
                 <b>{suggestText(tip)}</b> <span className="muted">· tap to fill</span>
               </button>
             )}
+            {ex.sides && <p className="sides-note">Left and right separately · start with your left</p>}
             {(notesOpen[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add a note" value={ex.note} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
             )}
@@ -217,22 +231,23 @@ export function ActiveWorkout({
               </span>
             </div>
             {ex.sets.map((s, j) => {
-              if (s.kind !== 'warmup') n += 1;
+              if (s.kind !== 'warmup' && s.side !== 'R') n += 1;
               const p = prev[j];
+              const label = `${KIND_LABEL[s.kind] || n}${sideLabel(s)}`;
               return (
                 <div key={s.id} className={`log-grid ${rpeOn ? 'rpe' : ''} ${s.done ? 'done' : ''}`}>
                   <button
                     className={`kind ${s.kind}`}
                     onClick={() =>
                       setSetMenu({
-                        title: `Set ${KIND_LABEL[s.kind] || n}`,
+                        title: `Set ${label}`,
                         kind: s.kind,
                         pick: (k) => setSet(ex.id, s.id, { kind: k }),
                         remove: () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) })),
                       })
                     }
                   >
-                    {s.done && s.prs?.length ? '🏆' : KIND_LABEL[s.kind] || n}
+                    {s.done && s.prs?.length ? '🏆' : label}
                   </button>
                   <button className="prev" disabled={!p} onClick={() => p && setSet(ex.id, s.id, { kg: p.kg, reps: p.reps })}>
                     {p ? `${fmtKg(p.kg ?? 0)}kg x ${p.reps ?? 0}` : '–'}
@@ -260,7 +275,7 @@ export function ActiveWorkout({
                         // Record check against every earlier workout and the sets already ticked today.
                         const set = { ...s, kg: patch.kg ?? s.kg, reps: patch.reps ?? s.reps };
                         const bw = exerciseById.get(ex.exerciseId)?.equipment === 'Bodyweight';
-                        const { prs, text } = liveRecords(history ?? [], w, ex.exerciseId, set, bw);
+                        const { prs, text } = liveRecords(hist, w, ex.exerciseId, set, bw);
                         if (prs.length) {
                           patch.prs = prs;
                           setToast({ exerciseId: ex.exerciseId, name: ex.name, text });
@@ -276,7 +291,9 @@ export function ActiveWorkout({
                           e.id === ex.id ? { ...e, sets: e.sets.map((y) => (y.id === s.id ? { ...y, ...patch } : y)) } : e,
                         ),
                       });
-                      if (done && ex.restSeconds > 0) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds });
+                      // Left side done: go straight to the right side, rest after it.
+                      const nextIsRight = s.side === 'L' && ex.sets[j + 1]?.side === 'R' && !ex.sets[j + 1].done;
+                      if (done && ex.restSeconds > 0 && !nextIsRight) setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds });
                     }}
                   >
                     <IconCheck size={20} />
@@ -285,7 +302,17 @@ export function ActiveWorkout({
               );
             })}
             <div className="row">
-              <button className="ghost-btn" onClick={() => setEx(ex.id, (x) => ({ ...x, sets: [...x.sets, newSet(x.sets.at(-1))] }))}>
+              <button
+                className="ghost-btn"
+                onClick={() =>
+                  setEx(ex.id, (x) => {
+                    const last = x.sets.at(-1);
+                    const add = newSet(last);
+                    // Left/right: add a whole pair.
+                    return { ...x, sets: [...x.sets, ...(x.sides ? expand([{ ...add, side: undefined }]) : [add])] };
+                  })
+                }
+              >
                 <IconPlus size={18} /> Add Set
               </button>
             </div>
