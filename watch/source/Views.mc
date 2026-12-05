@@ -514,6 +514,12 @@ class WorkoutView extends WatchUi.View {
         }
     }
 
+    // True when the current exercise hasn't been introduced yet.
+    static function needsIntro() {
+        var e = getApp().session.curEx();
+        return e != null && !e["id"].equals(getApp().introShown);
+    }
+
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -527,10 +533,10 @@ class WorkoutView extends WatchUi.View {
 
         // List button at the top (all exercises); clock at the bottom
         dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.42, h * 0.04, w * 0.16, h * 0.075, h * 0.0375);
+        dc.fillRoundedRectangle(w * 0.4, h * 0.035, w * 0.2, h * 0.085, h * 0.0425);
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
         for (var i = -1; i <= 1; i++) {
-            dc.fillRoundedRectangle(w / 2 - 12, h * 0.0775 + i * 8 - 1.5, 24, 3, 1);
+            dc.fillRoundedRectangle(w / 2 - 13, h * 0.0775 + i * 8 - 1.5, 26, 3, 1);
         }
         text(dc, w / 2, h * 0.925, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
 
@@ -538,6 +544,10 @@ class WorkoutView extends WatchUi.View {
         var set = s.curSet();
         if (e == null || set == null) {
             text(dc, w / 2, h * 0.45, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "No exercises.\nTap the top to add one.");
+            return;
+        }
+        if (needsIntro()) {
+            drawIntro(dc, e);
             return;
         }
 
@@ -554,7 +564,7 @@ class WorkoutView extends WatchUi.View {
         var heartW = 22;
         var total = dc.getTextWidthInPixels(setTxt, f) + gap + heartW + 6 + dc.getTextWidthInPixels(hrTxt, f) + gap + dc.getTextWidthInPixels(timeTxt, f);
         var x = w / 2 - total / 2;
-        var y = h * 0.25;
+        var y = h * 0.24;
         dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, f, setTxt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         x += dc.getTextWidthInPixels(setTxt, f) + gap;
@@ -566,28 +576,27 @@ class WorkoutView extends WatchUi.View {
         dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, f, timeTxt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // Kg and Reps wheels
+        // Kg and Reps boxes with - and + under each
         var kgSel = app.selected == :kg;
         var done = set["done"] == true;
-        text(dc, w * 0.28, h * 0.335, Graphics.FONT_XTINY, kgSel ? C.BLUE : Graphics.COLOR_WHITE, "Kg");
-        text(dc, w * 0.72, h * 0.335, Graphics.FONT_XTINY, kgSel ? Graphics.COLOR_WHITE : C.BLUE, "Reps");
-        var kg = set["kg"];
-        drawWheel(dc, w * 0.1, h * 0.37, w * 0.46, h * 0.6,
-            fmtKg(kg),
-            kg == null || kg.toFloat() - KG_STEP < 0 ? "" : fmtKg(kg.toFloat() - KG_STEP),
-            kg == null ? "" : fmtKg(kg.toFloat() + KG_STEP),
-            kgSel, done);
+        text(dc, w * 0.28, h * 0.305, Graphics.FONT_XTINY, kgSel ? C.BLUE : Graphics.COLOR_WHITE, "Kg");
+        text(dc, w * 0.72, h * 0.305, Graphics.FONT_XTINY, kgSel ? Graphics.COLOR_WHITE : C.BLUE, "Reps");
         var reps = set["reps"];
-        drawWheel(dc, w * 0.54, h * 0.37, w * 0.9, h * 0.6,
-            reps == null ? "--" : reps.toString(),
-            reps == null || reps < 1 ? "" : (reps - 1).toString(),
-            reps == null ? "" : (reps + 1).toString(),
-            !kgSel, done);
+        drawBox(dc, w * 0.1, h * 0.335, w * 0.46, h * 0.525, fmtKg(set["kg"]), kgSel, done);
+        drawBox(dc, w * 0.54, h * 0.335, w * 0.9, h * 0.525, reps == null ? "--" : reps.toString(), !kgSel, done);
+        var py = h * 0.585;
+        var pr = w * 0.05;
+        var xs = [0.19, 0.37, 0.63, 0.81];
+        for (var k = 0; k < 4; k++) {
+            dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(w * xs[k], py, pr);
+            drawPlusMinus(dc, w * xs[k], py, pr * 0.5, k % 2 == 1);
+        }
 
         // Previous
         var p = s.previousFor(e["exerciseId"], s.si);
         var prevTxt = p == null ? "No previous" : "Previous: " + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
-        drawFit(dc, w / 2, h * 0.645, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.66, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
 
         // < done >
         var by = h * 0.78;
@@ -607,7 +616,29 @@ class WorkoutView extends WatchUi.View {
         }
     }
 
-    private function drawWheel(dc, x0, y0, x1, y1, cur, above, below, selected, done) {
+    // New exercise: big drawing, name and sets. Tap to start.
+    private function drawIntro(dc, e) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var s = getApp().session;
+        var r = (w * 0.2).toNumber();
+        var cy = h * 0.38;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(w / 2, cy, r);
+        var bmp = getApp().thumbs.get(s.drawingFor(e["exerciseId"]), (r * 1.6).toNumber());
+        if (bmp != null) {
+            dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
+        }
+        drawFit(dc, w / 2, h * 0.66, e["name"], w * 0.8, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        var n = e["sets"].size();
+        text(dc, w / 2, h * 0.735, Graphics.FONT_XTINY, C.GRAY,
+            "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets"));
+        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.32, h * 0.78, w * 0.36, h * 0.09, h * 0.045);
+        text(dc, w / 2, h * 0.825, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Start");
+    }
+
+    private function drawBox(dc, x0, y0, x1, y1, cur, selected, done) {
         var bw = x1 - x0;
         var bh = y1 - y0;
         var rad = bh * 0.22;
@@ -617,87 +648,93 @@ class WorkoutView extends WatchUi.View {
         dc.setColor(selected ? C.BLUE : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
         dc.drawRoundedRectangle(x0, y0, bw, bh, rad);
         dc.setPenWidth(1);
-        var cx = x0 + bw / 2;
-        var cy = y0 + bh / 2;
-        dc.setClip(x0 + 3, y0 + 3, bw - 6, bh - 6);
-        var r = fitText(dc, cur, bw - 16, [Graphics.FONT_NUMBER_MILD, Graphics.FONT_MEDIUM]);
-        // Neighbouring values peek in above and below, like a scroll wheel.
-        var off = dc.getFontHeight(r[0]) * 0.36 + dc.getFontHeight(Graphics.FONT_XTINY) * 0.45;
-        var dim = done ? 0x9ED9AE : 0x5A5A5E;
-        text(dc, cx, cy - off, Graphics.FONT_XTINY, dim, above);
-        text(dc, cx, cy + off, Graphics.FONT_XTINY, dim, below);
+        var r = fitText(dc, cur, bw - 16, [Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE, Graphics.FONT_MEDIUM]);
         dc.setColor(selected && !done ? C.BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, cy, r[0], r[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.clearClip();
+        dc.drawText(x0 + bw / 2, y0 + bh / 2, r[0], r[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
+}
+
+function drawPlusMinus(dc, x, y, r, plus) {
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.fillRectangle(x - r, y - 2, r * 2, 4);
+    if (plus) {
+        dc.fillRectangle(x - 2, y - r, 4, r * 2);
+    }
+}
+
+// One step up or down for kg (2.5) or reps (1), with a short buzz.
+function stepValue(isKg, dir) {
+    var s = getApp().session;
+    var set = s.curSet();
+    if (set == null) {
+        return;
+    }
+    if (isKg) {
+        var v = set["kg"] == null ? 20.0 : set["kg"].toFloat() + dir * KG_STEP;
+        s.setKg(v < 0 ? 0.0 : v);
+    } else {
+        var n = set["reps"] == null ? 8 : set["reps"].toNumber() + dir;
+        s.setReps(n < 0 ? 0 : n);
+    }
+    vibrate(25, 1);
+    WatchUi.requestUpdate();
 }
 
 class WorkoutDelegate extends WatchUi.BehaviorDelegate {
     private var _view;
-    private var _drag = null;      // :kg or :reps while dragging a wheel
-    private var _x0 = 0;
-    private var _y0 = 0;
-    private var _base = 0;
-    private var _steps = 0;
-    private var _dragged = false;
-    private var _moved = false;
-    private var _lastTap = 0;
 
     function initialize(view) {
         BehaviorDelegate.initialize();
         _view = view;
     }
 
-    private function inWheel(x, y) {
-        var dev = System.getDeviceSettings();
-        var w = dev.screenWidth;
-        var h = dev.screenHeight;
-        if (y < h * 0.31 || y > h * 0.62) {
-            return null;
-        }
-        return x < w / 2 ? :kg : :reps;
-    }
-
-    // Taps can arrive as a tap, or as a touch that didn't move; handle once.
     function onTap(evt) {
         var xy = evt.getCoordinates();
-        handleTap(xy[0], xy[1]);
-        return true;
-    }
-
-    private function handleTap(x, y) {
-        var now = System.getTimer();
-        if (now - _lastTap < 400) {
-            return;
-        }
-        _lastTap = now;
+        var x = xy[0];
+        var y = xy[1];
         var app = getApp();
         var s = app.session;
         if (s.w == null) {
             goHome();
-            return;
+            return true;
         }
         var dev = System.getDeviceSettings();
         var w = dev.screenWidth;
         var h = dev.screenHeight;
-        if (y < h * 0.22) {
+        if (y < h * 0.13) {
             openOverview(false);
-            return;
+            return true;
         }
-        var which = inWheel(x, y);
-        if (which != null) {
-            if (s.curSet() == null) {
-                return;
-            }
+        if (s.curSet() == null) {
+            return true;
+        }
+        if (WorkoutView.needsIntro()) {
+            app.introShown = s.curEx()["id"];
+            WatchUi.requestUpdate();
+            return true;
+        }
+        // Kg / Reps boxes: first tap selects, second opens the exact picker
+        if (y > h * 0.3 && y < h * 0.54) {
+            var which = x < w / 2 ? :kg : :reps;
             if (app.selected == which) {
                 openValuePicker(which == :kg);
             } else {
                 app.selected = which;
                 WatchUi.requestUpdate();
             }
-            return;
+            return true;
         }
-        if (y > h * 0.68) {
+        // - and + buttons
+        if (y >= h * 0.54 && y < h * 0.63) {
+            var fx = x.toFloat() / w;
+            var isKg = fx < 0.5;
+            app.selected = isKg ? :kg : :reps;
+            var plus = isKg ? fx > 0.28 : fx > 0.72;
+            stepValue(isKg, plus ? 1 : -1);
+            return true;
+        }
+        // < done >
+        if (y > h * 0.68 && y < h * 0.88) {
             if (x < w * 0.35) {
                 s.prevSet();
             } else if (x > w * 0.65) {
@@ -707,86 +744,39 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
             }
             WatchUi.requestUpdate();
         }
-    }
-
-    // Drag a wheel up or down to change kg or reps.
-    function onDrag(evt) {
-        var s = getApp().session;
-        var xy = evt.getCoordinates();
-        var t = evt.getType();
-        var h = System.getDeviceSettings().screenHeight;
-        if (t == WatchUi.DRAG_TYPE_START) {
-            _x0 = xy[0];
-            _y0 = xy[1];
-            _moved = false;
-            _dragged = false;
-            _steps = 0;
-            var set = s.curSet();
-            _drag = set == null ? null : inWheel(xy[0], xy[1]);
-            if (_drag != null) {
-                var cur = set[_drag == :kg ? "kg" : "reps"];
-                _base = cur == null ? (_drag == :kg ? 20.0 : 8) : cur;
-            }
-            return true;
-        }
-        if (t == WatchUi.DRAG_TYPE_STOP) {
-            if (_dragged) {
-                s.commitEdit();
-            } else if (!_moved) {
-                handleTap(_x0, _y0);
-            }
-            _drag = null;
-            WatchUi.requestUpdate();
-            return true;
-        }
-        var dx = xy[0] - _x0;
-        var dy = xy[1] - _y0;
-        if (dx * dx + dy * dy > 400) {
-            _moved = true;
-        }
-        if (_drag == null) {
-            return true;
-        }
-        var steps = ((_y0 - xy[1]) / (h * 0.06)).toNumber();
-        if (steps != _steps) {
-            _steps = steps;
-            _dragged = true;
-            getApp().selected = _drag;
-            if (_drag == :kg) {
-                var kgV = _base.toFloat() + steps * KG_STEP;
-                s.previewValue(true, kgV < 0 ? 0.0 : kgV);
-            } else {
-                var repsV = _base.toNumber() + steps;
-                s.previewValue(false, repsV < 0 ? 0 : repsV);
-            }
-            WatchUi.requestUpdate();
-        }
         return true;
     }
 
+    // Swipe down (from the top) opens the exercise list, like pulling down a
+    // menu. Left/right do nothing: sets change only with the arrows.
     function onSwipe(evt) {
-        if (_dragged || _drag != null) {
-            return true;
+        if (evt.getDirection() == WatchUi.SWIPE_DOWN) {
+            openOverview(false);
         }
-        var d = evt.getDirection();
-        if (d == WatchUi.SWIPE_LEFT) {
-            getApp().session.nextSet();
-        } else if (d == WatchUi.SWIPE_RIGHT) {
-            getApp().session.prevSet();
-        }
-        WatchUi.requestUpdate();
         return true;
     }
 
-    // Only the top (Start) button ticks a set; screen taps use the ✓ button,
-    // so touching a box never completes the set by accident.
+    function onNextPage() {
+        return true;
+    }
+
+    function onPreviousPage() {
+        return true;
+    }
+
+    // Taps never tick a set by themselves; only the check button or the top button.
     function onSelect() {
         return true;
     }
 
     function onKey(evt) {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
-            tick();
+            if (WorkoutView.needsIntro()) {
+                getApp().introShown = getApp().session.curEx()["id"];
+                WatchUi.requestUpdate();
+            } else {
+                tick();
+            }
             return true;
         }
         return BehaviorDelegate.onKey(evt);
@@ -815,19 +805,6 @@ class WorkoutDelegate extends WatchUi.BehaviorDelegate {
             }
             WatchUi.pushView(new RestView(), new RestDelegate(), WatchUi.SLIDE_UP);
         }
-        WatchUi.requestUpdate();
-        return true;
-    }
-
-    // Lower button: next set; buttons are a backup for the arrows.
-    function onNextPage() {
-        getApp().session.nextSet();
-        WatchUi.requestUpdate();
-        return true;
-    }
-
-    function onPreviousPage() {
-        getApp().session.prevSet();
         WatchUi.requestUpdate();
         return true;
     }

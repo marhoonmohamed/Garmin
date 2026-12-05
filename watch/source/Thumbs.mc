@@ -8,10 +8,9 @@ import Toybox.WatchUi;
 class Thumbs {
     private const BASE = "https://lift-log-c9537.web.app/ex/";
     private var _cache = {};
-    private var _queue = [];
+    private var _queue = [];   // keys "drawing@size"
     private var _busy = false;
     private var _cur = null;
-    private var _size = 64;
 
     function initialize() {
     }
@@ -21,13 +20,13 @@ class Thumbs {
         if (drawing == null) {
             return null;
         }
-        var b = _cache[drawing];
+        var key = drawing + "@" + size;
+        var b = _cache[key];
         if (b != null) {
-            return b == false ? null : b;
+            return b instanceof Lang.Boolean ? null : b;
         }
-        _size = size;
-        if (_queue.indexOf(drawing) < 0 && !drawing.equals(_cur)) {
-            _queue.add(drawing);
+        if (_queue.indexOf(key) < 0 && !key.equals(_cur)) {
+            _queue.add(key);
         }
         next();
         return null;
@@ -43,8 +42,11 @@ class Thumbs {
         _busy = true;
         _cur = _queue[0];
         _queue = _queue.slice(1, null);
-        Communications.makeImageRequest(BASE + _cur + "-0.png", null,
-            {:maxWidth => _size, :maxHeight => _size, :dithering => Communications.IMAGE_DITHERING_NONE},
+        var at = _cur.find("@");
+        var drawing = _cur.substring(0, at);
+        var size = _cur.substring(at + 1, _cur.length()).toNumber();
+        Communications.makeImageRequest(BASE + drawing + "-0.png", null,
+            {:maxWidth => size, :maxHeight => size, :dithering => Communications.IMAGE_DITHERING_NONE},
             method(:onImage));
     }
 

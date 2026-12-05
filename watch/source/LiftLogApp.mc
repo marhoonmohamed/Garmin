@@ -9,7 +9,8 @@ class LiftLogApp extends Application.AppBase {
     var session;
     var thumbs;
     var screen = null;      // :home, :workout, :rest, :done
-    var selected = :kg;     // which wheel is active on the set screen
+    var selected = :kg;     // which box is active on the set screen
+    var introShown = null;  // exercise whose picture screen was already shown
 
     // Rest timer
     var restTotal = 0;      // seconds; 0 = count up
