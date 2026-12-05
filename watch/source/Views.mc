@@ -1445,9 +1445,19 @@ class RestDelegate extends WatchUi.InputDelegate {
         return skip();
     }
 
+    // Top button: skip the rest. Bottom button: 15 seconds more (it sits next
+    // to the +15 on screen); when the rest counts up, it skips too.
     function onKey(evt) {
         var k = evt.getKey();
-        if (k == WatchUi.KEY_ENTER || k == WatchUi.KEY_ESC) {
+        if (k == WatchUi.KEY_ENTER) {
+            return skip();
+        }
+        if (k == WatchUi.KEY_ESC) {
+            if (getApp().restTotal > 0) {
+                getApp().addRest(15);
+                vibrate(25, 1);
+                return true;
+            }
             return skip();
         }
         return false;
