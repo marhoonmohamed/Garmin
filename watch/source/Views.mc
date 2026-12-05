@@ -3,6 +3,7 @@ import Toybox.Attention;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Colours shared with the phone app.
@@ -694,6 +695,10 @@ function drawPlusMinus(dc, x, y, r, plus) {
 
 // One step up or down for kg (2.5) or reps (1), with a short buzz.
 function stepValue(isKg, dir) {
+    stepValueBuzz(isKg, dir, true);
+}
+
+function stepValueBuzz(isKg, dir, buzz) {
     var s = getApp().session;
     var set = s.curSet();
     if (set == null) {
@@ -706,7 +711,9 @@ function stepValue(isKg, dir) {
         var n = set["reps"] == null ? 8 : set["reps"].toNumber() + dir;
         s.setReps(n < 0 ? 0 : n);
     }
-    vibrate(25, 1);
+    if (buzz) {
+        vibrate(25, 1);
+    }
     WatchUi.requestUpdate();
 }
 
@@ -718,7 +725,61 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
         _view = view;
     }
 
+    // Holding - or + keeps stepping until you let go.
+    private var _repeat = null;
+    private var _repIsKg = true;
+    private var _repDir = 1;
+    private var _repCount = 0;
+
+    function onHold(evt) {
+        var xy = evt.getCoordinates();
+        var dev = System.getDeviceSettings();
+        var w = dev.screenWidth;
+        var h = dev.screenHeight;
+        if (WorkoutView.needsIntro() || getApp().session.curSet() == null) {
+            return false;
+        }
+        if (xy[1] >= h * 0.54 && xy[1] < h * 0.63) {
+            var fx = xy[0].toFloat() / w;
+            _repIsKg = fx < 0.5;
+            _repDir = (_repIsKg ? fx > 0.28 : fx > 0.72) ? 1 : -1;
+            getApp().selected = _repIsKg ? :kg : :reps;
+            stepValue(_repIsKg, _repDir);
+            stopRepeat();
+            _repCount = 0;
+            var t = new Timer.Timer();
+            t.start(method(:onRepeat), 150, true);
+            _repeat = t;
+            return true;
+        }
+        return false;
+    }
+
+    function onRelease(evt) {
+        stopRepeat();
+        return false;
+    }
+
+    function onRepeat() as Void {
+        _repCount += 1;
+        // Safety stop in case the release is missed (about 6 seconds).
+        if (_repCount > 40) {
+            stopRepeat();
+            return;
+        }
+        stepValueBuzz(_repIsKg, _repDir, _repCount % 4 == 0);
+    }
+
+    private function stopRepeat() {
+        var t = _repeat;
+        if (t != null) {
+            (t as Timer.Timer).stop();
+            _repeat = null;
+        }
+    }
+
     function onTap(evt) {
+        stopRepeat();
         var xy = evt.getCoordinates();
         var x = xy[0];
         var y = xy[1];
@@ -751,15 +812,10 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             }
             return true;
         }
-        // Kg / Reps boxes: first tap selects, second opens the exact picker
+        // Kg / Reps boxes: a tap selects the box (values change only with - and +)
         if (y > h * 0.3 && y < h * 0.54) {
-            var which = x < w / 2 ? :kg : :reps;
-            if (app.selected == which) {
-                openValuePicker(which == :kg);
-            } else {
-                app.selected = which;
-                WatchUi.requestUpdate();
-            }
+            app.selected = x < w / 2 ? :kg : :reps;
+            WatchUi.requestUpdate();
             return true;
         }
         // - and + buttons
@@ -788,6 +844,7 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
     // Swipe down (from the top) opens the exercise list, like pulling down a
     // menu. Left/right do nothing: sets change only with the arrows.
     function onSwipe(evt) {
+        stopRepeat();
         if (evt.getDirection() == WatchUi.SWIPE_DOWN) {
             openOverview(false);
         }
