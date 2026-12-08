@@ -1786,10 +1786,13 @@ function setsText(sets) {
 }
 
 // ============================================================================
-// Number pad for kg or reps: 1-9, 0, .5 (kg only), delete, and OK.
+// Number pad for kg or reps: blue keys 1-9, then delete (red), 0 (hold or tap
+// its lower part for .5, kg only) and a green tick to save.
 // ============================================================================
 
-const PAD_KEYS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".5", "0", "<"]];
+const PAD_BLUE = 0x3F55C8;
+const PAD_ROWS = [0.33, 0.47, 0.61, 0.76];
+const PAD_COLS = [0.3, 0.5, 0.7];
 
 class KeypadView extends WatchUi.View {
     var isKg;
@@ -1840,46 +1843,57 @@ class KeypadView extends WatchUi.View {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
     }
 
+    private function key(dc, x, y, label, small) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.fillEllipse(x, y, w * 0.085, h * 0.058);
+        if (small != null) {
+            text(dc, x, y - h * 0.014, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+            text(dc, x, y + h * 0.032, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, small);
+        } else {
+            text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+        }
+    }
+
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        // Typed value (or the current one in gray) with its unit
+        // Value on a highlighted box (typed value, or the current one dimmed)
         var shown = str.length() > 0 ? str : current();
-        text(dc, w / 2, h * 0.12, Graphics.FONT_XTINY, C.GRAY, isKg ? "kg" : "reps");
-        text(dc, w / 2, h * 0.2, Graphics.FONT_MEDIUM, str.length() > 0 ? Graphics.COLOR_WHITE : C.GRAY, shown);
-        var r = w * 0.068;
-        for (var row = 0; row < 4; row++) {
+        var f = Graphics.FONT_MEDIUM;
+        var tw = dc.getTextWidthInPixels(shown, f) + w * 0.06;
+        var th = dc.getFontHeight(f);
+        dc.setColor(0x6C6CE0, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, 6);
+        text(dc, w / 2, h * 0.17, f, str.length() > 0 ? Graphics.COLOR_WHITE : 0xD0D0F0, shown);
+        text(dc, w / 2 + tw / 2 + w * 0.06, h * 0.17, Graphics.FONT_XTINY, C.GRAY, isKg ? "kg" : "reps");
+        for (var row = 0; row < 3; row++) {
             for (var col = 0; col < 3; col++) {
-                var k = PAD_KEYS[row][col];
-                if (k.equals(".5") && !isKg) {
-                    continue;
-                }
-                var x = w * (0.3 + col * 0.2);
-                var y = h * (0.34 + row * 0.135);
-                dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(x, y, r);
-                if (k.equals("<")) {
-                    // Delete: a red backspace key (arrow-shaped tag with an X)
-                    var d = r * 0.62;
-                    dc.setColor(0xFF453A, Graphics.COLOR_TRANSPARENT);
-                    dc.fillPolygon([[x - d, y], [x - d * 0.45, y - d * 0.6], [x + d * 0.9, y - d * 0.6],
-                        [x + d * 0.9, y + d * 0.6], [x - d * 0.45, y + d * 0.6]]);
-                    var cx = x + d * 0.25;
-                    var q = d * 0.27;
-                    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-                    dc.setPenWidth(3);
-                    dc.drawLine(cx - q, y - q, cx + q, y + q);
-                    dc.drawLine(cx - q, y + q, cx + q, y - q);
-                    dc.setPenWidth(1);
-                } else {
-                    text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, k);
-                }
+                key(dc, w * PAD_COLS[col], h * PAD_ROWS[row], (row * 3 + col + 1).toString(), null);
             }
         }
-        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.36, h * 0.835, w * 0.28, h * 0.1, h * 0.05);
-        text(dc, w / 2, h * 0.885, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "OK");
+        var by = h * PAD_ROWS[3];
+        // Delete: red key with a white x
+        var dx = w * PAD_COLS[0];
+        var q = w * 0.022;
+        dc.setColor(0xE5383B, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(dx - w * 0.04, by - h * 0.028, w * 0.08, h * 0.056, 5);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(3);
+        dc.drawLine(dx - q, by - q, dx + q, by + q);
+        dc.drawLine(dx - q, by + q, dx + q, by - q);
+        // 0 (with .5 for kg)
+        key(dc, w * PAD_COLS[1], by, "0", isKg ? ".5" : null);
+        // Green tick: save
+        var cx = w * PAD_COLS[2];
+        var c = w * 0.035;
+        dc.setColor(0x34C759, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(6);
+        dc.drawLine(cx - c, by, cx - c / 3, by + c * 0.7);
+        dc.drawLine(cx - c / 3, by + c * 0.7, cx + c, by - c * 0.7);
+        dc.setPenWidth(1);
     }
 }
 
@@ -1891,38 +1905,53 @@ class KeypadDelegate extends WatchUi.InputDelegate {
         _v = v;
     }
 
-    function onTap(evt) {
-        var xy = evt.getCoordinates();
+    // [row, col] of the key under a point, or null.
+    private function hit(xy) {
         var dev = System.getDeviceSettings();
         var fx = xy[0].toFloat() / dev.screenWidth;
         var fy = xy[1].toFloat() / dev.screenHeight;
-        if (fy > 0.82) {
+        if (fy < 0.26 || fy > 0.86 || fx < 0.19 || fx > 0.81) {
+            return null;
+        }
+        var row = 3;
+        for (var i = 0; i < 3; i++) {
+            if (fy < (PAD_ROWS[i] + PAD_ROWS[i + 1]) / 2) {
+                row = i;
+                break;
+            }
+        }
+        var col = fx < 0.4 ? 0 : (fx < 0.6 ? 1 : 2);
+        return [row, col, fy];
+    }
+
+    function onTap(evt) {
+        var p = hit(evt.getCoordinates());
+        if (p == null) {
+            return true;
+        }
+        if (p[0] < 3) {
+            _v.press((p[0] * 3 + p[1] + 1).toString());
+        } else if (p[1] == 0) {
+            _v.press("<");
+        } else if (p[1] == 2) {
             _v.save();
-            return true;
+        } else {
+            // Lower part of the 0 key is .5 (kg)
+            _v.press(_v.isKg && p[2] > PAD_ROWS[3] + 0.012 ? ".5" : "0");
         }
-        if (fy < 0.27 || fx < 0.18 || fx > 0.82) {
-            return true;
-        }
-        var row = ((fy - 0.27) / 0.135).toNumber();
-        var col = ((fx - 0.2) / 0.2).toNumber();
-        if (row > 3) {
-            row = 3;
-        }
-        if (col < 0) {
-            col = 0;
-        }
-        if (col > 2) {
-            col = 2;
-        }
-        var k = PAD_KEYS[row][col];
-        if (k.equals(".5") && !_v.isKg) {
-            return true;
-        }
-        _v.press(k);
         return true;
     }
 
-    // Top button: OK. Back: close without changing.
+    // Hold the 0 key: .5
+    function onHold(evt) {
+        var p = hit(evt.getCoordinates());
+        if (p != null && p[0] == 3 && p[1] == 1 && _v.isKg) {
+            _v.press(".5");
+        }
+        return true;
+    }
+
+    // Top button: save. Back: close without changing.
     function onKey(evt) {
         var k = evt.getKey();
         if (k == WatchUi.KEY_ENTER) {
@@ -1936,7 +1965,6 @@ class KeypadDelegate extends WatchUi.InputDelegate {
         return false;
     }
 
-    // Swipes would otherwise go back; ignore them here.
     function onSwipe(evt) {
         return true;
     }
