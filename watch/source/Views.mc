@@ -1868,7 +1868,6 @@ class KeypadView extends WatchUi.View {
         dc.setColor(0x6C6CE0, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, 6);
         text(dc, w / 2, h * 0.17, f, str.length() > 0 ? Graphics.COLOR_WHITE : 0xD0D0F0, shown);
-        text(dc, w / 2 + tw / 2 + w * 0.06, h * 0.17, Graphics.FONT_XTINY, C.GRAY, isKg ? "kg" : "reps");
         for (var row = 0; row < 3; row++) {
             for (var col = 0; col < 3; col++) {
                 key(dc, w * PAD_COLS[col], h * PAD_ROWS[row], (row * 3 + col + 1).toString(), null);
