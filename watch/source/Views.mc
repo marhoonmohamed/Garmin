@@ -837,7 +837,8 @@ function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done) {
     dc.setColor(selected ? OLIVE : 0x101010, Graphics.COLOR_TRANSPARENT);
     dc.fillRoundedRectangle(x0, y0, bw, bh, rad);
     dc.setPenWidth(3);
-    dc.setColor(done ? C.GREEN : (selected ? LIME : 0x2A2A2A), Graphics.COLOR_TRANSPARENT);
+    // Done = green border; not done yet = blue (brighter on the selected card).
+    dc.setColor(done ? C.GREEN : (selected ? C.BLUE : 0x1F4F8F), Graphics.COLOR_TRANSPARENT);
     dc.drawRoundedRectangle(x0, y0, bw, bh, rad);
     dc.setPenWidth(1);
     var cx = x0 + bw / 2;
