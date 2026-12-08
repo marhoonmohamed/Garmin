@@ -73,7 +73,7 @@ function bottomButton(dc, label, color) {
     var h = dc.getHeight();
     dc.setColor(color, Graphics.COLOR_TRANSPARENT);
     dc.fillRoundedRectangle(w * 0.22, h * 0.76, w * 0.56, h * 0.13, h * 0.065);
-    text(dc, w / 2, h * 0.825, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+    text(dc, w / 2, h * 0.825, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, label);
 }
 
 // ---- Start-up: the Lift logo (a barbell) alone for a second ----------------------
@@ -133,9 +133,9 @@ class PairView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h * 0.2, Graphics.FONT_MEDIUM, C.BLUE, "Pair Lift");
-        text(dc, w / 2, h * 0.43, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "On your phone open\nProfile > Settings >\nPair watch, then tap here");
-        text(dc, w / 2, h * 0.68, Graphics.FONT_XTINY, C.GRAY, status);
+        text(dc, w / 2, h * 0.2, bf(Graphics.FONT_MEDIUM), C.BLUE, "Pair Lift");
+        text(dc, w / 2, h * 0.43, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, "On your phone open\nProfile > Settings >\nPair watch, then tap here");
+        text(dc, w / 2, h * 0.68, bf(Graphics.FONT_XTINY), C.GRAY, status);
         bottomButton(dc, "Enter code", C.BLUE);
     }
 
@@ -378,22 +378,22 @@ class HomeView extends WatchUi.View {
         var waiting = s.outboxCount();
         var foot = waiting > 0 ? waiting + " workout(s) waiting to sync" : status;
         if (s.w != null) {
-            text(dc, w / 2, h * 0.3, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Workout in progress");
-            drawFit(dc, w / 2, h * 0.42, s.w["name"], w * 0.75, [Graphics.FONT_SMALL, Graphics.FONT_TINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
-            text(dc, w / 2, h * 0.54, Graphics.FONT_XTINY, C.GRAY, "Hold for Settings");
-            text(dc, w / 2, h * 0.67, Graphics.FONT_XTINY, C.GRAY, foot);
+            text(dc, w / 2, h * 0.3, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "Workout in progress");
+            drawFit(dc, w / 2, h * 0.42, s.w["name"], w * 0.75, [bf(Graphics.FONT_SMALL), bf(Graphics.FONT_TINY)], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, w / 2, h * 0.54, bf(Graphics.FONT_XTINY), C.GRAY, "Hold for Settings");
+            text(dc, w / 2, h * 0.67, bf(Graphics.FONT_XTINY), C.GRAY, foot);
             bottomButton(dc, "Resume", C.BLUE);
             return;
         }
-        text(dc, w / 2, h * 0.17, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "Which gym?");
+        text(dc, w / 2, h * 0.17, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, "Which gym?");
         var o = GymPickView.order();
         for (var i = 0; i < 2; i++) {
             var y = i == 0 ? h * 0.38 : h * 0.62;
             dc.setColor(gymColor(o[i]), Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(w * 0.14, y - h * 0.095, w * 0.72, h * 0.19, h * 0.095);
-            text(dc, w / 2, y, Graphics.FONT_MEDIUM, Graphics.COLOR_BLACK, Session.gymName(o[i]));
+            text(dc, w / 2, y, bf(Graphics.FONT_MEDIUM), Graphics.COLOR_BLACK, Session.gymName(o[i]));
         }
-        text(dc, w / 2, h * 0.84, Graphics.FONT_XTINY, C.GRAY, foot);
+        text(dc, w / 2, h * 0.84, bf(Graphics.FONT_XTINY), C.GRAY, foot);
     }
 }
 
@@ -532,7 +532,7 @@ class GymTitle extends WatchUi.Drawable {
         var h = dc.getHeight();
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        drawGymPillIn(dc, w / 2, h * 0.6, _gym, Graphics.FONT_XTINY, w * 0.6, h * 0.6);
+        drawGymPillIn(dc, w / 2, h * 0.6, _gym, bf(Graphics.FONT_XTINY), w * 0.6, h * 0.6);
     }
 }
 
@@ -557,15 +557,15 @@ class GymPickView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h * 0.17, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "Which gym?");
+        text(dc, w / 2, h * 0.17, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, "Which gym?");
         var o = order();
         for (var i = 0; i < 2; i++) {
             var y = i == 0 ? h * 0.38 : h * 0.62;
             dc.setColor(gymColor(o[i]), Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(w * 0.14, y - h * 0.095, w * 0.72, h * 0.19, h * 0.095);
-            text(dc, w / 2, y, Graphics.FONT_MEDIUM, Graphics.COLOR_BLACK, Session.gymName(o[i]));
+            text(dc, w / 2, y, bf(Graphics.FONT_MEDIUM), Graphics.COLOR_BLACK, Session.gymName(o[i]));
         }
-        text(dc, w / 2, h * 0.84, Graphics.FONT_XTINY, C.GRAY, "Last used on top");
+        text(dc, w / 2, h * 0.84, bf(Graphics.FONT_XTINY), C.GRAY, "Last used on top");
     }
 }
 
@@ -700,7 +700,7 @@ function fitText(dc, s, maxW, fonts) {
 function drawName(dc, name) {
     var w = dc.getWidth();
     var h = dc.getHeight();
-    var f = Graphics.FONT_TINY;
+    var f = bf(Graphics.FONT_TINY);
     if (dc.getTextWidthInPixels(name, f) <= w * 0.72) {
         text(dc, w / 2, h * 0.14, f, Graphics.COLOR_WHITE, name);
         return;
@@ -720,11 +720,11 @@ function drawName(dc, name) {
         i -= 1;
     }
     if (best < 0) {
-        drawFit(dc, w / 2, h * 0.14, name, w * 0.72, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.14, name, w * 0.72, [bf(Graphics.FONT_TINY), bf(Graphics.FONT_XTINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         return;
     }
     text(dc, w / 2, h * 0.085, f, Graphics.COLOR_WHITE, name.substring(0, best));
-    drawFit(dc, w / 2, h * 0.165, name.substring(best + 1, name.length()), w * 0.74, [f, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+    drawFit(dc, w / 2, h * 0.165, name.substring(best + 1, name.length()), w * 0.74, [f, bf(Graphics.FONT_XTINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
 }
 
 function drawFit(dc, x, y, s, maxW, fonts, color, justify) {
@@ -810,6 +810,26 @@ function drawStopwatch(dc, x, y, r, color) {
 // Fonts sized in pixels (scalable fonts on the Venu 4), so this screen can use
 // the smaller text of the mock. Falls back to the system fonts.
 var _vf = {};
+// The app's text font: bold condensed (like the set screen's exercise name),
+// sized to match the watch's built-in font it replaces.
+var _bf = {};
+function bf(font) {
+    var f = _bf[font];
+    if (f != null) {
+        return f;
+    }
+    var h = System.getDeviceSettings().screenHeight;
+    var k = font == Graphics.FONT_XTINY ? 0.047 : (font == Graphics.FONT_TINY ? 0.056
+        : (font == Graphics.FONT_SMALL ? 0.066 : (font == Graphics.FONT_MEDIUM ? 0.082 : 0.1)));
+    f = vf(h * k, true);
+    // No vector fonts on this watch: keep the built-in one.
+    if (!(Graphics has :getVectorFont)) {
+        f = font;
+    }
+    _bf[font] = f;
+    return f;
+}
+
 function vf(px, bold) {
     var key = px.toNumber() + (bold ? "b" : "r");
     var f = _vf[key];
@@ -1069,19 +1089,19 @@ class WorkoutView extends WatchUi.View {
         app.screen = :workout;
         clear(dc);
         if (s.w == null) {
-            text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Workout ended");
+            text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "Workout ended");
             return;
         }
 
         // Clock at the bottom (the list is on the bottom button, so no list button on top)
         if (!needsIntro()) {
-            text(dc, w / 2, h * 0.925, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
+            text(dc, w / 2, h * 0.925, bf(Graphics.FONT_XTINY), Graphics.COLOR_WHITE, clockText());
         }
 
         var e = s.curEx();
         var set = s.curSet();
         if (e == null || set == null) {
-            text(dc, w / 2, h * 0.45, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "No exercises.\nTap the top to add one.");
+            text(dc, w / 2, h * 0.45, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "No exercises.\nTap the top to add one.");
             return;
         }
         // Picture screen for a new exercise: 1 second, then straight to the sets.
@@ -1111,7 +1131,7 @@ class WorkoutView extends WatchUi.View {
         drawName(dc, e["name"]);
 
         // Set 1/3   heart 75   0:42
-        var f = Graphics.FONT_XTINY;
+        var f = bf(Graphics.FONT_XTINY);
         var setTxt = s.setShortLabel();
         var hr = Recorder.heartRate();
         var hrTxt = hr == null ? "--" : hr.toString();
@@ -1135,8 +1155,8 @@ class WorkoutView extends WatchUi.View {
         // Kg and Reps boxes with - and + under each
         var kgSel = app.selected == :kg;
         var done = set["done"] == true;
-        text(dc, w * 0.28, h * 0.305, Graphics.FONT_XTINY, kgSel ? C.BLUE : Graphics.COLOR_WHITE, "Kg");
-        text(dc, w * 0.72, h * 0.305, Graphics.FONT_XTINY, kgSel ? Graphics.COLOR_WHITE : C.BLUE, "Reps");
+        text(dc, w * 0.28, h * 0.305, bf(Graphics.FONT_XTINY), kgSel ? C.BLUE : Graphics.COLOR_WHITE, "Kg");
+        text(dc, w * 0.72, h * 0.305, bf(Graphics.FONT_XTINY), kgSel ? Graphics.COLOR_WHITE : C.BLUE, "Reps");
         // Left / right exercises: which side this set is
         var side = s.curSide();
         if (side != null) {
@@ -1145,7 +1165,7 @@ class WorkoutView extends WatchUi.View {
             // Small round L / R badge
             var r = h * 0.042;
             dc.fillCircle(w / 2, h * 0.3, r);
-            text(dc, w / 2, h * 0.3, Graphics.FONT_TINY, isLeft ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, isLeft ? "L" : "R");
+            text(dc, w / 2, h * 0.3, bf(Graphics.FONT_TINY), isLeft ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, isLeft ? "L" : "R");
         }
         var reps = set["reps"];
         drawBox(dc, w * 0.1, h * 0.335, w * 0.46, h * 0.525, fmtKg(set["kg"]), kgSel, done);
@@ -1168,9 +1188,9 @@ class WorkoutView extends WatchUi.View {
             var u = h * 0.022;
             drawTrophy(dc, w * 0.16, h * 0.66, u, C.GOLD);
             drawFit(dc, w / 2 + u, h * 0.66, "Record: " + setPrs[0] + (setPrs.size() > 1 ? " +" + (setPrs.size() - 1) : ""),
-                w * 0.66, [Graphics.FONT_XTINY], C.GOLD, Graphics.TEXT_JUSTIFY_CENTER);
+                w * 0.66, [bf(Graphics.FONT_XTINY)], C.GOLD, Graphics.TEXT_JUSTIFY_CENTER);
         } else {
-            drawFit(dc, w / 2, h * 0.66, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
+            drawFit(dc, w / 2, h * 0.66, prevTxt, w * 0.8, [bf(Graphics.FONT_XTINY)], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
         }
 
         // < done >
@@ -1185,7 +1205,7 @@ class WorkoutView extends WatchUi.View {
         dc.setColor(done ? C.GREEN : C.BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.37, by - r, w * 0.26, r * 2, r);
         if (finishNow) {
-            text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Finish");
+            text(dc, w / 2, by, bf(Graphics.FONT_XTINY), Graphics.COLOR_WHITE, "Finish");
         } else {
             drawCheck(dc, w / 2, by, r * 0.45);
         }
@@ -1218,7 +1238,7 @@ class WorkoutView extends WatchUi.View {
         dc.setColor(done ? C.GREEN : (selected ? C.BLUE : 0x3A3A3C), Graphics.COLOR_TRANSPARENT);
         dc.drawRoundedRectangle(x0, y0, bw, bh, rad);
         dc.setPenWidth(1);
-        var r = fitText(dc, cur, bw - 16, [Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE, Graphics.FONT_MEDIUM]);
+        var r = fitText(dc, cur, bw - 16, [Graphics.FONT_NUMBER_MILD, bf(Graphics.FONT_LARGE), bf(Graphics.FONT_MEDIUM)]);
         dc.setColor(selected && !done ? C.BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x0 + bw / 2, y0 + bh / 2, r[0], r[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
@@ -1576,9 +1596,9 @@ class MenuTitle extends WatchUi.Drawable {
         var sub = _sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub;
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        drawFit(dc, w / 2, h * (sub == null ? 0.6 : 0.45), _title, w * 0.6, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * (sub == null ? 0.6 : 0.45), _title, w * 0.6, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         if (sub != null) {
-            text(dc, w / 2, h * 0.8, Graphics.FONT_XTINY, C.BLUE, sub);
+            text(dc, w / 2, h * 0.8, bf(Graphics.FONT_XTINY), C.BLUE, sub);
         }
     }
 }
@@ -1621,9 +1641,9 @@ class ExItem extends WatchUi.CustomMenuItem {
         var cy = h / 2;
         var tx = x0 + rad * 0.8;
         var maxW = x0 + cw - tx - rad * 0.6;
-        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         if (_sub != null) {
-            drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
+            drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [bf(Graphics.FONT_XTINY)], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
         }
     }
 
@@ -1692,7 +1712,7 @@ class FillItem extends WatchUi.CustomMenuItem {
             dc.drawRoundedRectangle(w * 0.25, (h - ph) / 2, w * 0.5, ph, ph / 2);
             dc.setPenWidth(1);
         }
-        text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _label);
+        text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _label);
     }
 }
 
@@ -1712,12 +1732,12 @@ class TextItem extends WatchUi.CustomMenuItem {
         if (_color == null) {
             // Section heading
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 0.13, h * 0.6, Graphics.FONT_SMALL, _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(w * 0.13, h * 0.6, bf(Graphics.FONT_SMALL), _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
         dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.1, 4, w * 0.8, h - 8, (h - 8) * 0.3);
-        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [Graphics.FONT_SMALL, Graphics.FONT_TINY], _color, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [bf(Graphics.FONT_SMALL), bf(Graphics.FONT_TINY)], _color, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -2042,7 +2062,7 @@ class PillItem extends WatchUi.CustomMenuItem {
         dc.fillCircle(bx, h / 2, br);
         drawIcon(dc, _icon, bx, h / 2, br * 0.5, Graphics.COLOR_WHITE);
         drawFit(dc, bx + br + w * 0.04, h / 2, _label, w * 0.9 - (bx + br + w * 0.04) - ph * 0.3,
-            [Graphics.FONT_SMALL, Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+            [bf(Graphics.FONT_SMALL), bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 
@@ -2074,8 +2094,8 @@ class StopTitle extends WatchUi.Drawable {
             left += Session.pairCount(todo);
         }
         var label = left == 0 ? "ALL SETS DONE" : (left + (left == 1 ? " SET LEFT" : " SETS LEFT"));
-        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, left == 0 ? C.GREEN : C.GOLD, label);
-        text(dc, w / 2, h * 0.8, Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, fmtTime(s.elapsedSec()));
+        text(dc, w / 2, h * 0.5, bf(Graphics.FONT_XTINY), left == 0 ? C.GREEN : C.GOLD, label);
+        text(dc, w / 2, h * 0.8, bf(Graphics.FONT_MEDIUM), Graphics.COLOR_WHITE, fmtTime(s.elapsedSec()));
     }
 }
 
@@ -2171,7 +2191,7 @@ class ConfirmView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Discard?");
+        text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "Discard?");
         var u = w * 0.035;
         buttonMark(dc, TOP_DEG, RED);
         var p = edgePt(dc, TOP_DEG, 0.8);
@@ -2313,7 +2333,7 @@ class ProgressView extends WatchUi.View {
         var f = (System.getTimer() - _t0).toFloat() / PROGRESS_MS;
         if (f > 1) { f = 1.0; }
         drawRing(dc, _what == :discard ? RED : C.GREEN, (f * 360).toNumber());
-        text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _what == :discard ? "Discarding" : "Saving");
+        text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _what == :discard ? "Discarding" : "Saving");
     }
 }
 
@@ -2350,7 +2370,7 @@ class ResultView extends WatchUi.View {
     function onUpdate(dc) {
         clear(dc);
         drawRing(dc, C.GREEN, 360);
-        text(dc, dc.getWidth() / 2, dc.getHeight() / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _msg);
+        text(dc, dc.getWidth() / 2, dc.getHeight() / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _msg);
     }
 }
 
@@ -2477,9 +2497,9 @@ class RecordView extends WatchUi.View {
         clear(dc);
         drawRing(dc, C.GOLD, 360);
         drawTrophy(dc, w / 2, h * 0.32, w * 0.11, C.GOLD);
-        text(dc, w / 2, h * 0.56, Graphics.FONT_SMALL, C.GOLD, "NEW RECORD");
+        text(dc, w / 2, h * 0.56, bf(Graphics.FONT_SMALL), C.GOLD, "NEW RECORD");
         var label = _prs[0] + (_prs.size() > 1 ? " +" + (_prs.size() - 1) : "");
-        drawFit(dc, w / 2, h * 0.67, label, w * 0.75, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.67, label, w * 0.75, [bf(Graphics.FONT_TINY), bf(Graphics.FONT_XTINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -2511,7 +2531,7 @@ class RestView extends WatchUi.View {
         var s = app.session;
         clear(dc);
 
-        text(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, C.GRAY, "Rest");
+        text(dc, w / 2, h * 0.13, bf(Graphics.FONT_XTINY), C.GRAY, "Rest");
 
         // Countdown and progress ring
         var left = app.restLeft();
@@ -2535,12 +2555,12 @@ class RestView extends WatchUi.View {
         var set = s.curSet();
         if (e != null && set != null && set["done"] != true) {
             var newEx = app.restNewEx;
-            text(dc, w / 2, h * 0.445, Graphics.FONT_XTINY, newEx ? C.GOLD : C.GRAY, newEx ? "NEXT EXERCISE" : "NEXT");
-            drawFit(dc, w / 2, h * 0.515, e["name"], w * 0.78, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, w / 2, h * 0.445, bf(Graphics.FONT_XTINY), newEx ? C.GOLD : C.GRAY, newEx ? "NEXT EXERCISE" : "NEXT");
+            drawFit(dc, w / 2, h * 0.515, e["name"], w * 0.78, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
             var side = s.curSide();
             var setTxt = s.setShortLabel() + (side == null ? "" : (side.equals("L") ? " Left" : " Right"));
             var target = fmtKg(set["kg"]) + " kg x " + (set["reps"] == null ? "--" : set["reps"]);
-            drawFit(dc, w / 2, h * 0.585, setTxt + "  -  " + target, w * 0.8, [Graphics.FONT_XTINY], C.BLUE, Graphics.TEXT_JUSTIFY_CENTER);
+            drawFit(dc, w / 2, h * 0.585, setTxt + "  -  " + target, w * 0.8, [bf(Graphics.FONT_XTINY)], C.BLUE, Graphics.TEXT_JUSTIFY_CENTER);
         }
 
         // Buttons: -15 s, Skip, +15 s
@@ -2550,13 +2570,13 @@ class RestView extends WatchUi.View {
             dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(w * 0.24, by, br);
             dc.fillCircle(w * 0.76, by, br);
-            text(dc, w * 0.24, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "-15");
-            text(dc, w * 0.76, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "+15");
+            text(dc, w * 0.24, by, bf(Graphics.FONT_XTINY), Graphics.COLOR_WHITE, "-15");
+            text(dc, w * 0.76, by, bf(Graphics.FONT_XTINY), Graphics.COLOR_WHITE, "+15");
         }
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.35, by - br, w * 0.3, br * 2, br);
-        text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Skip");
-        text(dc, w / 2, h * 0.9, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
+        text(dc, w / 2, by, bf(Graphics.FONT_XTINY), Graphics.COLOR_WHITE, "Skip");
+        text(dc, w / 2, h * 0.9, bf(Graphics.FONT_XTINY), Graphics.COLOR_WHITE, clockText());
     }
 }
 
@@ -2628,12 +2648,12 @@ class DoneView extends WatchUi.View {
         var h = dc.getHeight();
         clear(dc);
         drawRing(dc, C.GREEN, 360);
-        text(dc, w / 2, h * 0.18, Graphics.FONT_MEDIUM, C.GREEN, "Nice work!");
-        text(dc, w / 2, h * 0.3, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _sum["name"]);
-        text(dc, w / 2, h * 0.45, Graphics.FONT_TINY, Graphics.COLOR_WHITE,
+        text(dc, w / 2, h * 0.18, bf(Graphics.FONT_MEDIUM), C.GREEN, "Nice work!");
+        text(dc, w / 2, h * 0.3, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _sum["name"]);
+        text(dc, w / 2, h * 0.45, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE,
             fmtTime(_sum["time"]) + "   " + _sum["sets"] + " sets\n" + _sum["volume"] + " kg");
         var waiting = getApp().session.outboxCount();
-        text(dc, w / 2, h * 0.64, Graphics.FONT_XTINY, C.GRAY,
+        text(dc, w / 2, h * 0.64, bf(Graphics.FONT_XTINY), C.GRAY,
             waiting > 0 ? "Sending to phone..." : "Saved to phone and Garmin");
         bottomButton(dc, "Done", C.BLUE);
     }
@@ -2863,10 +2883,10 @@ class KeypadView extends WatchUi.View {
         dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x - kw / 2, y - kh / 2, kw, kh, h * 0.03);
         if (small != null) {
-            text(dc, x, y - h * 0.026, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+            text(dc, x, y - h * 0.026, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, label);
             text(dc, x, y + h * 0.045, tinyFont(h), C.GRAY, small);
         } else {
-            text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+            text(dc, x, y, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, label);
         }
     }
 
@@ -2876,7 +2896,7 @@ class KeypadView extends WatchUi.View {
         clear(dc);
         // Value on a highlighted box (typed value, or the current one dimmed)
         var shown = str.length() > 0 ? str : current();
-        var f = Graphics.FONT_MEDIUM;
+        var f = bf(Graphics.FONT_MEDIUM);
         var tw = dc.getTextWidthInPixels(shown, f) + w * 0.06;
         var th = dc.getFontHeight(f);
         // Value box like the set screen: black with a blue border.
