@@ -1846,14 +1846,14 @@ class KeypadView extends WatchUi.View {
     private function key(dc, x, y, label, small) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var ry = h * 0.058;
-        // Dark gray key, like the app's buttons
+        // Dark gray rounded key, like the app's buttons. The 0 key is taller to fit .5.
+        var kw = w * 0.17;
+        var kh = small != null ? h * 0.15 : h * 0.115;
         dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.fillEllipse(x, y, w * 0.085, ry);
+        dc.fillRoundedRectangle(x - kw / 2, y - kh / 2, kw, kh, h * 0.03);
         if (small != null) {
-            // 0 with a small gray .5 under it
-            text(dc, x, y - h * 0.012, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.03, Graphics.FONT_XTINY, C.GRAY, small);
+            text(dc, x, y - h * 0.026, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+            text(dc, x, y + h * 0.042, Graphics.FONT_XTINY, C.GRAY, small);
         } else {
             text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
         }
