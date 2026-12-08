@@ -1704,7 +1704,7 @@ function openOverview(replace) {
             menu.addItem(new TextItem(:removeEx, "Remove Exercise", RED));
         }
     }
-    menu.addItem(new TextItem(:finish, "Stop Workout", RED));
+    menu.addItem(new TextItem(:finish, "End Workout", RED));
     if (!replace && exs.size() > 0) {
         menu.setFocus(s.ei);
     }
