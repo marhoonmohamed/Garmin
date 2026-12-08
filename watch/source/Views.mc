@@ -1790,8 +1790,7 @@ function setsText(sets) {
 // its lower part for .5, kg only) and a green tick to save.
 // ============================================================================
 
-const PAD_BLUE = 0x2E3A8C;
-const PAD_RIM = 0x5A6CD6;
+const PAD_BLUE = 0x2C2C2E;  // app dark gray keys
 const PAD_ROWS = [0.33, 0.47, 0.61, 0.76];
 const PAD_COLS = [0.3, 0.5, 0.7];
 
@@ -1847,16 +1846,14 @@ class KeypadView extends WatchUi.View {
     private function key(dc, x, y, label, small) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var ry = small != null ? h * 0.074 : h * 0.058;
-        // Navy key with a lighter rim
-        dc.setColor(PAD_RIM, Graphics.COLOR_TRANSPARENT);
-        dc.fillEllipse(x, y, w * 0.085 + 2, ry + 2);
+        var ry = h * 0.058;
+        // Dark gray key, like the app's buttons
         dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillEllipse(x, y, w * 0.085, ry);
         if (small != null) {
-            // Same size 0 as the other digits, a little high; small .5 under it
-            text(dc, x, y - h * 0.024, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.045, Graphics.FONT_XTINY, 0xC8D0FF, small);
+            // 0 with a small gray .5 under it
+            text(dc, x, y - h * 0.012, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+            text(dc, x, y + h * 0.03, Graphics.FONT_XTINY, C.GRAY, small);
         } else {
             text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
         }
@@ -1871,9 +1868,15 @@ class KeypadView extends WatchUi.View {
         var f = Graphics.FONT_MEDIUM;
         var tw = dc.getTextWidthInPixels(shown, f) + w * 0.06;
         var th = dc.getFontHeight(f);
-        dc.setColor(0x9C9CF0, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, 6);
-        text(dc, w / 2, h * 0.17, f, Graphics.COLOR_WHITE, shown);
+        // Value box like the set screen: black with a blue border
+        tw = tw + w * 0.06;
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
+        dc.setPenWidth(3);
+        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
+        dc.setPenWidth(1);
+        text(dc, w / 2, h * 0.17, f, str.length() > 0 ? C.BLUE : Graphics.COLOR_WHITE, shown);
         for (var row = 0; row < 3; row++) {
             for (var col = 0; col < 3; col++) {
                 key(dc, w * PAD_COLS[col], h * PAD_ROWS[row], (row * 3 + col + 1).toString(), null);
@@ -1883,7 +1886,7 @@ class KeypadView extends WatchUi.View {
         // Delete: red backspace shape (pointed left side) with a white x
         var dx = w * PAD_COLS[0];
         var d = w * 0.05;
-        dc.setColor(0xE5383B, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(0xFF5A52, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon([[dx - d, by], [dx - d * 0.45, by - d * 0.6], [dx + d * 0.9, by - d * 0.6],
             [dx + d * 0.9, by + d * 0.6], [dx - d * 0.45, by + d * 0.6]]);
         var qx = dx + d * 0.25;
@@ -1897,7 +1900,7 @@ class KeypadView extends WatchUi.View {
         // Green tick: save
         var cx = w * PAD_COLS[2];
         var c = w * 0.035;
-        dc.setColor(0x34C759, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(C.GREEN, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(6);
         dc.drawLine(cx - c, by, cx - c / 3, by + c * 0.7);
         dc.drawLine(cx - c / 3, by + c * 0.7, cx + c, by - c * 0.7);
