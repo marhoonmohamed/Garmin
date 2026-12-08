@@ -707,6 +707,12 @@ class WorkoutView extends WatchUi.View {
                 _introId = e["id"];
                 _introAt = now;
             }
+            // Still downloading the picture: wait for it, up to 2 extra seconds.
+            if (app.thumbs.get(s.drawingFor(e["exerciseId"]), ((w * 0.17).toNumber() * 1.38).toNumber()) == null
+                && now - _introAt < 2000 && s.drawingFor(e["exerciseId"]) != null) {
+                drawIntro(dc, e);
+                return;
+            }
             var left = INTRO_MS - (now - _introAt);
             if (left > 0) {
                 drawIntro(dc, e);
@@ -715,6 +721,12 @@ class WorkoutView extends WatchUi.View {
             app.introShown = e["id"];
             onUpdate(dc);
             return;
+        }
+
+        // Fetch the next exercise's picture now, so its 1-second screen isn't blank.
+        var exs = s.exercises();
+        if (s.ei + 1 < exs.size()) {
+            app.thumbs.get(s.drawingFor(exs[s.ei + 1]["exerciseId"]), ((w * 0.17).toNumber() * 1.38).toNumber());
         }
 
         // Exercise name, never cut off
