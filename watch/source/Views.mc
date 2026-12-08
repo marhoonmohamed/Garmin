@@ -1685,23 +1685,19 @@ class ExItem extends WatchUi.CustomMenuItem {
             dc.drawRoundedRectangle(x0, 4, cw, h - 8, rad);
             dc.setPenWidth(1);
         }
+        // One line: name on the left, set dots on the right.
         var cy = h / 2;
         var tx = x0 + rad * 0.8;
-        var maxW = x0 + cw - tx - rad * 0.6;
-        var LJ = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
-        drawFit(dc, tx, cy - h * 0.15, _name, maxW, [vf(sh * 0.044, true)], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        // "2/3" on the left, dots on the right: ● ● ○
-        var y = cy + h * 0.18;
         var dotR = sh * 0.014;
         var dotGap = dotR * 2.6;
-        dc.setColor(fin ? C.GREEN : 0x8E8E93, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(tx, y, vf(sh * 0.04, false), fin ? "Done" : d + "/" + n, LJ);
-        if (n <= 8) {
-            var xr = x0 + cw - rad * 0.7 - dotR;
-            for (var j = 0; j < n; j++) {
-                dc.setColor(sets[j]["done"] == true ? (fin ? C.GREEN : LIME) : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(xr - (n - 1 - j) * dotGap, y, dotR);
-            }
+        var nd = n <= 8 ? n : 0;
+        var dotsW = nd == 0 ? 0 : (nd - 1) * dotGap + dotR * 2;
+        var xr = x0 + cw - rad * 0.7 - dotR;
+        var maxW = xr + dotR - dotsW - sh * 0.03 - tx;
+        drawFit(dc, tx, cy, _name, maxW, [vf(sh * 0.044, true)], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        for (var j = 0; j < nd; j++) {
+            dc.setColor(sets[j]["done"] == true ? (fin ? C.GREEN : LIME) : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(xr - (nd - 1 - j) * dotGap, cy, dotR);
         }
     }
 }
@@ -1776,7 +1772,7 @@ function openOverview(replace) {
         goHome();
         return;
     }
-    var menu = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :elapsed)});
+    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :elapsed)});
     var exs = s.exercises();
     for (var i = 0; i < exs.size(); i++) {
         var sets = exs[i]["sets"];
