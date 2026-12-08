@@ -1616,7 +1616,7 @@ class MenuTitle extends WatchUi.Drawable {
         var sub = tight ? null : (_sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub);
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        drawFit(dc, w / 2, h * (tight ? 0.72 : (sub == null ? 0.6 : 0.45)), _title, w * 0.6, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * (tight ? 0.62 : (sub == null ? 0.6 : 0.45)), _title, w * 0.6, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         if (sub != null) {
             text(dc, w / 2, h * 0.8, bf(Graphics.FONT_XTINY), C.BLUE, sub);
         }
@@ -1747,12 +1747,12 @@ class TextItem extends WatchUi.CustomMenuItem {
         if (_color == null) {
             // Section heading
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 0.13, h * 0.6, bf(Graphics.FONT_TINY), _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(w * 0.13, h * 0.6, vf(System.getDeviceSettings().screenHeight * 0.044, true), _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
         dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.1, 4, w * 0.8, h - 8, (h - 8) * 0.3);
-        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [bf(Graphics.FONT_TINY), bf(Graphics.FONT_XTINY)], _color, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [vf(System.getDeviceSettings().screenHeight * 0.044, true)], _color, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -1775,7 +1775,7 @@ function openOverview(replace) {
         return;
     }
     var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :tight),
-        :titleItemHeight => (System.getDeviceSettings().screenHeight * 0.24).toNumber()});
+        :titleItemHeight => (System.getDeviceSettings().screenHeight * 0.28).toNumber()});
     var exs = s.exercises();
     for (var i = 0; i < exs.size(); i++) {
         var sets = exs[i]["sets"];
