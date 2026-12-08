@@ -431,7 +431,7 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .ask-text h3 { margin: 0 0 6px; font-size: 18px; }
 .ask-text p { margin: 0; color: var(--muted); font-size: 15px; }
 .ask-btn { width: 100%; padding: 15px; font-size: 17px; border-radius: 14px; margin-top: 8px; background: var(--accent); color: #fff; }
-.ask-btn.danger { background: var(--danger); }
+.ask-btn.danger { background: var(--danger); color: #fff !important; }
 .ask-btn.cancel { background: #2c2e34; color: var(--text); }
 
 /* Muscle map */
