@@ -772,7 +772,16 @@ class WorkoutView extends WatchUi.View {
         // Previous
         var p = s.previousFor(e["exerciseId"], s.si);
         var prevTxt = p == null ? "No previous" : "Previous: " + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
-        drawFit(dc, w / 2, h * 0.66, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
+        // A set that beat a record says so here, with a small trophy.
+        var setPrs = set["prs"];
+        if (set["done"] == true && setPrs != null && setPrs.size() > 0) {
+            var u = h * 0.022;
+            drawTrophy(dc, w * 0.16, h * 0.66, u, C.GOLD);
+            drawFit(dc, w / 2 + u, h * 0.66, "Record: " + setPrs[0] + (setPrs.size() > 1 ? " +" + (setPrs.size() - 1) : ""),
+                w * 0.66, [Graphics.FONT_XTINY], C.GOLD, Graphics.TEXT_JUSTIFY_CENTER);
+        } else {
+            drawFit(dc, w / 2, h * 0.66, prevTxt, w * 0.8, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
+        }
 
         // < done >
         var by = h * 0.78;
@@ -1057,29 +1066,38 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             leftFirst = Session.isSide(nx, "R") && nx["done"] != true;
         }
         var prs = s.completeSet();
+        var rec = !wasDone && prs.size() > 0;
         if (!wasDone && s.allDone()) {
             // That was the last set: offer to finish right away.
-            vibrate(prs.size() > 0 ? 600 : 200, prs.size() > 0 ? 2 : 1);
+            vibrate(rec ? 600 : 200, rec ? 2 : 1);
             WatchUi.requestUpdate();
-            openConfirm(:finish, false);
+            if (rec) {
+                showRecord(prs, :finish);
+            } else {
+                openConfirm(:finish, false);
+            }
             return true;
         }
         if (!wasDone && leftFirst) {
             getApp().selected = :kg;
-            vibrate(prs.size() > 0 ? 600 : 80, prs.size() > 0 ? 2 : 1);
+            vibrate(rec ? 600 : 80, rec ? 2 : 1);
             WatchUi.requestUpdate();
+            if (rec) {
+                showRecord(prs, :back);
+            }
             return true;
         }
         if (!wasDone) {
             getApp().selected = :kg;
             getApp().restNewEx = s.ei != exBefore;
             getApp().startRest(restFor, prs);
-            if (prs.size() > 0) {
-                vibrate(600, 2);
+            vibrate(rec ? 600 : 80, rec ? 2 : 1);
+            if (rec) {
+                // The record shows for a second, then the rest timer.
+                showRecord(prs, :rest);
             } else {
-                vibrate(80, 1);
+                WatchUi.pushView(new RestView(), new RestDelegate(), WatchUi.SLIDE_UP);
             }
-            WatchUi.pushView(new RestView(), new RestDelegate(), WatchUi.SLIDE_UP);
         }
         WatchUi.requestUpdate();
         return true;
@@ -1920,6 +1938,82 @@ function finishWorkout(updateRoutine) {
     WatchUi.switchToView(new ProgressView(:save, updateRoutine), new BusyDelegate(), WatchUi.SLIDE_IMMEDIATE);
 }
 
+// ---- New record: a trophy for one second, then on to what's next --------------
+
+function showRecord(prs, next) {
+    var v = new RecordView(prs, next);
+    WatchUi.pushView(v, new BusyDelegate(), WatchUi.SLIDE_IMMEDIATE);
+}
+
+function drawTrophy(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    // cup
+    dc.fillPolygon([[x - u, y - u], [x + u, y - u], [x + u * 0.8, y - u * 0.2], [x + u * 0.35, y + u * 0.35],
+                    [x - u * 0.35, y + u * 0.35], [x - u * 0.8, y - u * 0.2]]);
+    // handles
+    var pen = (u * 0.18).toNumber();
+    if (pen < 2) { pen = 2; }
+    dc.setPenWidth(pen);
+    dc.drawArc(x - u, y - u * 0.55, u * 0.4, Graphics.ARC_COUNTER_CLOCKWISE, 90, 270);
+    dc.drawArc(x + u, y - u * 0.55, u * 0.4, Graphics.ARC_CLOCKWISE, 90, 270);
+    dc.setPenWidth(1);
+    // stem and base
+    dc.fillRectangle(x - u * 0.15, y + u * 0.3, u * 0.3, u * 0.45);
+    dc.fillRoundedRectangle(x - u * 0.6, y + u * 0.72, u * 1.2, u * 0.3, u * 0.1);
+}
+
+class RecordView extends WatchUi.View {
+    private var _prs;
+    private var _next;
+    private var _timer = null;
+    private var _gone = false;
+
+    function initialize(prs, next) {
+        View.initialize();
+        _prs = prs;
+        _next = next;
+    }
+
+    function onShow() {
+        if (_timer == null && !_gone) {
+            var t = new Timer.Timer();
+            t.start(method(:onDone), 1000, false);
+            _timer = t;
+        }
+    }
+
+    function onHide() {
+        var t = _timer;
+        if (t != null) {
+            (t as Timer.Timer).stop();
+            _timer = null;
+        }
+    }
+
+    function onDone() as Void {
+        _timer = null;
+        _gone = true;
+        if (_next == :rest) {
+            WatchUi.switchToView(new RestView(), new RestDelegate(), WatchUi.SLIDE_UP);
+        } else if (_next == :finish) {
+            openStopMenu(true);
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        }
+    }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        clear(dc);
+        drawRing(dc, C.GOLD, 360);
+        drawTrophy(dc, w / 2, h * 0.32, w * 0.11, C.GOLD);
+        text(dc, w / 2, h * 0.56, Graphics.FONT_SMALL, C.GOLD, "NEW RECORD");
+        var label = _prs[0] + (_prs.size() > 1 ? " +" + (_prs.size() - 1) : "");
+        drawFit(dc, w / 2, h * 0.67, label, w * 0.75, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+}
+
 // ============================================================================
 // Rest timer (and the trophy when a set beats a record)
 // ============================================================================
@@ -1948,16 +2042,7 @@ class RestView extends WatchUi.View {
         var s = app.session;
         clear(dc);
 
-        // Record banner, else a small "Rest" label
-        var prs = app.restPrs;
-        if (prs != null && prs.size() > 0) {
-            dc.setColor(C.GOLD, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(w * 0.2, h * 0.075, w * 0.6, h * 0.1, h * 0.05);
-            var label = "NEW RECORD: " + prs[0] + (prs.size() > 1 ? " +" + (prs.size() - 1) : "");
-            drawFit(dc, w / 2, h * 0.125, label, w * 0.56, [Graphics.FONT_XTINY], Graphics.COLOR_BLACK, Graphics.TEXT_JUSTIFY_CENTER);
-        } else {
-            text(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, C.GRAY, "Rest");
-        }
+        text(dc, w / 2, h * 0.13, Graphics.FONT_XTINY, C.GRAY, "Rest");
 
         // Countdown and progress ring
         var left = app.restLeft();
