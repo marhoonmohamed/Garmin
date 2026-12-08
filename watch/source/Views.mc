@@ -1043,6 +1043,8 @@ class WorkoutView extends WatchUi.View {
         var h = dc.getHeight();
         var app = getApp();
         var s = app.session;
+        // The start flow can leave the screen marked as home; this view is on screen.
+        app.screen = :workout;
         clear(dc);
         if (s.w == null) {
             text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Workout ended");
@@ -1617,7 +1619,7 @@ class ExItem extends WatchUi.CustomMenuItem {
         var cy = h / 2;
         var tx = x0 + rad * 0.8;
         var maxW = x0 + cw - tx - rad * 0.6;
-        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         if (_sub != null) {
             drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
         }
@@ -1714,6 +1716,12 @@ function openOverview(replace) {
         }
     }
     menu.addItem(new TextItem(:addEx, "Add Exercise", C.BLUE));
+    if (s.curEx() != null) {
+        menu.addItem(new TextItem(:replaceEx, "Replace Exercise", C.BLUE));
+        if (exs.size() > 1) {
+            menu.addItem(new TextItem(:removeEx, "Remove Exercise", RED));
+        }
+    }
     menu.addItem(new TextItem(:finish, "Stop Workout", RED));
     if (!replace && exs.size() > 0) {
         menu.setFocus(s.ei);
@@ -1735,7 +1743,14 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         var s = getApp().session;
         if (id instanceof Number) {
-            openExerciseActions(id);
+            // Straight to the exercise; Replace / Remove are in the Actions below.
+            s.goToExercise(id);
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :replaceEx) {
+            openPicker(:replace, s.ei, s.altsFor(s.curEx()["exerciseId"]), "Replace", true);
+        } else if (id == :removeEx) {
+            s.removeExercise(s.ei);
+            openOverview(true);
         } else if (id == :addEx) {
             openGroups(:add, -1);
         } else if (id == :addSet) {
@@ -1758,100 +1773,6 @@ class SubMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onBack() {
         openOverview(true);
-    }
-}
-
-// Tapping an exercise in the list: its name, a big "Go to exercise"
-// button, and smaller Replace / Remove buttons.
-function openExerciseActions(i) {
-    var v = new ExerciseView(i);
-    WatchUi.switchToView(v, new ExerciseViewDelegate(i), WatchUi.SLIDE_IMMEDIATE);
-}
-
-class ExerciseView extends WatchUi.View {
-    private var _i;
-
-    function initialize(i) {
-        View.initialize();
-        _i = i;
-    }
-
-    function onUpdate(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        var s = getApp().session;
-        clear(dc);
-        var exs = s.exercises();
-        if (_i >= exs.size()) {
-            return;
-        }
-        var e = exs[_i];
-        drawFit(dc, w / 2, h * 0.36, e["name"], w * 0.82, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
-        var sets = e["sets"];
-        var d = 0;
-        for (var j = 0; j < sets.size(); j++) {
-            if (sets[j]["done"] == true) {
-                d += 1;
-            }
-        }
-        text(dc, w / 2, h * 0.45, Graphics.FONT_XTINY, C.GRAY, setsText(sets) + " done");
-        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.18, h * 0.56, w * 0.64, h * 0.11, h * 0.055);
-        text(dc, w / 2, h * 0.615, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "Go to exercise");
-        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.18, h * 0.7, w * 0.31, h * 0.1, h * 0.05);
-        dc.fillRoundedRectangle(w * 0.51, h * 0.7, w * 0.31, h * 0.1, h * 0.05);
-        text(dc, w * 0.335, h * 0.75, Graphics.FONT_XTINY, C.BLUE, "Replace");
-        text(dc, w * 0.665, h * 0.75, Graphics.FONT_XTINY, exs.size() > 1 ? 0xFF453A : C.GRAY, "Remove");
-        text(dc, w / 2, h * 0.88, Graphics.FONT_XTINY, C.GRAY, "Back: list");
-    }
-}
-
-class ExerciseViewDelegate extends WatchUi.InputDelegate {
-    private var _i;
-
-    function initialize(i) {
-        InputDelegate.initialize();
-        _i = i;
-    }
-
-    function onTap(evt) {
-        var xy = evt.getCoordinates();
-        var dev = System.getDeviceSettings();
-        var w = dev.screenWidth;
-        var h = dev.screenHeight;
-        var s = getApp().session;
-        var y = xy[1];
-        if (y > h * 0.54 && y < h * 0.685) {
-            go();
-        } else if (y >= h * 0.685 && y < h * 0.83) {
-            if (xy[0] < w / 2) {
-                var e = s.exercises()[_i];
-                openPicker(:replace, _i, s.altsFor(e["exerciseId"]), "Replace", true);
-            } else if (s.exercises().size() > 1) {
-                s.removeExercise(_i);
-                openOverview(true);
-            }
-        }
-        return true;
-    }
-
-    private function go() {
-        getApp().session.goToExercise(_i);
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
-    }
-
-    function onKey(evt) {
-        var k = evt.getKey();
-        if (k == WatchUi.KEY_ENTER) {
-            go();
-            return true;
-        }
-        if (k == WatchUi.KEY_ESC) {
-            openOverview(true);
-            return true;
-        }
-        return false;
     }
 }
 

@@ -105,7 +105,7 @@ class LiftLogApp extends Application.AppBase {
         _ticks += 1;
         // A short buzz 3 seconds before the rest ends, so you can get set.
         // (The trial set screen shows the rest as a ring on the set screen itself.)
-        var resting = screen == :rest || (screen == :workout && newSetStyle());
+        var resting = screen == :rest || (newSetStyle() && session.w != null && screen != :progress && screen != :done);
         if (resting && restTotal > 0 && !_warned && _restEnd - Time.now().value() <= 3) {
             _warned = true;
             vibrate(150, 1);
