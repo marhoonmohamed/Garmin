@@ -1517,7 +1517,12 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             return true;
         }
         if (!wasDone && leftFirst) {
-            getApp().stopRest();
+            // Trial layout: the rest ring runs after every side too. Classic: none until the right side.
+            if (newSetStyle()) {
+                getApp().startRest(restFor, prs);
+            } else {
+                getApp().stopRest();
+            }
             getApp().selected = :kg;
             vibrate(rec ? 600 : 80, rec ? 2 : 1);
             WatchUi.requestUpdate();
