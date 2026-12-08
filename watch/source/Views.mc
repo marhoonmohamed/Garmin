@@ -469,6 +469,7 @@ class HomeDelegate extends WatchUi.InputDelegate {
     function onMenu() {
         var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Settings", null)});
         m.addItem(new TextItem(:refresh, "Sync now", C.BLUE));
+        m.addItem(new ExItem(:style, "Set screen", newSetStyle() ? "New (tap to use Classic)" : "Classic (tap to try New)", null, false));
         m.addItem(new ExItem(:unpair, "Unpair watch", "Pair again with a new code", null, false));
         WatchUi.pushView(m, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
         return true;
@@ -639,6 +640,8 @@ class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
             openWorkout();
         } else if (id == :refresh) {
             _view.refresh();
+        } else if (id == :style) {
+            toggleSetStyle();
         } else if (id == :unpair) {
             app.api.unpair();
             var v = new PairView();
@@ -741,6 +744,182 @@ function drawCheck(dc, x, y, r) {
 
 const INTRO_MS = 1000;  // the exercise picture shows this long, then the sets
 
+// ---- Trial set screen ("New" in Settings) --------------------------------------
+
+const LIME = 0xD4F06A;
+const OLIVE = 0x1A1F08;
+const NEW_BOX_TOP = 0.29;
+const NEW_BOX_BOT = 0.61;
+
+function newSetStyle() {
+    return "new".equals(Application.Storage.getValue("setStyle"));
+}
+
+function toggleSetStyle() {
+    Application.Storage.setValue("setStyle", newSetStyle() ? "classic" : "new");
+}
+
+// "Incline Chest Press (Machine)" -> ["Incline Chest Press", "Machine"]
+function splitName(name) {
+    var i = name.find(" (");
+    if (i != null && name.substring(name.length() - 1, name.length()).equals(")")) {
+        return [name.substring(0, i), name.substring(i + 2, name.length() - 1)];
+    }
+    return [name, ""];
+}
+
+function drawChevronUD(dc, x, y, r, up, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(3);
+    var d = up ? -1 : 1;
+    dc.drawLine(x - r, y - d * r / 2, x, y + d * r / 2);
+    dc.drawLine(x, y + d * r / 2, x + r, y - d * r / 2);
+    dc.setPenWidth(1);
+}
+
+function drawStopwatch(dc, x, y, r, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(2);
+    dc.drawCircle(x, y + r * 0.15, r);
+    dc.drawLine(x, y + r * 0.15, x, y - r * 0.45);
+    dc.setPenWidth(1);
+    dc.fillRectangle(x - r * 0.35, y - r * 1.25, r * 0.7, r * 0.3);
+}
+
+// A big card for kg or reps.
+function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done) {
+    var w = dc.getWidth();
+    var bw = x1 - x0;
+    var bh = y1 - y0;
+    var rad = w * 0.06;
+    dc.setColor(selected ? OLIVE : 0x111111, Graphics.COLOR_TRANSPARENT);
+    dc.fillRoundedRectangle(x0, y0, bw, bh, rad);
+    dc.setPenWidth(3);
+    dc.setColor(done ? C.GREEN : (selected ? LIME : 0x2C2C2E), Graphics.COLOR_TRANSPARENT);
+    dc.drawRoundedRectangle(x0, y0, bw, bh, rad);
+    dc.setPenWidth(1);
+    var cx = x0 + bw / 2;
+    if (selected) {
+        drawChevronUD(dc, cx, y0 + bh * 0.12, bw * 0.06, true, LIME);
+        drawChevronUD(dc, cx, y0 + bh * 0.88, bw * 0.06, false, LIME);
+    }
+    var r = fitText(dc, value, bw - 14, [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE]);
+    dc.setColor(selected ? Graphics.COLOR_WHITE : 0xCFCFCF, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(cx, y0 + bh * 0.45, r[0], r[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    text(dc, cx, y0 + bh * 0.72, Graphics.FONT_XTINY, selected ? LIME : C.GRAY, label);
+}
+
+// Hint beside a physical button: a coloured arc on the edge and a small word.
+function edgeHint(dc, deg, color, label) {
+    var w = dc.getWidth();
+    var pen = (w * 0.018).toNumber();
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(pen);
+    dc.drawArc(w / 2, dc.getHeight() / 2, w / 2 - pen * 1.5, Graphics.ARC_COUNTER_CLOCKWISE, deg - 13, deg + 13);
+    dc.setPenWidth(1);
+    var p = edgePt(dc, deg, 0.74);
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(p[0], p[1], Graphics.FONT_XTINY, label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+}
+
+function drawSetNew(dc, s, e, set, app) {
+    var w = dc.getWidth();
+    var h = dc.getHeight();
+    clear(dc);
+    text(dc, w / 2, h * 0.07, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
+    var parts = splitName(e["name"]);
+    drawFit(dc, w / 2, h * 0.15, parts[0], w * 0.72, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+
+    // "Machine  ● ● ●  Set 1 of 3"
+    var f = Graphics.FONT_XTINY;
+    var sets = e["sets"];
+    var n = sets.size() > 8 ? 0 : sets.size();
+    var dotR = h * 0.011;
+    var dotGap = dotR * 2.8;
+    var lbl = s.setShortLabel();
+    var k = lbl.find("/");
+    if (k != null) {
+        lbl = lbl.substring(0, k) + " of " + lbl.substring(k + 1, lbl.length());
+    }
+    var eq = parts[1];
+    var gap = w * 0.025;
+    var total = (eq.length() > 0 ? dc.getTextWidthInPixels(eq, f) + gap : 0) + n * dotGap + gap + dc.getTextWidthInPixels(lbl, f);
+    var x = w / 2 - total / 2;
+    var y = h * 0.225;
+    if (eq.length() > 0) {
+        dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, f, eq, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        x += dc.getTextWidthInPixels(eq, f) + gap;
+    }
+    for (var j = 0; j < n; j++) {
+        var on = sets[j]["done"] == true || j == s.si;
+        dc.setColor(on ? LIME : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x + dotR, y, dotR);
+        x += dotGap;
+    }
+    x += gap - (dotGap - dotR * 2);
+    dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x, y, f, lbl, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+    // Cards
+    var kgSel = app.selected == :kg;
+    var done = set["done"] == true;
+    var reps = set["reps"];
+    drawCardNew(dc, w * 0.12, h * NEW_BOX_TOP, w * 0.485, h * NEW_BOX_BOT, fmtKg(set["kg"]), "KG", kgSel, done);
+    drawCardNew(dc, w * 0.515, h * NEW_BOX_TOP, w * 0.88, h * NEW_BOX_BOT, reps == null ? "--" : reps.toString(), "REPS", !kgSel, done);
+    // Left / right badge between the cards
+    var side = s.curSide();
+    if (side != null) {
+        var isLeft = side.equals("L");
+        dc.setColor(isLeft ? C.BLUE : C.GOLD, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(w / 2, h * NEW_BOX_TOP, h * 0.038);
+        text(dc, w / 2, h * NEW_BOX_TOP, Graphics.FONT_XTINY, isLeft ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, isLeft ? "L" : "R");
+    }
+
+    // Last time / record
+    var setPrs = set["prs"];
+    var line;
+    var lineColor = C.GRAY;
+    if (done && setPrs != null && setPrs.size() > 0) {
+        line = "Record: " + setPrs[0] + (setPrs.size() > 1 ? " +" + (setPrs.size() - 1) : "");
+        lineColor = C.GOLD;
+    } else {
+        var p = s.previousFor(e["exerciseId"], s.si);
+        if (p == null) {
+            line = "No previous";
+        } else {
+            var same = p[0] != null && set["kg"] != null && p[0].toFloat() == set["kg"].toFloat() && p[1] != null && reps != null && p[1].toNumber() == reps.toNumber();
+            line = (same ? "Same as last time - " : "Last time - ") + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
+        }
+    }
+    drawFit(dc, w / 2, h * 0.665, line, w * 0.8, [Graphics.FONT_XTINY], lineColor, Graphics.TEXT_JUSTIFY_CENTER);
+
+    // Heart rate and time since the last set
+    var hr = Recorder.heartRate();
+    var hrTxt = hr == null ? "--" : hr.toString();
+    var inSet = fmtTime(s.idleSec()) + " in set";
+    var iw = h * 0.035;
+    var total2 = iw + 6 + dc.getTextWidthInPixels(hrTxt, f) + w * 0.06 + iw + 6 + dc.getTextWidthInPixels(inSet, f);
+    var x2 = w / 2 - total2 / 2;
+    var y2 = h * 0.745;
+    drawHeart(dc, x2 + iw / 2, y2, iw * 0.45);
+    x2 += iw + 6;
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x2, y2, f, hrTxt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    x2 += dc.getTextWidthInPixels(hrTxt, f) + w * 0.06;
+    drawStopwatch(dc, x2 + iw / 2, y2, iw * 0.42, C.GRAY);
+    x2 += iw + 6;
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x2, y2, f, inSet, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+    text(dc, w / 2, h * 0.83, Graphics.FONT_XTINY, 0x6E6E73, "Tap a number - swipe up/down");
+
+    // The two buttons
+    var allDone = done && s.allDone();
+    edgeHint(dc, TOP_DEG, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "NEXT" : "LOG"));
+    edgeHint(dc, BOTTOM_DEG, 0x6E6E73, "BACK");
+}
+
 class WorkoutView extends WatchUi.View {
     private var _introId = null;  // exercise whose picture is on screen
     private var _introAt = 0;     // when it appeared (System.getTimer ms)
@@ -807,6 +986,12 @@ class WorkoutView extends WatchUi.View {
             }
             app.introShown = e["id"];
             onUpdate(dc);
+            return;
+        }
+
+        // Trial layout (Settings > Set screen): big cards, lime accent.
+        if (newSetStyle()) {
+            drawSetNew(dc, s, e, set, app);
             return;
         }
 
@@ -1001,6 +1186,23 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
         if (WorkoutView.needsIntro() || getApp().session.curSet() == null) {
             return false;
         }
+        if (newSetStyle()) {
+            // Trial layout: hold the top / bottom of the selected card to keep stepping.
+            var f = (xy[1].toFloat() / h - NEW_BOX_TOP) / (NEW_BOX_BOT - NEW_BOX_TOP);
+            var isKg = xy[0] < w / 2;
+            if (f < 0 || f > 1 || (f >= 0.28 && f <= 0.72) || (getApp().selected == :kg) != isKg) {
+                return false;
+            }
+            _repIsKg = isKg;
+            _repDir = f < 0.28 ? 1 : -1;
+            stepValue(_repIsKg, _repDir);
+            stopRepeat();
+            _repCount = 0;
+            var t2 = new Timer.Timer();
+            t2.start(method(:onRepeat), 150, true);
+            _repeat = t2;
+            return true;
+        }
         if (xy[1] >= h * 0.54 && xy[1] < h * 0.63) {
             var fx = xy[0].toFloat() / w;
             _repIsKg = fx < 0.5;
@@ -1074,6 +1276,9 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             }
             return true;
         }
+        if (newSetStyle()) {
+            return tapNew(x, y, w, h);
+        }
         // Kg / Reps boxes: a tap opens the number pad for that box
         if (y > h * 0.3 && y < h * 0.54) {
             app.selected = x < w / 2 ? :kg : :reps;
@@ -1108,8 +1313,51 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
     // menu. Left/right do nothing: sets change only with the arrows.
     function onSwipe(evt) {
         stopRepeat();
-        if (evt.getDirection() == WatchUi.SWIPE_DOWN) {
+        var d = evt.getDirection();
+        if (newSetStyle() && !WorkoutView.needsIntro() && getApp().session.curSet() != null) {
+            // Trial layout: up/down changes the selected number, left/right moves between sets.
+            var isKg = getApp().selected == :kg;
+            if (d == WatchUi.SWIPE_UP) {
+                stepValue(isKg, 1);
+            } else if (d == WatchUi.SWIPE_DOWN) {
+                stepValue(isKg, -1);
+            } else if (d == WatchUi.SWIPE_LEFT) {
+                getApp().session.nextSet();
+                WatchUi.requestUpdate();
+            } else if (d == WatchUi.SWIPE_RIGHT) {
+                getApp().session.prevSet();
+                WatchUi.requestUpdate();
+            }
+            return true;
+        }
+        if (d == WatchUi.SWIPE_DOWN) {
             openOverview(false);
+        }
+        return true;
+    }
+
+    // Trial layout taps: a card selects it; on the selected card the top part is +,
+    // the bottom part is -, the middle opens the number pad.
+    private function tapNew(x, y, w, h) {
+        var app = getApp();
+        if (y < h * NEW_BOX_TOP || y > h * NEW_BOX_BOT) {
+            return true;
+        }
+        var isKg = x < w / 2;
+        var want = isKg ? :kg : :reps;
+        if (app.selected != want) {
+            app.selected = want;
+            WatchUi.requestUpdate();
+            return true;
+        }
+        var f = (y.toFloat() / h - NEW_BOX_TOP) / (NEW_BOX_BOT - NEW_BOX_TOP);
+        if (f < 0.28) {
+            stepValue(isKg, 1);
+        } else if (f > 0.72) {
+            stepValue(isKg, -1);
+        } else {
+            var kv = new KeypadView(isKg);
+            WatchUi.pushView(kv, new KeypadDelegate(kv), WatchUi.SLIDE_UP);
         }
         return true;
     }
