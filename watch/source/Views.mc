@@ -1690,20 +1690,19 @@ class ExItem extends WatchUi.CustomMenuItem {
         var maxW = x0 + cw - tx - rad * 0.6;
         var LJ = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
         drawFit(dc, tx, cy - h * 0.15, _name, maxW, [vf(sh * 0.044, true)], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        // ● ● ○  2/3 sets
+        // "2/3" on the left, dots on the right: ● ● ○
         var y = cy + h * 0.18;
         var dotR = sh * 0.014;
         var dotGap = dotR * 2.6;
-        var x = tx;
+        dc.setColor(fin ? C.GREEN : 0x8E8E93, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(tx, y, vf(sh * 0.04, false), fin ? "Done" : d + "/" + n, LJ);
         if (n <= 8) {
+            var xr = x0 + cw - rad * 0.7 - dotR;
             for (var j = 0; j < n; j++) {
                 dc.setColor(sets[j]["done"] == true ? (fin ? C.GREEN : LIME) : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
-                dc.fillCircle(x + dotR + j * dotGap, y, dotR);
+                dc.fillCircle(xr - (n - 1 - j) * dotGap, y, dotR);
             }
-            x += n == 0 ? 0 : (n - 1) * dotGap + dotR * 2 + sh * 0.022;
         }
-        dc.setColor(fin ? C.GREEN : 0x8E8E93, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, vf(sh * 0.04, false), fin ? "Done" : d + "/" + n, LJ);
     }
 }
 
