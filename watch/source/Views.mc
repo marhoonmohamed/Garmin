@@ -824,9 +824,16 @@ class WorkoutView extends WatchUi.View {
         dc.fillCircle(w * 0.735, by, br);
         drawChevron(dc, w * 0.265, by, br * 0.6, true);
         drawChevron(dc, w * 0.735, by, br * 0.6, false);
-        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.37, by - br, w * 0.26, br * 2, br);
-        text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Start");
+        // All sets of this exercise done: a green "Finished" instead of Start.
+        var fin = e["sets"].size() > 0;
+        for (var j = 0; j < e["sets"].size(); j++) {
+            if (e["sets"][j]["done"] != true) {
+                fin = false;
+            }
+        }
+        dc.setColor(fin ? C.GREEN : C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.35, by - br, w * 0.3, br * 2, br);
+        text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, fin ? "Finished" : "Start");
     }
 
     private function drawBox(dc, x0, y0, x1, y1, cur, selected, done) {
