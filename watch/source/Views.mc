@@ -4,6 +4,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Timer;
+import Toybox.Math;
 import Toybox.WatchUi;
 
 // Colours shared with the phone app.
