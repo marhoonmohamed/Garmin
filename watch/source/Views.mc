@@ -1222,9 +1222,7 @@ function openOverview(replace) {
             menu.addItem(new TextItem(:removeSet, "Remove Set", Graphics.COLOR_WHITE));
         }
     }
-    menu.addItem(new TextItem(:finish, "Finish Workout", C.GREEN));
-    menu.addItem(new TextItem(:discard, "Discard Workout", 0xFF453A));
-    menu.addItem(new TextItem(:leave, "Exit, keep workout", Graphics.COLOR_WHITE));
+    menu.addItem(new TextItem(:finish, "Stop Workout", RED));
     if (!replace && exs.size() > 0) {
         menu.setFocus(s.ei);
     }
@@ -1250,12 +1248,7 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
             s.removeSet();
             WatchUi.popView(WatchUi.SLIDE_DOWN);
         } else if (id == :finish) {
-            openConfirm(:finish, true);
-        } else if (id == :discard) {
-            openConfirm(:discard, true);
-        } else if (id == :leave) {
-            // Back to the watch face. The workout is kept: open Lift and tap Resume.
-            System.exit();
+            openStopMenu(true);
         }
     }
 }
@@ -1459,50 +1452,456 @@ class GroupsDelegate extends SubMenuDelegate {
 
 // ---- Finish / discard ------------------------------------------------------------
 
-function openConfirm(what, replace) {
-    var s = getApp().session;
-    var m;
-    if (what == :finish) {
-        m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK,
-            {:title => new MenuTitle(s.allDone() ? "All sets done!" : "Finish?", s.doneCount() + " sets done")});
-        m.addItem(new TextItem(:yes, "Finish workout", C.GREEN));
-        m.addItem(new TextItem(:no, "Continue", C.BLUE));
-    } else {
-        m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Discard?", null)});
-        m.addItem(new TextItem(:no, "Continue", C.BLUE));
-        m.addItem(new TextItem(:yes, "Discard workout", 0xFF453A));
+// ---- Garmin-style stop flow ----------------------------------------------------
+// Like the watch's own workouts: a stop menu (Resume / Save / Discard) with a
+// red ring, a "Discard?" screen answered with the side buttons (top = yes,
+// bottom = back), then a "Discarding" / "Saving" ring and a green done ring.
+
+const RED = 0xFF453A;
+const TOP_DEG = 35;     // where the top button sits on the round screen
+const BOTTOM_DEG = -35; // and the bottom button
+
+// A ring around the screen edge: sweep degrees clockwise from 12 o'clock.
+function drawRing(dc, color, sweep) {
+    var w = dc.getWidth();
+    var h = dc.getHeight();
+    var pen = (w * 0.028).toNumber();
+    var r = w / 2 - pen;
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(pen);
+    if (sweep >= 360) {
+        dc.drawCircle(w / 2, h / 2, r);
+    } else if (sweep > 0) {
+        dc.drawArc(w / 2, h / 2, r, Graphics.ARC_CLOCKWISE, 90, 90 - sweep);
     }
-    showMenu(m, new ConfirmDelegate(what), replace);
+    dc.setPenWidth(1);
 }
 
-class ConfirmDelegate extends WatchUi.Menu2InputDelegate {
-    private var _what;
+// Point at angle deg (0 = 3 o'clock, counter-clockwise) and radius frac of the half width.
+function edgePt(dc, deg, frac) {
+    var a = Math.toRadians(deg);
+    var r = dc.getWidth() / 2 * frac;
+    return [dc.getWidth() / 2 + r * Math.cos(a), dc.getHeight() / 2 - r * Math.sin(a)];
+}
 
-    function initialize(what) {
+// A short coloured mark on the edge beside a physical button.
+function buttonMark(dc, deg, color) {
+    var w = dc.getWidth();
+    var pen = (w * 0.022).toNumber();
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(pen);
+    dc.drawArc(w / 2, dc.getHeight() / 2, w / 2 - pen, Graphics.ARC_COUNTER_CLOCKWISE, deg - 9, deg + 9);
+    dc.setPenWidth(1);
+}
+
+// Small icons, centred on x, y with size u (about the icon's half width).
+function iconTrash(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.fillRectangle(x - u, y - u * 0.75, u * 2, u * 0.3);           // lid
+    dc.fillRectangle(x - u * 0.35, y - u * 1.0, u * 0.7, u * 0.3);   // handle
+    dc.fillPolygon([[x - u * 0.8, y - u * 0.35], [x + u * 0.8, y - u * 0.35],
+                    [x + u * 0.62, y + u], [x - u * 0.62, y + u]]);  // bin
+}
+
+function iconBack(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    var pen = (u * 0.3).toNumber();
+    if (pen < 2) { pen = 2; }
+    dc.setPenWidth(pen);
+    // hook: down from the top right, then left to the arrow head
+    dc.drawLine(x + u * 0.7, y - u * 0.9, x + u * 0.7, y + u * 0.3);
+    dc.drawLine(x + u * 0.7, y + u * 0.3, x - u * 0.3, y + u * 0.3);
+    dc.setPenWidth(1);
+    dc.fillPolygon([[x - u, y + u * 0.3], [x - u * 0.2, y - u * 0.35], [x - u * 0.2, y + u * 0.95]]);
+}
+
+function iconPlay(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.fillPolygon([[x - u * 0.55, y - u * 0.8], [x + u * 0.85, y], [x - u * 0.55, y + u * 0.8]]);
+}
+
+function iconSave(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.fillRectangle(x - u * 0.2, y - u, u * 0.4, u * 0.9);
+    dc.fillPolygon([[x - u * 0.65, y - u * 0.2], [x + u * 0.65, y - u * 0.2], [x, y + u * 0.5]]);
+    dc.fillRectangle(x - u * 0.85, y + u * 0.7, u * 1.7, u * 0.25);
+}
+
+function iconExit(dc, x, y, u, color) {
+    // pause bars: the workout waits for you
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.fillRectangle(x - u * 0.6, y - u * 0.75, u * 0.4, u * 1.5);
+    dc.fillRectangle(x + u * 0.2, y - u * 0.75, u * 0.4, u * 1.5);
+}
+
+function drawIcon(dc, icon, x, y, u, color) {
+    if (icon == :play) { iconPlay(dc, x, y, u, color); }
+    else if (icon == :save) { iconSave(dc, x, y, u, color); }
+    else if (icon == :trash) { iconTrash(dc, x, y, u, color); }
+    else if (icon == :back) { iconBack(dc, x, y, u, color); }
+    else if (icon == :exit) { iconExit(dc, x, y, u, color); }
+}
+
+// A pill row with a round icon badge on the left, like Garmin's menus.
+class PillItem extends WatchUi.CustomMenuItem {
+    private var _label;
+    private var _icon;
+    private var _color;
+
+    function initialize(id, label, icon, color) {
+        CustomMenuItem.initialize(id, {});
+        _label = label;
+        _icon = icon;
+        _color = color;
+    }
+
+    function draw(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var ph = h - 10;
+        var x0 = w * 0.1;
+        dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x0, 5, w * 0.8, ph, ph / 2);
+        var br = ph * 0.38;
+        var bx = x0 + ph / 2;
+        dc.setColor(_color, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(bx, h / 2, br);
+        drawIcon(dc, _icon, bx, h / 2, br * 0.5, Graphics.COLOR_WHITE);
+        drawFit(dc, bx + br + w * 0.04, h / 2, _label, w * 0.9 - (bx + br + w * 0.04) - ph * 0.3,
+            [Graphics.FONT_SMALL, Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+    }
+}
+
+class StopTitle extends WatchUi.Drawable {
+    private var _head;
+
+    function initialize(head) {
+        Drawable.initialize({});
+        _head = head;
+    }
+
+    function draw(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        var s = getApp().session;
+        var kcal = Recorder.summary()["kcal"];
+        var label = _head != null ? _head : (kcal != null ? "TOTAL CAL." : "TIME");
+        var value = kcal != null ? kcal.toString() : (s.w == null ? "" : fmtTime(s.elapsedSec()));
+        if (_head != null) {
+            value = s.doneCount() + " sets  " + (s.w == null ? "" : fmtTime(s.elapsedSec()));
+        }
+        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, _head != null ? C.GREEN : Graphics.COLOR_WHITE, label);
+        text(dc, w / 2, h * 0.8, _head != null ? Graphics.FONT_XTINY : Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, value);
+    }
+}
+
+class RingFg extends WatchUi.Drawable {
+    private var _color;
+
+    function initialize(color) {
+        Drawable.initialize({});
+        _color = color;
+    }
+
+    function draw(dc) {
+        drawRing(dc, _color, 360);
+    }
+}
+
+function openStopMenu(replace) {
+    var s = getApp().session;
+    if (s.w == null) {
+        goHome();
+        return;
+    }
+    var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {
+        :title => new StopTitle(s.allDone() ? "All sets done!" : null),
+        :foreground => new RingFg(RED)
+    });
+    m.addItem(new PillItem(:resume, "Resume", :play, C.BLUE));
+    m.addItem(new PillItem(:save, "Save", :save, C.GREEN));
+    m.addItem(new PillItem(:leave, "Resume Later", :exit, C.DARK));
+    m.addItem(new PillItem(:discard, "Discard", :trash, RED));
+    if (s.allDone()) {
+        m.setFocus(1);
+    }
+    showMenu(m, new StopDelegate(), replace);
+}
+
+// Kept for the older call sites: finish = stop menu, discard = Discard? screen.
+function openConfirm(what, replace) {
+    if (what == :finish) {
+        openStopMenu(replace);
+    } else {
+        var v = new ConfirmView(:discard);
+        if (replace) {
+            WatchUi.switchToView(v, new ConfirmViewDelegate(v), WatchUi.SLIDE_IMMEDIATE);
+        } else {
+            WatchUi.pushView(v, new ConfirmViewDelegate(v), WatchUi.SLIDE_UP);
+        }
+    }
+}
+
+class StopDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
         Menu2InputDelegate.initialize();
-        _what = what;
     }
 
     function onSelect(item) {
+        var id = item.getId();
         var s = getApp().session;
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-        if (item.getId() != :yes) {
-            return;
-        }
-        if (_what == :finish) {
+        if (id == :resume) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :save) {
             var change = s.routineChangeText();
             if (change != null) {
                 var m = new WatchUi.Menu2({:title => "Update routine?"});
                 m.addItem(new WatchUi.MenuItem("Update routine", change, :update, null));
                 m.addItem(new WatchUi.MenuItem("Keep routine as is", "Only this workout changes", :keep, null));
-                WatchUi.pushView(m, new RoutineUpdateDelegate(), WatchUi.SLIDE_UP);
+                WatchUi.switchToView(m, new RoutineUpdateDelegate(), WatchUi.SLIDE_LEFT);
                 return;
             }
             finishWorkout(false);
-        } else {
-            s.discard();
-            goHome();
+        } else if (id == :leave) {
+            // Back to the watch face. The workout is kept: open Lift and tap Resume.
+            System.exit();
+        } else if (id == :discard) {
+            var v = new ConfirmView(:discard);
+            WatchUi.switchToView(v, new ConfirmViewDelegate(v), WatchUi.SLIDE_LEFT);
         }
+    }
+}
+
+// "Discard?" answered with the buttons: top (red trash) = yes, bottom (arrow) = back.
+class ConfirmView extends WatchUi.View {
+    var what;
+
+    function initialize(w) {
+        View.initialize();
+        what = w;
+    }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        clear(dc);
+        text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Discard?");
+        var u = w * 0.035;
+        buttonMark(dc, TOP_DEG, RED);
+        var p = edgePt(dc, TOP_DEG, 0.8);
+        iconTrash(dc, p[0], p[1], u, RED);
+        buttonMark(dc, BOTTOM_DEG, Graphics.COLOR_WHITE);
+        p = edgePt(dc, BOTTOM_DEG, 0.8);
+        iconBack(dc, p[0], p[1], u, Graphics.COLOR_WHITE);
+    }
+}
+
+class ConfirmViewDelegate extends WatchUi.InputDelegate {
+    private var _v;
+
+    function initialize(v) {
+        InputDelegate.initialize();
+        _v = v;
+    }
+
+    function yes() {
+        WatchUi.switchToView(new ProgressView(:discard, false), new BusyDelegate(), WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    function no() {
+        // Back to the stop menu, like Garmin.
+        openStopMenu(true);
+    }
+
+    function onKey(evt) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
+            yes();
+            return true;
+        }
+        if (k == WatchUi.KEY_ESC) {
+            no();
+            return true;
+        }
+        return false;
+    }
+
+    // Tapping the icons works too.
+    function onTap(evt) {
+        var xy = evt.getCoordinates();
+        var w = System.getDeviceSettings().screenWidth;
+        var h = System.getDeviceSettings().screenHeight;
+        if (xy[0] > w * 0.6 && xy[1] < h * 0.45) {
+            yes();
+        } else if (xy[0] > w * 0.6 && xy[1] > h * 0.55) {
+            no();
+        }
+        return true;
+    }
+
+    function onSwipe(evt) {
+        if (evt.getDirection() == WatchUi.SWIPE_RIGHT) {
+            no();
+            return true;
+        }
+        return false;
+    }
+}
+
+// "Saving" / "Discarding" with a ring filling the edge, then the result.
+const PROGRESS_MS = 1200;
+
+class ProgressView extends WatchUi.View {
+    private var _what;
+    private var _update;
+    private var _t0 = 0;
+    private var _timer = null;
+    private var _ran = false;
+    private var _over = false;
+    private var _sum = null;
+
+    function initialize(what, updateRoutine) {
+        View.initialize();
+        _what = what;
+        _update = updateRoutine;
+    }
+
+    function onShow() {
+        getApp().screen = :progress;
+        if (_timer == null && !_over) {
+            _t0 = System.getTimer();
+            var t = new Timer.Timer();
+            t.start(method(:onTick), 50, true);
+            _timer = t;
+        }
+    }
+
+    function onHide() {
+        stopTimer();
+    }
+
+    private function stopTimer() {
+        var t = _timer;
+        if (t != null) {
+            (t as Timer.Timer).stop();
+            _timer = null;
+        }
+    }
+
+    function onTick() as Void {
+        if (!_ran) {
+            _ran = true;
+            var s = getApp().session;
+            if (_what == :discard) {
+                s.discard();
+            } else {
+                _sum = {
+                    "name" => s.w["name"],
+                    "time" => s.elapsedSec(),
+                    "sets" => s.doneCount(),
+                    "volume" => s.volume().toNumber()
+                };
+                s.finish(_update);
+            }
+        }
+        if (System.getTimer() - _t0 >= PROGRESS_MS) {
+            _over = true;
+            stopTimer();
+            if (_what == :discard) {
+                vibrate(200, 1);
+                var r = new ResultView("Workout\nDiscarded");
+                WatchUi.switchToView(r, new ResultDelegate(), WatchUi.SLIDE_IMMEDIATE);
+            } else {
+                vibrate(300, 1);
+                WatchUi.switchToView(new DoneView(_sum), new DoneDelegate(), WatchUi.SLIDE_IMMEDIATE);
+            }
+            return;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        clear(dc);
+        var f = (System.getTimer() - _t0).toFloat() / PROGRESS_MS;
+        if (f > 1) { f = 1.0; }
+        drawRing(dc, _what == :discard ? RED : C.GREEN, (f * 360).toNumber());
+        text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _what == :discard ? "Discarding" : "Saving");
+    }
+}
+
+// Green ring + message, then home after 2 s (or on any press).
+class ResultView extends WatchUi.View {
+    private var _msg;
+    private var _timer = null;
+
+    function initialize(msg) {
+        View.initialize();
+        _msg = msg;
+    }
+
+    function onShow() {
+        getApp().screen = :progress;
+        var t = new Timer.Timer();
+        t.start(method(:onDone), 2000, false);
+        _timer = t;
+    }
+
+    function onHide() {
+        var t = _timer;
+        if (t != null) {
+            (t as Timer.Timer).stop();
+            _timer = null;
+        }
+    }
+
+    function onDone() as Void {
+        _timer = null;
+        goHome();
+    }
+
+    function onUpdate(dc) {
+        clear(dc);
+        drawRing(dc, C.GREEN, 360);
+        text(dc, dc.getWidth() / 2, dc.getHeight() / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _msg);
+    }
+}
+
+// Ignores every press while saving or discarding.
+class BusyDelegate extends WatchUi.InputDelegate {
+    function initialize() {
+        InputDelegate.initialize();
+    }
+
+    function onKey(evt) {
+        return true;
+    }
+
+    function onTap(evt) {
+        return true;
+    }
+
+    function onSwipe(evt) {
+        return true;
+    }
+}
+
+class ResultDelegate extends WatchUi.InputDelegate {
+    function initialize() {
+        InputDelegate.initialize();
+    }
+
+    function onKey(evt) {
+        goHome();
+        return true;
+    }
+
+    function onTap(evt) {
+        goHome();
+        return true;
     }
 }
 
@@ -1512,23 +1911,16 @@ class RoutineUpdateDelegate extends WatchUi.Menu2InputDelegate {
     }
 
     function onSelect(item) {
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
         finishWorkout(item.getId() == :update);
+    }
+
+    function onBack() {
+        openStopMenu(true);
     }
 }
 
 function finishWorkout(updateRoutine) {
-    var s = getApp().session;
-    var summary = {
-        "name" => s.w["name"],
-        "time" => s.elapsedSec(),
-        "sets" => s.doneCount(),
-        "volume" => s.volume().toNumber()
-    };
-    s.finish(updateRoutine);
-    vibrate(300, 1);
-    var v = new DoneView(summary);
-    WatchUi.switchToView(v, new DoneDelegate(), WatchUi.SLIDE_LEFT);
+    WatchUi.switchToView(new ProgressView(:save, updateRoutine), new BusyDelegate(), WatchUi.SLIDE_IMMEDIATE);
 }
 
 // ============================================================================
@@ -1684,6 +2076,7 @@ class DoneView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
+        drawRing(dc, C.GREEN, 360);
         text(dc, w / 2, h * 0.18, Graphics.FONT_MEDIUM, C.GREEN, "Nice work!");
         text(dc, w / 2, h * 0.3, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _sum["name"]);
         text(dc, w / 2, h * 0.45, Graphics.FONT_TINY, Graphics.COLOR_WHITE,
