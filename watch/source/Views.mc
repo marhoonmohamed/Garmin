@@ -1556,12 +1556,10 @@ class PillItem extends WatchUi.CustomMenuItem {
     }
 }
 
+// Top of the stop menu: how many sets are left (or "ALL SETS DONE") and the time.
 class StopTitle extends WatchUi.Drawable {
-    private var _head;
-
-    function initialize(head) {
+    function initialize() {
         Drawable.initialize({});
-        _head = head;
     }
 
     function draw(dc) {
@@ -1570,14 +1568,24 @@ class StopTitle extends WatchUi.Drawable {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         var s = getApp().session;
-        var kcal = Recorder.summary()["kcal"];
-        var label = _head != null ? _head : (kcal != null ? "TOTAL CAL." : "TIME");
-        var value = kcal != null ? kcal.toString() : (s.w == null ? "" : fmtTime(s.elapsedSec()));
-        if (_head != null) {
-            value = s.doneCount() + " sets  " + (s.w == null ? "" : fmtTime(s.elapsedSec()));
+        if (s.w == null) {
+            return;
         }
-        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, _head != null ? C.GREEN : Graphics.COLOR_WHITE, label);
-        text(dc, w / 2, h * 0.8, _head != null ? Graphics.FONT_XTINY : Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, value);
+        var left = 0;
+        var exs = s.exercises();
+        for (var i = 0; i < exs.size(); i++) {
+            var sets = exs[i]["sets"];
+            var todo = [];
+            for (var j = 0; j < sets.size(); j++) {
+                if (sets[j]["done"] != true) {
+                    todo.add(sets[j]);
+                }
+            }
+            left += Session.pairCount(todo);
+        }
+        var label = left == 0 ? "ALL SETS DONE" : (left + (left == 1 ? " SET LEFT" : " SETS LEFT"));
+        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, left == 0 ? C.GREEN : C.GOLD, label);
+        text(dc, w / 2, h * 0.8, Graphics.FONT_MEDIUM, Graphics.COLOR_WHITE, fmtTime(s.elapsedSec()));
     }
 }
 
@@ -1601,7 +1609,7 @@ function openStopMenu(replace) {
         return;
     }
     var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {
-        :title => new StopTitle(s.allDone() ? "All sets done!" : null),
+        :title => new StopTitle(),
         :foreground => new RingFg(RED)
     });
     m.addItem(new PillItem(:resume, "Resume", :play, C.BLUE));
