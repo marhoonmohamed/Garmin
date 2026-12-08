@@ -819,11 +819,17 @@ function bf(font) {
     if (f != null) {
         return f;
     }
-    var h = System.getDeviceSettings().screenHeight;
-    var k = font == Graphics.FONT_XTINY ? 0.047 : (font == Graphics.FONT_TINY ? 0.056
-        : (font == Graphics.FONT_SMALL ? 0.066 : (font == Graphics.FONT_MEDIUM ? 0.082 : 0.1)));
+    // Same height as the built-in font it replaces.
+    var px;
+    if (Graphics has :getFontHeight) {
+        px = Graphics.getFontHeight(font);
+    } else {
+        var h = System.getDeviceSettings().screenHeight;
+        px = h * (font == Graphics.FONT_XTINY ? 0.094 : (font == Graphics.FONT_TINY ? 0.11
+            : (font == Graphics.FONT_SMALL ? 0.13 : (font == Graphics.FONT_MEDIUM ? 0.16 : 0.2))));
+    }
     // Like the set screen: names and titles bold, small secondary text regular.
-    f = vf(h * k, font != Graphics.FONT_XTINY);
+    f = vf(px, font != Graphics.FONT_XTINY);
     // No vector fonts on this watch: keep the built-in one.
     if (!(Graphics has :getVectorFont)) {
         f = font;
