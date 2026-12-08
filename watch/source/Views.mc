@@ -447,11 +447,22 @@ class HomeDelegate extends WatchUi.InputDelegate {
         return choose(0);
     }
 
+    private var _later = null;
+
     private function choose(i) {
         var g = GymPickView.order()[i];
         getApp().session.pickGym(g);
-        openStartMenu(_view);
+        // Open the routine list a moment later, so the same tap can't also
+        // land on the first routine and start it.
+        var t = new Timer.Timer();
+        t.start(method(:openList), 200, false);
+        _later = t;
         return true;
+    }
+
+    function openList() as Void {
+        _later = null;
+        openStartMenu(_view);
     }
 
     // Hold the lower button: settings
