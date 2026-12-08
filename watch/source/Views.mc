@@ -810,7 +810,8 @@ function drawStopwatch(dc, x, y, r, color) {
 // Fonts sized in pixels (scalable fonts on the Venu 4), so this screen can use
 // the smaller text of the mock. Falls back to the system fonts.
 var _vf = {};
-// The app's text font: bold condensed (like the set screen's exercise name),
+// The app's text font, as on the set screen: bold for names, titles and buttons,
+// regular for small secondary text;
 // sized to match the watch's built-in font it replaces.
 var _bf = {};
 function bf(font) {
@@ -821,7 +822,8 @@ function bf(font) {
     var h = System.getDeviceSettings().screenHeight;
     var k = font == Graphics.FONT_XTINY ? 0.047 : (font == Graphics.FONT_TINY ? 0.056
         : (font == Graphics.FONT_SMALL ? 0.066 : (font == Graphics.FONT_MEDIUM ? 0.082 : 0.1)));
-    f = vf(h * k, true);
+    // Like the set screen: names and titles bold, small secondary text regular.
+    f = vf(h * k, font != Graphics.FONT_XTINY);
     // No vector fonts on this watch: keep the built-in one.
     if (!(Graphics has :getVectorFont)) {
         f = font;
