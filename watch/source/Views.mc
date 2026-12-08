@@ -748,12 +748,12 @@ const INTRO_MS = 1000;  // the exercise picture shows this long, then the sets
 
 const LIME = 0xD4F06A;
 const OLIVE = 0x1A1F08;
-const NEW_BOX_TOP = 0.25;
-const NEW_BOX_BOT = 0.65;
-const NEW_KG_X0 = 0.15;
+const NEW_BOX_TOP = 0.255;
+const NEW_BOX_BOT = 0.66;
+const NEW_KG_X0 = 0.14;
 const NEW_KG_X1 = 0.48;
 const NEW_RP_X0 = 0.52;
-const NEW_RP_X1 = 0.855;
+const NEW_RP_X1 = 0.865;
 
 function newSetStyle() {
     return "new".equals(Application.Storage.getValue("setStyle"));
@@ -847,7 +847,7 @@ function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done) {
     dc.setColor(selected ? Graphics.COLOR_WHITE : 0xCFCFCF, Graphics.COLOR_TRANSPARENT);
     dc.drawText(cx, y0 + bh * 0.44, nf, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     dc.setColor(selected ? LIME : C.GRAY, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(cx, y0 + bh * 0.69, vf(h * 0.028, true), label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    dc.drawText(cx, y0 + bh * 0.69, vf(h * 0.035, true), label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 }
 
 // Hint beside a physical button: a coloured arc on the edge (from..to degrees)
@@ -860,7 +860,7 @@ function edgeHint(dc, from, to, color, label, lx, ly) {
     dc.setPenWidth(pen);
     dc.drawArc(w / 2, h / 2, w / 2 - pen * 1.6, Graphics.ARC_COUNTER_CLOCKWISE, from, to);
     dc.setPenWidth(1);
-    dc.drawText(w * lx, h * ly, vf(h * 0.03, true), label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+    dc.drawText(w * lx, h * ly, vf(h * 0.037, true), label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
 }
 
 function drawSetNew(dc, s, e, set, app) {
@@ -873,15 +873,15 @@ function drawSetNew(dc, s, e, set, app) {
 
     // Clock, name, "Machine ● ● ● Set 1 of 3"
     dc.setColor(0xBDBDBD, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(w / 2, h * 0.075, vf(h * 0.032, false), clockText(), CJ);
+    dc.drawText(w / 2, h * 0.075, vf(h * 0.04, false), clockText(), CJ);
     var parts = splitName(e["name"]);
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(w / 2, h * 0.135, fitVf(dc, parts[0], w * 0.68, h * 0.05, true), parts[0], CJ);
+    dc.drawText(w / 2, h * 0.135, fitVf(dc, parts[0], w * 0.7, h * 0.062, true), parts[0], CJ);
 
-    var f = vf(h * 0.03, false);
+    var f = vf(h * 0.037, false);
     var sets = e["sets"];
     var n = sets.size() > 8 ? 0 : sets.size();
-    var dotR = h * 0.009;
+    var dotR = h * 0.011;
     var dotGap = dotR * 2.6;
     var lbl = s.setShortLabel();
     var k = lbl.find("/");
@@ -893,12 +893,12 @@ function drawSetNew(dc, s, e, set, app) {
     var dotsW = n == 0 ? 0 : (n - 1) * dotGap + dotR * 2;
     var total = (eq.length() > 0 ? dc.getTextWidthInPixels(eq, f) + gap : 0) + dotsW + gap + dc.getTextWidthInPixels(lbl, f);
     // Keep clear of the LOG hint on the right: drop the equipment if it's too wide.
-    if (total > w * 0.5 && eq.length() > 0) {
+    if (total > w * 0.56 && eq.length() > 0) {
         total -= dc.getTextWidthInPixels(eq, f) + gap;
         eq = "";
     }
     var x = w / 2 - total / 2;
-    var y = h * 0.195;
+    var y = h * 0.2;
     dc.setColor(0x8E8E93, Graphics.COLOR_TRANSPARENT);
     if (eq.length() > 0) {
         dc.drawText(x, y, f, eq, LJ);
@@ -946,17 +946,17 @@ function drawSetNew(dc, s, e, set, app) {
         }
     }
     dc.setColor(lineColor, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(w / 2, h * 0.705, fitVf(dc, line, w * 0.66, h * 0.03, true), line, CJ);
+    dc.drawText(w / 2, h * 0.715, fitVf(dc, line, w * 0.7, h * 0.037, true), line, CJ);
 
     // Heart rate and time since the last set
-    var sf = vf(h * 0.034, true);
+    var sf = vf(h * 0.04, true);
     var hr = Recorder.heartRate();
     var hrTxt = hr == null ? "--" : hr.toString();
     var inSet = fmtTime(s.idleSec()) + " in set";
-    var iw = h * 0.03;
+    var iw = h * 0.036;
     var total2 = iw + 8 + dc.getTextWidthInPixels(hrTxt, sf) + w * 0.06 + iw + 8 + dc.getTextWidthInPixels(inSet, sf);
     var x2 = w / 2 - total2 / 2;
-    var y2 = h * 0.775;
+    var y2 = h * 0.785;
     drawHeart(dc, x2 + iw / 2, y2, iw * 0.5);
     x2 += iw + 8;
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -970,7 +970,7 @@ function drawSetNew(dc, s, e, set, app) {
 
     // The two buttons: LOG at the top button, BACK at the bottom one
     var allDone = done && s.allDone();
-    edgeHint(dc, 20, 40, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "NEXT" : "LOG"), 0.82, 0.185);
+    edgeHint(dc, 20, 40, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "NEXT" : "LOG"), 0.835, 0.19);
     edgeHint(dc, -40, -20, 0x5A5A5E, "BACK", 0.8, 0.85);
 }
 
