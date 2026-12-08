@@ -860,7 +860,7 @@ function edgeHint(dc, from, to, color, label, lx, ly) {
     dc.setPenWidth(pen);
     dc.drawArc(w / 2, h / 2, w / 2 - pen * 1.6, Graphics.ARC_COUNTER_CLOCKWISE, from, to);
     dc.setPenWidth(1);
-    dc.drawText(w * lx, h * ly, vf(h * 0.045, true), label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+    dc.drawText(w * lx, h * ly, vf(h * 0.037, true), label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
 }
 
 function drawSetNew(dc, s, e, set, app) {
@@ -893,7 +893,7 @@ function drawSetNew(dc, s, e, set, app) {
     var dotsW = n == 0 ? 0 : (n - 1) * dotGap + dotR * 2;
     var total = (eq.length() > 0 ? dc.getTextWidthInPixels(eq, f) + gap : 0) + dotsW + gap + dc.getTextWidthInPixels(lbl, f);
     // Keep clear of the LOG hint on the right: drop the equipment if it's too wide.
-    if (total > w * 0.54 && eq.length() > 0) {
+    if (total > w * 0.4 && eq.length() > 0) {
         total -= dc.getTextWidthInPixels(eq, f) + gap;
         eq = "";
     }
@@ -946,7 +946,7 @@ function drawSetNew(dc, s, e, set, app) {
         }
     }
     dc.setColor(lineColor, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(w / 2, h * 0.765, fitVf(dc, line, w * 0.78, h * 0.048, true), line, CJ);
+    dc.drawText(w / 2, h * 0.758, fitVf(dc, line, w * 0.78, h * 0.048, true), line, CJ);
 
     // Heart rate and time since the last set
     var sf = vf(h * 0.054, true);
@@ -956,7 +956,7 @@ function drawSetNew(dc, s, e, set, app) {
     var iw = h * 0.046;
     var total2 = iw + 8 + dc.getTextWidthInPixels(hrTxt, sf) + w * 0.06 + iw + 8 + dc.getTextWidthInPixels(inSet, sf);
     var x2 = w / 2 - total2 / 2;
-    var y2 = h * 0.845;
+    var y2 = h * 0.83;
     drawHeart(dc, x2 + iw / 2, y2, iw * 0.5);
     x2 += iw + 8;
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -971,8 +971,8 @@ function drawSetNew(dc, s, e, set, app) {
     // What the two buttons do: top logs the set (undoes a done one, or finishes
     // when everything is done), bottom opens the exercise list.
     var allDone = done && s.allDone();
-    edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "UNDO" : "LOG SET"), 0.875, 0.215);
-    edgeHint(dc, -44, -22, 0x5A5A5E, "EXERCISES", 0.79, 0.915);
+    edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "UNDO" : "LOG SET"), 0.8, 0.205);
+    edgeHint(dc, -44, -22, 0x5A5A5E, "EXERCISES", 0.76, 0.9);
 }
 
 class WorkoutView extends WatchUi.View {
