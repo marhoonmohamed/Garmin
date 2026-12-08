@@ -972,10 +972,11 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             }
             return true;
         }
-        // Kg / Reps boxes: a tap selects the box (values change only with - and +)
+        // Kg / Reps boxes: a tap opens the number pad for that box
         if (y > h * 0.3 && y < h * 0.54) {
             app.selected = x < w / 2 ? :kg : :reps;
-            WatchUi.requestUpdate();
+            var kv = new KeypadView(app.selected == :kg);
+            WatchUi.pushView(kv, new KeypadDelegate(kv), WatchUi.SLIDE_UP);
             return true;
         }
         // - and + buttons
@@ -1782,4 +1783,146 @@ function setsText(sets) {
         }
     }
     return Session.pairCount(done) + "/" + Session.pairCount(sets) + " sets" + (two ? " each side" : "");
+}
+
+// ============================================================================
+// Number pad for kg or reps: 1-9, 0, .5 (kg only), delete, and OK.
+// ============================================================================
+
+const PAD_KEYS = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".5", "0", "<"]];
+
+class KeypadView extends WatchUi.View {
+    var isKg;
+    var str = "";  // what's been typed; empty = keep the current value
+
+    function initialize(kg) {
+        View.initialize();
+        isKg = kg;
+    }
+
+    function current() {
+        var set = getApp().session.curSet();
+        if (set == null) {
+            return "--";
+        }
+        if (isKg) {
+            return fmtKg(set["kg"]);
+        }
+        return set["reps"] == null ? "--" : set["reps"].toString();
+    }
+
+    function press(k) {
+        if (k.equals("<")) {
+            if (str.length() >= 2 && str.substring(str.length() - 2, str.length()).equals(".5")) {
+                str = str.substring(0, str.length() - 2);
+            } else if (str.length() > 0) {
+                str = str.substring(0, str.length() - 1);
+            }
+        } else if (k.equals(".5")) {
+            if (isKg && str.find(".") == null) {
+                str = (str.length() == 0 ? "0" : str) + ".5";
+            }
+        } else if (str.find(".") == null && str.length() < 3) {
+            str = str.equals("0") ? k : str + k;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function save() {
+        if (str.length() > 0) {
+            var s = getApp().session;
+            if (isKg) {
+                s.setKg(str.toFloat());
+            } else {
+                s.setReps(str.toNumber());
+            }
+        }
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        clear(dc);
+        // Typed value (or the current one in gray) with its unit
+        var shown = str.length() > 0 ? str : current();
+        text(dc, w / 2, h * 0.12, Graphics.FONT_XTINY, C.GRAY, isKg ? "kg" : "reps");
+        text(dc, w / 2, h * 0.2, Graphics.FONT_MEDIUM, str.length() > 0 ? Graphics.COLOR_WHITE : C.GRAY, shown);
+        var r = w * 0.068;
+        for (var row = 0; row < 4; row++) {
+            for (var col = 0; col < 3; col++) {
+                var k = PAD_KEYS[row][col];
+                if (k.equals(".5") && !isKg) {
+                    continue;
+                }
+                var x = w * (0.3 + col * 0.2);
+                var y = h * (0.34 + row * 0.135);
+                dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(x, y, r);
+                text(dc, x, y, Graphics.FONT_SMALL, k.equals("<") ? C.GRAY : Graphics.COLOR_WHITE, k.equals("<") ? "Del" : k);
+            }
+        }
+        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.36, h * 0.835, w * 0.28, h * 0.1, h * 0.05);
+        text(dc, w / 2, h * 0.885, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "OK");
+    }
+}
+
+class KeypadDelegate extends WatchUi.InputDelegate {
+    private var _v;
+
+    function initialize(v) {
+        InputDelegate.initialize();
+        _v = v;
+    }
+
+    function onTap(evt) {
+        var xy = evt.getCoordinates();
+        var dev = System.getDeviceSettings();
+        var fx = xy[0].toFloat() / dev.screenWidth;
+        var fy = xy[1].toFloat() / dev.screenHeight;
+        if (fy > 0.82) {
+            _v.save();
+            return true;
+        }
+        if (fy < 0.27 || fx < 0.18 || fx > 0.82) {
+            return true;
+        }
+        var row = ((fy - 0.27) / 0.135).toNumber();
+        var col = ((fx - 0.2) / 0.2).toNumber();
+        if (row > 3) {
+            row = 3;
+        }
+        if (col < 0) {
+            col = 0;
+        }
+        if (col > 2) {
+            col = 2;
+        }
+        var k = PAD_KEYS[row][col];
+        if (k.equals(".5") && !_v.isKg) {
+            return true;
+        }
+        _v.press(k);
+        return true;
+    }
+
+    // Top button: OK. Back: close without changing.
+    function onKey(evt) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
+            _v.save();
+            return true;
+        }
+        if (k == WatchUi.KEY_ESC) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            return true;
+        }
+        return false;
+    }
+
+    // Swipes would otherwise go back; ignore them here.
+    function onSwipe(evt) {
+        return true;
+    }
 }
