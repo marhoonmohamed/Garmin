@@ -1242,20 +1242,22 @@ class ExItem extends WatchUi.CustomMenuItem {
     function draw(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var x0 = w * 0.1;
-        var cw = w * 0.8;
+        // Wide card (most of the screen) so long names fit.
+        var x0 = w * 0.04;
+        var cw = w * 0.92;
+        var rad = (h - 8) * 0.3;
         dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(x0, 4, cw, h - 8, (h - 8) * 0.3);
+        dc.fillRoundedRectangle(x0, 4, cw, h - 8, rad);
         if (_current) {
             dc.setPenWidth(3);
             dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-            dc.drawRoundedRectangle(x0, 4, cw, h - 8, (h - 8) * 0.3);
+            dc.drawRoundedRectangle(x0, 4, cw, h - 8, rad);
             dc.setPenWidth(1);
         }
         var cy = h / 2;
-        var tx = x0 + cw * 0.1;
-        var maxW = x0 + cw - tx - 12;
-        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        var tx = x0 + rad * 0.8;
+        var maxW = x0 + cw - tx - rad * 0.6;
+        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         if (_sub != null) {
             drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
         }
