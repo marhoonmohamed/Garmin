@@ -1772,7 +1772,7 @@ function openOverview(replace) {
         goHome();
         return;
     }
-    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :elapsed)});
+    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], null)});
     var exs = s.exercises();
     for (var i = 0; i < exs.size(); i++) {
         var sets = exs[i]["sets"];
