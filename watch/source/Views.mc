@@ -748,8 +748,12 @@ const INTRO_MS = 1000;  // the exercise picture shows this long, then the sets
 
 const LIME = 0xD4F06A;
 const OLIVE = 0x1A1F08;
-const NEW_BOX_TOP = 0.29;
-const NEW_BOX_BOT = 0.61;
+const NEW_BOX_TOP = 0.25;
+const NEW_BOX_BOT = 0.65;
+const NEW_KG_X0 = 0.15;
+const NEW_KG_X1 = 0.48;
+const NEW_RP_X0 = 0.52;
+const NEW_RP_X1 = 0.855;
 
 function newSetStyle() {
     return "new".equals(Application.Storage.getValue("setStyle"));
@@ -786,100 +790,149 @@ function drawStopwatch(dc, x, y, r, color) {
     dc.fillRectangle(x - r * 0.35, y - r * 1.25, r * 0.7, r * 0.3);
 }
 
+// Fonts sized in pixels (scalable fonts on the Venu 4), so this screen can use
+// the smaller text of the mock. Falls back to the system fonts.
+var _vf = {};
+function vf(px, bold) {
+    var key = px.toNumber() + (bold ? "b" : "r");
+    var f = _vf[key];
+    if (f != null) {
+        return f;
+    }
+    f = null;
+    if (Graphics has :getVectorFont) {
+        f = Graphics.getVectorFont({
+            :face => bold ? ["RobotoCondensedBold", "RobotoBold", "BionicBold", "RobotoCondensedRegular", "RobotoRegular"]
+                          : ["RobotoRegular", "RobotoCondensedRegular", "BionicRegular"],
+            :size => px.toNumber()
+        });
+    }
+    if (f == null) {
+        f = px > 60 ? Graphics.FONT_NUMBER_MEDIUM : (px > 26 ? Graphics.FONT_TINY : Graphics.FONT_XTINY);
+    }
+    _vf[key] = f;
+    return f;
+}
+
+// Text that shrinks (down to 60%) until it fits maxW.
+function fitVf(dc, s, maxW, px, bold) {
+    var size = px;
+    var f = vf(size, bold);
+    while (size > px * 0.6 && dc.getTextWidthInPixels(s, f) > maxW) {
+        size = size * 0.9;
+        f = vf(size, bold);
+    }
+    return f;
+}
+
 // A big card for kg or reps.
 function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done) {
     var w = dc.getWidth();
+    var h = dc.getHeight();
     var bw = x1 - x0;
     var bh = y1 - y0;
-    var rad = w * 0.06;
-    dc.setColor(selected ? OLIVE : 0x111111, Graphics.COLOR_TRANSPARENT);
+    var rad = w * 0.05;
+    dc.setColor(selected ? OLIVE : 0x101010, Graphics.COLOR_TRANSPARENT);
     dc.fillRoundedRectangle(x0, y0, bw, bh, rad);
     dc.setPenWidth(3);
-    dc.setColor(done ? C.GREEN : (selected ? LIME : 0x2C2C2E), Graphics.COLOR_TRANSPARENT);
+    dc.setColor(done ? C.GREEN : (selected ? LIME : 0x2A2A2A), Graphics.COLOR_TRANSPARENT);
     dc.drawRoundedRectangle(x0, y0, bw, bh, rad);
     dc.setPenWidth(1);
     var cx = x0 + bw / 2;
     if (selected) {
-        drawChevronUD(dc, cx, y0 + bh * 0.12, bw * 0.06, true, LIME);
-        drawChevronUD(dc, cx, y0 + bh * 0.88, bw * 0.06, false, LIME);
+        drawChevronUD(dc, cx, y0 + bh * 0.12, bw * 0.045, true, LIME);
+        drawChevronUD(dc, cx, y0 + bh * 0.88, bw * 0.045, false, LIME);
     }
-    var r = fitText(dc, value, bw - 14, [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE]);
+    var nf = fitVf(dc, value, bw * 0.84, h * 0.2, true);
     dc.setColor(selected ? Graphics.COLOR_WHITE : 0xCFCFCF, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(cx, y0 + bh * 0.45, r[0], r[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-    text(dc, cx, y0 + bh * 0.72, Graphics.FONT_XTINY, selected ? LIME : C.GRAY, label);
+    dc.drawText(cx, y0 + bh * 0.44, nf, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    dc.setColor(selected ? LIME : C.GRAY, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(cx, y0 + bh * 0.69, vf(h * 0.028, true), label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 }
 
-// Hint beside a physical button: a coloured arc on the edge and a small word.
-function edgeHint(dc, deg, color, label) {
+// Hint beside a physical button: a coloured arc on the edge (from..to degrees)
+// and a small word inside it, right-aligned at (lx, ly).
+function edgeHint(dc, from, to, color, label, lx, ly) {
     var w = dc.getWidth();
-    var pen = (w * 0.018).toNumber();
+    var h = dc.getHeight();
+    var pen = (w * 0.016).toNumber();
     dc.setColor(color, Graphics.COLOR_TRANSPARENT);
     dc.setPenWidth(pen);
-    dc.drawArc(w / 2, dc.getHeight() / 2, w / 2 - pen * 1.5, Graphics.ARC_COUNTER_CLOCKWISE, deg - 13, deg + 13);
+    dc.drawArc(w / 2, h / 2, w / 2 - pen * 1.6, Graphics.ARC_COUNTER_CLOCKWISE, from, to);
     dc.setPenWidth(1);
-    var p = edgePt(dc, deg, 0.74);
-    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(p[0], p[1], Graphics.FONT_XTINY, label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+    dc.drawText(w * lx, h * ly, vf(h * 0.03, true), label, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
 }
 
 function drawSetNew(dc, s, e, set, app) {
     var w = dc.getWidth();
     var h = dc.getHeight();
     clear(dc);
-    text(dc, w / 2, h * 0.07, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
-    var parts = splitName(e["name"]);
-    drawFit(dc, w / 2, h * 0.15, parts[0], w * 0.72, [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+    var VC = Graphics.TEXT_JUSTIFY_VCENTER;
+    var CJ = Graphics.TEXT_JUSTIFY_CENTER | VC;
+    var LJ = Graphics.TEXT_JUSTIFY_LEFT | VC;
 
-    // "Machine  ● ● ●  Set 1 of 3"
-    var f = Graphics.FONT_XTINY;
+    // Clock, name, "Machine ● ● ● Set 1 of 3"
+    dc.setColor(0xBDBDBD, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(w / 2, h * 0.075, vf(h * 0.032, false), clockText(), CJ);
+    var parts = splitName(e["name"]);
+    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(w / 2, h * 0.135, fitVf(dc, parts[0], w * 0.68, h * 0.05, true), parts[0], CJ);
+
+    var f = vf(h * 0.03, false);
     var sets = e["sets"];
     var n = sets.size() > 8 ? 0 : sets.size();
-    var dotR = h * 0.011;
-    var dotGap = dotR * 2.8;
+    var dotR = h * 0.009;
+    var dotGap = dotR * 2.6;
     var lbl = s.setShortLabel();
     var k = lbl.find("/");
     if (k != null) {
         lbl = lbl.substring(0, k) + " of " + lbl.substring(k + 1, lbl.length());
     }
     var eq = parts[1];
-    var gap = w * 0.025;
-    var total = (eq.length() > 0 ? dc.getTextWidthInPixels(eq, f) + gap : 0) + n * dotGap + gap + dc.getTextWidthInPixels(lbl, f);
+    var gap = w * 0.022;
+    var dotsW = n == 0 ? 0 : (n - 1) * dotGap + dotR * 2;
+    var total = (eq.length() > 0 ? dc.getTextWidthInPixels(eq, f) + gap : 0) + dotsW + gap + dc.getTextWidthInPixels(lbl, f);
+    // Keep clear of the LOG hint on the right: drop the equipment if it's too wide.
+    if (total > w * 0.5 && eq.length() > 0) {
+        total -= dc.getTextWidthInPixels(eq, f) + gap;
+        eq = "";
+    }
     var x = w / 2 - total / 2;
-    var y = h * 0.225;
+    var y = h * 0.195;
+    dc.setColor(0x8E8E93, Graphics.COLOR_TRANSPARENT);
     if (eq.length() > 0) {
-        dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, f, eq, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(x, y, f, eq, LJ);
         x += dc.getTextWidthInPixels(eq, f) + gap;
     }
     for (var j = 0; j < n; j++) {
         var on = sets[j]["done"] == true || j == s.si;
         dc.setColor(on ? LIME : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x + dotR, y, dotR);
-        x += dotGap;
+        dc.fillCircle(x + dotR + j * dotGap, y, dotR);
     }
-    x += gap - (dotGap - dotR * 2);
-    dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(x, y, f, lbl, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    x += dotsW + gap;
+    dc.setColor(0x8E8E93, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(x, y, f, lbl, LJ);
 
     // Cards
     var kgSel = app.selected == :kg;
     var done = set["done"] == true;
     var reps = set["reps"];
-    drawCardNew(dc, w * 0.12, h * NEW_BOX_TOP, w * 0.485, h * NEW_BOX_BOT, fmtKg(set["kg"]), "KG", kgSel, done);
-    drawCardNew(dc, w * 0.515, h * NEW_BOX_TOP, w * 0.88, h * NEW_BOX_BOT, reps == null ? "--" : reps.toString(), "REPS", !kgSel, done);
-    // Left / right badge between the cards
+    drawCardNew(dc, w * NEW_KG_X0, h * NEW_BOX_TOP, w * NEW_KG_X1, h * NEW_BOX_BOT, fmtKg(set["kg"]), "KG", kgSel, done);
+    drawCardNew(dc, w * NEW_RP_X0, h * NEW_BOX_TOP, w * NEW_RP_X1, h * NEW_BOX_BOT, reps == null ? "--" : reps.toString(), "REPS", !kgSel, done);
+    // Left / right badge between the cards, on their top edge
     var side = s.curSide();
     if (side != null) {
         var isLeft = side.equals("L");
         dc.setColor(isLeft ? C.BLUE : C.GOLD, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(w / 2, h * NEW_BOX_TOP, h * 0.038);
-        text(dc, w / 2, h * NEW_BOX_TOP, Graphics.FONT_XTINY, isLeft ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, isLeft ? "L" : "R");
+        dc.fillCircle(w / 2, h * NEW_BOX_TOP, h * 0.032);
+        dc.setColor(isLeft ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * NEW_BOX_TOP, vf(h * 0.034, true), isLeft ? "L" : "R", CJ);
     }
 
     // Last time / record
     var setPrs = set["prs"];
     var line;
-    var lineColor = C.GRAY;
+    var lineColor = 0x9A9AA0;
     if (done && setPrs != null && setPrs.size() > 0) {
         line = "Record: " + setPrs[0] + (setPrs.size() > 1 ? " +" + (setPrs.size() - 1) : "");
         lineColor = C.GOLD;
@@ -889,35 +942,36 @@ function drawSetNew(dc, s, e, set, app) {
             line = "No previous";
         } else {
             var same = p[0] != null && set["kg"] != null && p[0].toFloat() == set["kg"].toFloat() && p[1] != null && reps != null && p[1].toNumber() == reps.toNumber();
-            line = (same ? "Same as last time - " : "Last time - ") + fmtKg(p[0]) + " kg x " + (p[1] == null ? "--" : p[1]);
+            line = (same ? "Same as last time · " : "Last time · ") + fmtKg(p[0]) + " kg × " + (p[1] == null ? "--" : p[1]);
         }
     }
-    drawFit(dc, w / 2, h * 0.665, line, w * 0.8, [Graphics.FONT_XTINY], lineColor, Graphics.TEXT_JUSTIFY_CENTER);
+    dc.setColor(lineColor, Graphics.COLOR_TRANSPARENT);
+    dc.drawText(w / 2, h * 0.705, fitVf(dc, line, w * 0.66, h * 0.03, true), line, CJ);
 
     // Heart rate and time since the last set
+    var sf = vf(h * 0.034, true);
     var hr = Recorder.heartRate();
     var hrTxt = hr == null ? "--" : hr.toString();
     var inSet = fmtTime(s.idleSec()) + " in set";
-    var iw = h * 0.035;
-    var total2 = iw + 6 + dc.getTextWidthInPixels(hrTxt, f) + w * 0.06 + iw + 6 + dc.getTextWidthInPixels(inSet, f);
+    var iw = h * 0.03;
+    var total2 = iw + 8 + dc.getTextWidthInPixels(hrTxt, sf) + w * 0.06 + iw + 8 + dc.getTextWidthInPixels(inSet, sf);
     var x2 = w / 2 - total2 / 2;
-    var y2 = h * 0.745;
-    drawHeart(dc, x2 + iw / 2, y2, iw * 0.45);
-    x2 += iw + 6;
+    var y2 = h * 0.775;
+    drawHeart(dc, x2 + iw / 2, y2, iw * 0.5);
+    x2 += iw + 8;
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(x2, y2, f, hrTxt, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-    x2 += dc.getTextWidthInPixels(hrTxt, f) + w * 0.06;
-    drawStopwatch(dc, x2 + iw / 2, y2, iw * 0.42, C.GRAY);
-    x2 += iw + 6;
+    dc.drawText(x2, y2, sf, hrTxt, LJ);
+    x2 += dc.getTextWidthInPixels(hrTxt, sf) + w * 0.06;
+    drawStopwatch(dc, x2 + iw / 2, y2, iw * 0.45, 0x9A9AA0);
+    x2 += iw + 8;
     dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(x2, y2, f, inSet, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    dc.drawText(x2, y2, sf, inSet, LJ);
 
-    text(dc, w / 2, h * 0.83, Graphics.FONT_XTINY, 0x6E6E73, "Tap a number - swipe up/down");
 
-    // The two buttons
+    // The two buttons: LOG at the top button, BACK at the bottom one
     var allDone = done && s.allDone();
-    edgeHint(dc, TOP_DEG, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "NEXT" : "LOG"));
-    edgeHint(dc, BOTTOM_DEG, 0x6E6E73, "BACK");
+    edgeHint(dc, 20, 40, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "NEXT" : "LOG"), 0.82, 0.185);
+    edgeHint(dc, -40, -20, 0x5A5A5E, "BACK", 0.8, 0.85);
 }
 
 class WorkoutView extends WatchUi.View {
