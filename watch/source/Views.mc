@@ -750,10 +750,12 @@ const LIME = 0xD4F06A;
 const OLIVE = 0x1A1F08;
 const NEW_BOX_TOP = 0.255;
 const NEW_BOX_BOT = 0.71;
-const NEW_KG_X0 = 0.13;
-const NEW_KG_X1 = 0.488;
-const NEW_RP_X0 = 0.512;
-const NEW_RP_X1 = 0.87;
+const NEW_KG_X0 = 0.16;
+const NEW_KG_X1 = 0.493;
+const NEW_RP_X0 = 0.507;
+const NEW_RP_X1 = 0.84;
+const NEW_ARROW_L = 0.083;  // < previous set
+const NEW_ARROW_R = 0.917;  // > next set
 
 function newSetStyle() {
     return "new".equals(Application.Storage.getValue("setStyle"));
@@ -931,6 +933,15 @@ function drawSetNew(dc, s, e, set, app) {
     var reps = set["reps"];
     drawCardNew(dc, w * NEW_KG_X0, h * NEW_BOX_TOP, w * NEW_KG_X1, h * NEW_BOX_BOT, fmtKg(set["kg"]), "KG", kgSel, done);
     drawCardNew(dc, w * NEW_RP_X0, h * NEW_BOX_TOP, w * NEW_RP_X1, h * NEW_BOX_BOT, reps == null ? "--" : reps.toString(), "REPS", !kgSel, done);
+    // < previous set   next set >
+    var ay = h * (NEW_BOX_TOP + NEW_BOX_BOT) / 2;
+    var ar = w * 0.052;
+    dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
+    dc.fillCircle(w * NEW_ARROW_L, ay, ar);
+    dc.fillCircle(w * NEW_ARROW_R, ay, ar);
+    drawChevron(dc, w * NEW_ARROW_L, ay, ar * 0.55, true);
+    drawChevron(dc, w * NEW_ARROW_R, ay, ar * 0.55, false);
+
     // Last time / record
     var setPrs = set["prs"];
     var line;
@@ -1247,7 +1258,7 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             // Trial layout: hold the top / bottom of the selected card to keep stepping.
             var f = (xy[1].toFloat() / h - NEW_BOX_TOP) / (NEW_BOX_BOT - NEW_BOX_TOP);
             var isKg = xy[0] < w / 2;
-            if (f < 0 || f > 1 || (f >= 0.28 && f <= 0.72) || (getApp().selected == :kg) != isKg) {
+            if (xy[0] < w * (NEW_ARROW_L + 0.07) || xy[0] > w * (NEW_ARROW_R - 0.07) || f < 0 || f > 1 || (f >= 0.28 && f <= 0.72) || (getApp().selected == :kg) != isKg) {
                 return false;
             }
             _repIsKg = isKg;
@@ -1398,6 +1409,17 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
     private function tapNew(x, y, w, h) {
         var app = getApp();
         if (y < h * NEW_BOX_TOP || y > h * NEW_BOX_BOT) {
+            return true;
+        }
+        // < and > on either side: previous / next set
+        if (x < w * (NEW_ARROW_L + 0.07)) {
+            app.session.prevSet();
+            WatchUi.requestUpdate();
+            return true;
+        }
+        if (x > w * (NEW_ARROW_R - 0.07)) {
+            app.session.nextSet();
+            WatchUi.requestUpdate();
             return true;
         }
         var isKg = x < w / 2;
