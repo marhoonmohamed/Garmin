@@ -1547,6 +1547,20 @@ function drawIcon(dc, icon, x, y, u, color) {
     else if (icon == :trash) { iconTrash(dc, x, y, u, color); }
     else if (icon == :back) { iconBack(dc, x, y, u, color); }
     else if (icon == :exit) { iconExit(dc, x, y, u, color); }
+    else if (icon == :check) {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth((u * 0.4).toNumber() < 2 ? 2 : (u * 0.4).toNumber());
+        dc.drawLine(x - u * 0.8, y, x - u * 0.25, y + u * 0.6);
+        dc.drawLine(x - u * 0.25, y + u * 0.6, x + u * 0.85, y - u * 0.6);
+        dc.setPenWidth(1);
+    }
+    else if (icon == :cross) {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth((u * 0.4).toNumber() < 2 ? 2 : (u * 0.4).toNumber());
+        dc.drawLine(x - u * 0.65, y - u * 0.65, x + u * 0.65, y + u * 0.65);
+        dc.drawLine(x - u * 0.65, y + u * 0.65, x + u * 0.65, y - u * 0.65);
+        dc.setPenWidth(1);
+    }
 }
 
 // A pill row with a round icon badge on the left, like Garmin's menus.
@@ -1672,9 +1686,11 @@ class StopDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :save) {
             var change = s.routineChangeText();
             if (change != null) {
-                var m = new WatchUi.Menu2({:title => "Update routine?"});
-                m.addItem(new WatchUi.MenuItem("Update routine", change, :update, null));
-                m.addItem(new WatchUi.MenuItem("Keep routine as is", "Only this workout changes", :keep, null));
+                // Same look as the stop menu: title with what changed, pill rows with icons.
+                var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK,
+                    {:title => new MenuTitle("Update routine?", change)});
+                m.addItem(new PillItem(:update, "Update", :check, C.BLUE));
+                m.addItem(new PillItem(:keep, "Keep as is", :cross, C.DARK));
                 WatchUi.switchToView(m, new RoutineUpdateDelegate(), WatchUi.SLIDE_LEFT);
                 return;
             }
