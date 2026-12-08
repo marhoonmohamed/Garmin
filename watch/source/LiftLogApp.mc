@@ -50,6 +50,11 @@ class LiftLogApp extends Application.AppBase {
     }
 
     function getInitialView() {
+        // Just the logo for a second, then home (or pairing).
+        return [new SplashView(), new BusyDelegate()];
+    }
+
+    function firstView() {
         if (Api.isPaired()) {
             var home = new HomeView();
             return [home, new HomeDelegate(home)];

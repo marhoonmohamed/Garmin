@@ -76,6 +76,48 @@ function bottomButton(dc, label, color) {
     text(dc, w / 2, h * 0.825, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
 }
 
+// ---- Start-up: the Lift logo (a barbell) alone for a second ----------------------
+
+// Barbell drawn from the app icon's shapes (512-unit box), scaled to size and centred.
+function drawLogo(dc, cx, cy, size, color) {
+    var k = size / 512.0;
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    // bar
+    dc.fillRectangle(cx - 142 * k, cy - 20 * k, 284 * k, 40 * k);
+    // outer plates
+    dc.fillRoundedRectangle(cx - 184 * k, cy - 102 * k, 42 * k, 204 * k, 21 * k);
+    dc.fillRoundedRectangle(cx + 142 * k, cy - 102 * k, 42 * k, 204 * k, 21 * k);
+    // inner plates
+    dc.fillRoundedRectangle(cx - 132 * k, cy - 72 * k, 42 * k, 144 * k, 21 * k);
+    dc.fillRoundedRectangle(cx + 90 * k, cy - 72 * k, 42 * k, 144 * k, 21 * k);
+}
+
+class SplashView extends WatchUi.View {
+    private var _timer = null;
+
+    function initialize() {
+        View.initialize();
+    }
+
+    function onShow() {
+        if (_timer == null) {
+            var t = new Timer.Timer();
+            t.start(method(:onDone), 1000, false);
+            _timer = t;
+        }
+    }
+
+    function onDone() as Void {
+        var v = getApp().firstView();
+        WatchUi.switchToView(v[0], v[1], WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    function onUpdate(dc) {
+        clear(dc);
+        drawLogo(dc, dc.getWidth() / 2, dc.getHeight() / 2, dc.getWidth() * 0.55, C.BLUE);
+    }
+}
+
 // ============================================================================
 // Pairing
 // ============================================================================
