@@ -828,7 +828,7 @@ function fitVf(dc, s, maxW, px, bold) {
 }
 
 // A big card for kg or reps.
-function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done) {
+function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done, sub) {
     var w = dc.getWidth();
     var h = dc.getHeight();
     var bw = x1 - x0;
@@ -850,7 +850,13 @@ function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done) {
     dc.setColor(selected ? Graphics.COLOR_WHITE : 0xCFCFCF, Graphics.COLOR_TRANSPARENT);
     dc.drawText(cx, y0 + bh * 0.43, nf, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     dc.setColor(selected ? LIME : C.GRAY, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(cx, y0 + bh * 0.735, vf(h * 0.045, true), label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    var ly = sub == null ? 0.735 : 0.7;
+    dc.drawText(cx, y0 + bh * ly, vf(h * 0.045, true), label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    if (sub != null) {
+        // Very small extra line, e.g. the weight in lb
+        dc.setColor(0x8E8E93, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y0 + bh * 0.8, vf(h * 0.028, false), sub, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
 }
 
 // Hint beside a physical button: a coloured arc on the edge (from..to degrees)
@@ -932,8 +938,9 @@ function drawSetNew(dc, s, e, set, app) {
     var kgSel = app.selected == :kg;
     var done = set["done"] == true;
     var reps = set["reps"];
-    drawCardNew(dc, w * NEW_KG_X0, h * NEW_BOX_TOP, w * NEW_KG_X1, h * NEW_BOX_BOT, fmtKg(set["kg"]), "KG", kgSel, done);
-    drawCardNew(dc, w * NEW_RP_X0, h * NEW_BOX_TOP, w * NEW_RP_X1, h * NEW_BOX_BOT, reps == null ? "--" : reps.toString(), "REPS", !kgSel, done);
+    drawCardNew(dc, w * NEW_KG_X0, h * NEW_BOX_TOP, w * NEW_KG_X1, h * NEW_BOX_BOT, fmtKg(set["kg"]), "KG", kgSel, done,
+        set["kg"] == null ? null : fmtKg(round1(set["kg"].toFloat() * LB_PER_KG)) + " lb");
+    drawCardNew(dc, w * NEW_RP_X0, h * NEW_BOX_TOP, w * NEW_RP_X1, h * NEW_BOX_BOT, reps == null ? "--" : reps.toString(), "REPS", !kgSel, done, null);
     // < previous set   next set >
     var ay = h * (NEW_BOX_TOP + NEW_BOX_BOT) / 2;
     var ar = w * 0.052;
@@ -2688,13 +2695,59 @@ const PAD_BLUE = 0x2C2C2E;  // app dark gray keys
 const PAD_ROWS = [0.33, 0.47, 0.61, 0.76];
 const PAD_COLS = [0.3, 0.5, 0.7];
 
+const LB_PER_KG = 2.20462262;
+const PAD_LB_X = 0.78;  // the KG / LB switch, right of the value box
+
+// Exercises whose machine is marked in lb: the pad opens in lb for them.
+function lbExercise(id) {
+    var l = Application.Storage.getValue("lbEx");
+    return l != null && id != null && l.indexOf(id) >= 0;
+}
+
+function setLbExercise(id, on) {
+    if (id == null) {
+        return;
+    }
+    var l = Application.Storage.getValue("lbEx");
+    if (l == null) {
+        l = [];
+    }
+    l.remove(id);
+    if (on) {
+        l.add(id);
+    }
+    Application.Storage.setValue("lbEx", l);
+}
+
+function round1(v) {
+    return Math.round(v * 10.0) / 10.0;
+}
+
 class KeypadView extends WatchUi.View {
     var isKg;
+    var lb = false;  // kg pad only: typing the lb number printed on the machine
     var str = "";  // what's been typed; empty = keep the current value
 
     function initialize(kg) {
         View.initialize();
         isKg = kg;
+        if (kg) {
+            var e = getApp().session.curEx();
+            lb = e != null && lbExercise(e["exerciseId"]);
+        }
+    }
+
+    function toggleLb() {
+        if (!isKg) {
+            return;
+        }
+        lb = !lb;
+        str = "";
+        var e = getApp().session.curEx();
+        if (e != null) {
+            setLbExercise(e["exerciseId"], lb);
+        }
+        WatchUi.requestUpdate();
     }
 
     function current() {
@@ -2703,6 +2756,9 @@ class KeypadView extends WatchUi.View {
             return "--";
         }
         if (isKg) {
+            if (lb && set["kg"] != null) {
+                return fmtKg(round1(set["kg"].toFloat() * LB_PER_KG));
+            }
             return fmtKg(set["kg"]);
         }
         return set["reps"] == null ? "--" : set["reps"].toString();
@@ -2728,7 +2784,9 @@ class KeypadView extends WatchUi.View {
     function save() {
         if (str.length() > 0) {
             var s = getApp().session;
-            if (isKg) {
+            if (isKg && lb) {
+                s.setKg(round1(str.toFloat() / LB_PER_KG));
+            } else if (isKg) {
                 s.setKg(str.toFloat());
             } else {
                 s.setReps(str.toNumber());
@@ -2778,15 +2836,33 @@ class KeypadView extends WatchUi.View {
         var f = Graphics.FONT_MEDIUM;
         var tw = dc.getTextWidthInPixels(shown, f) + w * 0.06;
         var th = dc.getFontHeight(f);
-        // Value box like the set screen: black with a blue border
+        // Value box like the set screen: black with a blue border.
+        // On the kg pad it moves left to make room for the KG / LB switch.
         tw = tw + w * 0.06;
+        var bx = isKg ? w * 0.45 : w / 2;
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
+        dc.fillRoundedRectangle(bx - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
         dc.setPenWidth(3);
-        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.drawRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
+        dc.setColor(lb ? C.GOLD : C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(bx - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
         dc.setPenWidth(1);
-        text(dc, w / 2, h * 0.17, f, str.length() > 0 ? C.BLUE : Graphics.COLOR_WHITE, shown);
+        text(dc, bx, h * 0.17, f, str.length() > 0 ? (lb ? C.GOLD : C.BLUE) : Graphics.COLOR_WHITE, shown);
+        if (isKg) {
+            // Switch: shows the unit you are typing in; tap to change.
+            var pw = w * 0.12;
+            var ph = h * 0.075;
+            var px = w * PAD_LB_X;
+            dc.setColor(lb ? C.GOLD : PAD_BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(px - pw / 2, h * 0.17 - ph / 2, pw, ph, ph / 2);
+            dc.setColor(lb ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(px, h * 0.17, vf(h * 0.04, true), lb ? "LB" : "KG", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            if (lb && str.length() > 0) {
+                // What it will be saved as
+                dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(bx, h * 0.25, tinyFont(h), "= " + fmtKg(round1(str.toFloat() / LB_PER_KG)) + " kg",
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+        }
         for (var row = 0; row < 3; row++) {
             for (var col = 0; col < 3; col++) {
                 key(dc, w * PAD_COLS[col], h * PAD_ROWS[row], (row * 3 + col + 1).toString(), null);
@@ -2846,7 +2922,13 @@ class KeypadDelegate extends WatchUi.InputDelegate {
     }
 
     function onTap(evt) {
-        var p = hit(evt.getCoordinates());
+        var xy = evt.getCoordinates();
+        var dev = System.getDeviceSettings();
+        if (_v.isKg && xy[1] < dev.screenHeight * 0.26 && xy[0] > dev.screenWidth * (PAD_LB_X - 0.1)) {
+            _v.toggleLb();
+            return true;
+        }
+        var p = hit(xy);
         if (p == null) {
             return true;
         }
