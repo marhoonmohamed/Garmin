@@ -1317,7 +1317,7 @@ class TextItem extends WatchUi.CustomMenuItem {
 }
 
 function itemHeight() {
-    return (System.getDeviceSettings().screenHeight * 0.2).toNumber();
+    return (System.getDeviceSettings().screenHeight * 0.23).toNumber();
 }
 
 function showMenu(view, delegate, replace) {
