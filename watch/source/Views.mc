@@ -613,6 +613,8 @@ function openStartMenu(view) {
     if (mine.size() == 0) {
         menu.addItem(new ExItem(:none, "No routines here", "Add one in the phone app", null, false));
     }
+    // Sync with the phone, in its own colour so it doesn't look like a routine.
+    menu.addItem(new FillItem(:refresh, "Sync", C.BLUE));
     WatchUi.pushView(menu, new HomeMenuDelegate(view), WatchUi.SLIDE_UP);
 }
 
@@ -1257,6 +1259,33 @@ class ExItem extends WatchUi.CustomMenuItem {
         if (_sub != null) {
             drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
         }
+    }
+}
+
+// A pill filled with a colour (white text), for actions that aren't routines.
+class FillItem extends WatchUi.CustomMenuItem {
+    private var _label;
+    private var _color;
+
+    function initialize(id, label, color) {
+        CustomMenuItem.initialize(id, {});
+        _label = label;
+        _color = color;
+    }
+
+    function draw(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var ph = (h - 8) * 0.75;
+        dc.setColor(_color, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.25, (h - ph) / 2, w * 0.5, ph, ph / 2);
+        if (isFocused()) {
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(3);
+            dc.drawRoundedRectangle(w * 0.25, (h - ph) / 2, w * 0.5, ph, ph / 2);
+            dc.setPenWidth(1);
+        }
+        text(dc, w / 2, h / 2, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, _label);
     }
 }
 
