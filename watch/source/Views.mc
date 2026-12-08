@@ -820,7 +820,7 @@ class WorkoutView extends WatchUi.View {
         drawChevron(dc, w * 0.265, by, r * 0.6, true);
         drawChevron(dc, w * 0.735, by, r * 0.6, false);
         var finishNow = done && s.allDone();
-        dc.setColor(finishNow ? C.BLUE : (done ? C.GREEN : C.BLUE), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(done ? C.GREEN : C.BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.37, by - r, w * 0.26, r * 2, r);
         if (finishNow) {
             text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, "Finish");
