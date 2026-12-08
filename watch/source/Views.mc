@@ -149,7 +149,7 @@ class PairView extends WatchUi.View {
         if (ok) {
             vibrate(200, 1);
             getApp().session.fetchPayload(null);
-            var v = new HomeView();
+            var v = new HomeView(false);
             WatchUi.switchToView(v, new HomeDelegate(v), WatchUi.SLIDE_LEFT);
         } else {
             status = msg;
@@ -318,8 +318,22 @@ class HomeView extends WatchUi.View {
     private var _opened = false;
     var status = "";
 
-    function initialize() {
+    // stay = opened from "Main Menu" during a workout: don't jump back into it.
+    function initialize(stay) {
         View.initialize();
+        _opened = stay == true;
+        self.stay = stay == true;
+    }
+
+    var stay = false;
+
+    // Back to the running workout (it is still underneath when opened from Main Menu).
+    function resume() {
+        if (stay) {
+            WatchUi.popView(WatchUi.SLIDE_LEFT);
+        } else {
+            openWorkout();
+        }
     }
 
     function onShow() {
@@ -366,7 +380,8 @@ class HomeView extends WatchUi.View {
         if (s.w != null) {
             text(dc, w / 2, h * 0.3, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Workout in progress");
             drawFit(dc, w / 2, h * 0.42, s.w["name"], w * 0.75, [Graphics.FONT_SMALL, Graphics.FONT_TINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
-            text(dc, w / 2, h * 0.68, Graphics.FONT_XTINY, C.GRAY, foot);
+            text(dc, w / 2, h * 0.54, Graphics.FONT_XTINY, C.GRAY, "Hold for Settings");
+            text(dc, w / 2, h * 0.67, Graphics.FONT_XTINY, C.GRAY, foot);
             bottomButton(dc, "Resume", C.BLUE);
             return;
         }
@@ -388,7 +403,7 @@ function openWorkout() {
 }
 
 function goHome() {
-    var v = new HomeView();
+    var v = new HomeView(false);
     WatchUi.switchToView(v, new HomeDelegate(v), WatchUi.SLIDE_RIGHT);
 }
 
@@ -422,7 +437,7 @@ class HomeDelegate extends WatchUi.InputDelegate {
         var h = System.getDeviceSettings().screenHeight;
         if (getApp().session.w != null) {
             if (xy[1] > h * 0.72) {
-                openWorkout();
+                _view.resume();
             }
             return true;
         }
@@ -441,7 +456,7 @@ class HomeDelegate extends WatchUi.InputDelegate {
     // Top button: Resume, or the gym on top.
     function onSelect() {
         if (getApp().session.w != null) {
-            openWorkout();
+            _view.resume();
             return true;
         }
         return choose(0);
@@ -1704,6 +1719,7 @@ function openOverview(replace) {
             menu.addItem(new TextItem(:removeEx, "Remove Exercise", RED));
         }
     }
+    menu.addItem(new TextItem(:home, "Main Menu", Graphics.COLOR_WHITE));
     menu.addItem(new TextItem(:finish, "End Workout", RED));
     if (!replace && exs.size() > 0) {
         menu.setFocus(s.ei);
@@ -1743,6 +1759,10 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
         } else if (id == :finish) {
             openStopMenu(true);
+        } else if (id == :home) {
+            // Main menu while the workout keeps running; Resume (or Back) returns to it.
+            var v = new HomeView(true);
+            WatchUi.switchToView(v, new HomeDelegate(v), WatchUi.SLIDE_RIGHT);
         }
     }
 }

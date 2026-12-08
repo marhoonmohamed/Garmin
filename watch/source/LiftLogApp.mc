@@ -56,7 +56,7 @@ class LiftLogApp extends Application.AppBase {
 
     function firstView() {
         if (Api.isPaired()) {
-            var home = new HomeView();
+            var home = new HomeView(false);
             return [home, new HomeDelegate(home)];
         }
         var pair = new PairView();
