@@ -1790,7 +1790,8 @@ function setsText(sets) {
 // its lower part for .5, kg only) and a green tick to save.
 // ============================================================================
 
-const PAD_BLUE = 0x3F55C8;
+const PAD_BLUE = 0x2E3A8C;
+const PAD_RIM = 0x5A6CD6;
 const PAD_ROWS = [0.33, 0.47, 0.61, 0.76];
 const PAD_COLS = [0.3, 0.5, 0.7];
 
@@ -1846,11 +1847,15 @@ class KeypadView extends WatchUi.View {
     private function key(dc, x, y, label, small) {
         var w = dc.getWidth();
         var h = dc.getHeight();
+        var ry = small != null ? h * 0.064 : h * 0.058;
+        // Navy key with a lighter rim
+        dc.setColor(PAD_RIM, Graphics.COLOR_TRANSPARENT);
+        dc.fillEllipse(x, y, w * 0.085 + 2, ry + 2);
         dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.fillEllipse(x, y, w * 0.085, h * 0.058);
+        dc.fillEllipse(x, y, w * 0.085, ry);
         if (small != null) {
-            text(dc, x, y - h * 0.014, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.032, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, small);
+            text(dc, x, y - h * 0.016, Graphics.FONT_TINY, Graphics.COLOR_WHITE, label);
+            text(dc, x, y + h * 0.026, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, small);
         } else {
             text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
         }
@@ -1865,24 +1870,27 @@ class KeypadView extends WatchUi.View {
         var f = Graphics.FONT_MEDIUM;
         var tw = dc.getTextWidthInPixels(shown, f) + w * 0.06;
         var th = dc.getFontHeight(f);
-        dc.setColor(0x6C6CE0, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(0x9C9CF0, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w / 2 - tw / 2, h * 0.17 - th / 2, tw, th, 6);
-        text(dc, w / 2, h * 0.17, f, str.length() > 0 ? Graphics.COLOR_WHITE : 0xD0D0F0, shown);
+        text(dc, w / 2, h * 0.17, f, Graphics.COLOR_WHITE, shown);
         for (var row = 0; row < 3; row++) {
             for (var col = 0; col < 3; col++) {
                 key(dc, w * PAD_COLS[col], h * PAD_ROWS[row], (row * 3 + col + 1).toString(), null);
             }
         }
         var by = h * PAD_ROWS[3];
-        // Delete: red key with a white x
+        // Delete: red backspace shape (pointed left side) with a white x
         var dx = w * PAD_COLS[0];
-        var q = w * 0.022;
+        var d = w * 0.05;
         dc.setColor(0xE5383B, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(dx - w * 0.04, by - h * 0.028, w * 0.08, h * 0.056, 5);
+        dc.fillPolygon([[dx - d, by], [dx - d * 0.45, by - d * 0.6], [dx + d * 0.9, by - d * 0.6],
+            [dx + d * 0.9, by + d * 0.6], [dx - d * 0.45, by + d * 0.6]]);
+        var qx = dx + d * 0.25;
+        var q = d * 0.27;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(3);
-        dc.drawLine(dx - q, by - q, dx + q, by + q);
-        dc.drawLine(dx - q, by + q, dx + q, by - q);
+        dc.drawLine(qx - q, by - q, qx + q, by + q);
+        dc.drawLine(qx - q, by + q, qx + q, by - q);
         // 0 (with .5 for kg)
         key(dc, w * PAD_COLS[1], by, "0", isKg ? ".5" : null);
         // Green tick: save
