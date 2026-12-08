@@ -51,7 +51,15 @@ export function AskHost() {
 /** Dimmed backdrop with a sheet pinned to the bottom of the screen. */
 export function Sheet({ onClose, className = '', children }: { onClose: () => void; className?: string; children: React.ReactNode }) {
   return createPortal(
-    <div className="backdrop" onClick={onClose}>
+    // React passes clicks from a portal up to its parent component, so stop them
+    // here: tapping outside only closes the sheet, never opens what's behind it.
+    <div
+      className="backdrop"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+    >
       <div className={`action-sheet ${className}`} onClick={(e) => e.stopPropagation()}>
         <div className="grabber" />
         {children}
