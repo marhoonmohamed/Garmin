@@ -1860,12 +1860,17 @@ class KeypadView extends WatchUi.View {
                 dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
                 dc.fillCircle(x, y, r);
                 if (k.equals("<")) {
-                    // Delete: a red X
-                    var d = r * 0.4;
+                    // Delete: a red backspace key (arrow-shaped tag with an X)
+                    var d = r * 0.62;
                     dc.setColor(0xFF453A, Graphics.COLOR_TRANSPARENT);
-                    dc.setPenWidth(5);
-                    dc.drawLine(x - d, y - d, x + d, y + d);
-                    dc.drawLine(x - d, y + d, x + d, y - d);
+                    dc.fillPolygon([[x - d, y], [x - d * 0.45, y - d * 0.6], [x + d * 0.9, y - d * 0.6],
+                        [x + d * 0.9, y + d * 0.6], [x - d * 0.45, y + d * 0.6]]);
+                    var cx = x + d * 0.25;
+                    var q = d * 0.27;
+                    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                    dc.setPenWidth(3);
+                    dc.drawLine(cx - q, y - q, cx + q, y + q);
+                    dc.drawLine(cx - q, y + q, cx + q, y - q);
                     dc.setPenWidth(1);
                 } else {
                     text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, k);
