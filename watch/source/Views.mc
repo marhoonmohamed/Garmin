@@ -1847,15 +1847,16 @@ class KeypadView extends WatchUi.View {
     private function key(dc, x, y, label, small) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var ry = small != null ? h * 0.064 : h * 0.058;
+        var ry = small != null ? h * 0.074 : h * 0.058;
         // Navy key with a lighter rim
         dc.setColor(PAD_RIM, Graphics.COLOR_TRANSPARENT);
         dc.fillEllipse(x, y, w * 0.085 + 2, ry + 2);
         dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillEllipse(x, y, w * 0.085, ry);
         if (small != null) {
-            text(dc, x, y - h * 0.008, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.03, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, small);
+            // Same size 0 as the other digits, a little high; small .5 under it
+            text(dc, x, y - h * 0.024, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
+            text(dc, x, y + h * 0.045, Graphics.FONT_XTINY, 0xC8D0FF, small);
         } else {
             text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
         }
