@@ -104,14 +104,20 @@ class LiftLogApp extends Application.AppBase {
     function onTick() as Void {
         _ticks += 1;
         // A short buzz 3 seconds before the rest ends, so you can get set.
-        if (screen == :rest && restTotal > 0 && !_warned && _restEnd - Time.now().value() <= 3) {
+        // (The trial set screen shows the rest as a ring on the set screen itself.)
+        var resting = screen == :rest || (screen == :workout && newSetStyle());
+        if (resting && restTotal > 0 && !_warned && _restEnd - Time.now().value() <= 3) {
             _warned = true;
             vibrate(150, 1);
         }
-        if (screen == :rest && restTotal > 0 && Time.now().value() >= _restEnd) {
+        if (resting && restTotal > 0 && Time.now().value() >= _restEnd) {
             stopRest();
             vibrate(400, 3);
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            if (screen == :rest) {
+                WatchUi.popView(WatchUi.SLIDE_DOWN);
+            } else {
+                WatchUi.requestUpdate();
+            }
         }
         // No set ticked for 10 minutes: ask. No answer 20 minutes later: save it.
         if (session.w != null) {

@@ -966,7 +966,8 @@ function drawSetNew(dc, s, e, set, app) {
     var sf = vf(h * 0.054, true);
     var hr = Recorder.heartRate();
     var hrTxt = hr == null ? "--" : hr.toString();
-    var inSet = fmtTime(s.idleSec()) + " in set";
+    var resting = app.restTotal > 0;
+    var inSet = resting ? fmtTime(app.restLeft()) + " rest" : fmtTime(s.idleSec()) + " in set";
     var iw = h * 0.046;
     var total2 = iw + 8 + dc.getTextWidthInPixels(hrTxt, sf) + w * 0.06 + iw + 8 + dc.getTextWidthInPixels(inSet, sf);
     var x2 = w / 2 - total2 / 2;
@@ -978,8 +979,24 @@ function drawSetNew(dc, s, e, set, app) {
     x2 += dc.getTextWidthInPixels(hrTxt, sf) + w * 0.06;
     drawStopwatch(dc, x2 + iw / 2, y2, iw * 0.45, 0x9A9AA0);
     x2 += iw + 8;
-    dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+    dc.setColor(resting ? C.BLUE : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
     dc.drawText(x2, y2, sf, inSet, LJ);
+
+    // Rest: a ring around the edge that drains (gold for the last 3 seconds)
+    if (resting) {
+        var left = app.restLeft();
+        var frac = left.toFloat() / app.restTotal;
+        var pen = (w * 0.014).toNumber();
+        var rr = w / 2 - pen / 2 - 1;
+        dc.setPenWidth(pen);
+        dc.setColor(0x222222, Graphics.COLOR_TRANSPARENT);
+        dc.drawCircle(w / 2, h / 2, rr);
+        if (frac > 0) {
+            dc.setColor(left <= 3 ? C.GOLD : C.BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(w / 2, h / 2, rr, Graphics.ARC_CLOCKWISE, 90, 90 - (360 * frac).toNumber());
+        }
+        dc.setPenWidth(1);
+    }
 
 
     // What the two buttons do: top logs the set (undoes a done one, or finishes
@@ -1500,6 +1517,7 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             return true;
         }
         if (!wasDone && leftFirst) {
+            getApp().stopRest();
             getApp().selected = :kg;
             vibrate(rec ? 600 : 80, rec ? 2 : 1);
             WatchUi.requestUpdate();
@@ -1513,7 +1531,12 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             getApp().restNewEx = s.ei != exBefore;
             getApp().startRest(restFor, prs);
             vibrate(rec ? 600 : 80, rec ? 2 : 1);
-            if (rec) {
+            if (newSetStyle()) {
+                // Trial layout: no rest screen, the rest runs as a ring around the next set.
+                if (rec) {
+                    showRecord(prs, :back);
+                }
+            } else if (rec) {
                 // The record shows for a second, then the rest timer.
                 showRecord(prs, :rest);
             } else {
