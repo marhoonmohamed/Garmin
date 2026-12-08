@@ -1859,7 +1859,17 @@ class KeypadView extends WatchUi.View {
                 var y = h * (0.34 + row * 0.135);
                 dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
                 dc.fillCircle(x, y, r);
-                text(dc, x, y, Graphics.FONT_SMALL, k.equals("<") ? C.GRAY : Graphics.COLOR_WHITE, k.equals("<") ? "Del" : k);
+                if (k.equals("<")) {
+                    // Delete: a red X
+                    var d = r * 0.4;
+                    dc.setColor(0xFF453A, Graphics.COLOR_TRANSPARENT);
+                    dc.setPenWidth(5);
+                    dc.drawLine(x - d, y - d, x + d, y + d);
+                    dc.drawLine(x - d, y + d, x + d, y - d);
+                    dc.setPenWidth(1);
+                } else {
+                    text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, k);
+                }
             }
         }
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
