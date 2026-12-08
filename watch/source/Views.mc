@@ -822,7 +822,7 @@ function bf(font) {
     // Same height as the built-in font it replaces.
     var px;
     if (Graphics has :getFontHeight) {
-        px = Graphics.getFontHeight(font);
+        px = Graphics.getFontHeight(font) * 0.88;
     } else {
         var h = System.getDeviceSettings().screenHeight;
         px = h * (font == Graphics.FONT_XTINY ? 0.094 : (font == Graphics.FONT_TINY ? 0.11
@@ -1750,12 +1750,12 @@ class TextItem extends WatchUi.CustomMenuItem {
         if (_color == null) {
             // Section heading
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 0.13, h * 0.6, bf(Graphics.FONT_SMALL), _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(w * 0.13, h * 0.6, bf(Graphics.FONT_TINY), _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
         dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.1, 4, w * 0.8, h - 8, (h - 8) * 0.3);
-        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [bf(Graphics.FONT_SMALL), bf(Graphics.FONT_TINY)], _color, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [bf(Graphics.FONT_TINY), bf(Graphics.FONT_XTINY)], _color, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
