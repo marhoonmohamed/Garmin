@@ -640,7 +640,7 @@ function drawCheck(dc, x, y, r) {
     dc.setPenWidth(1);
 }
 
-const INTRO_MS = 3000;  // the exercise picture shows this long, then the sets
+const INTRO_MS = 1000;  // the exercise picture shows this long, then the sets
 
 class WorkoutView extends WatchUi.View {
     private var _introId = null;  // exercise whose picture is on screen
@@ -653,7 +653,7 @@ class WorkoutView extends WatchUi.View {
     function onShow() {
         var app = getApp();
         app.screen = :workout;
-        _introId = null;  // coming back to this screen restarts the 3 seconds
+        _introId = null;  // coming back to this screen restarts the 1 second
         if (app.session.w != null) {
             app.session.recorder.start();
         }
@@ -700,7 +700,7 @@ class WorkoutView extends WatchUi.View {
             text(dc, w / 2, h * 0.45, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "No exercises.\nTap the top to add one.");
             return;
         }
-        // Picture screen for a new exercise: 3 seconds, then straight to the sets.
+        // Picture screen for a new exercise: 1 second, then straight to the sets.
         if (needsIntro()) {
             var now = System.getTimer();
             if (!e["id"].equals(_introId)) {
