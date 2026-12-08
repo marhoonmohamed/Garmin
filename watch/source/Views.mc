@@ -1085,7 +1085,17 @@ class WorkoutView extends WatchUi.View {
     // True when the current exercise hasn't been introduced yet.
     static function needsIntro() {
         var e = getApp().session.curEx();
-        return e != null && !e["id"].equals(getApp().introShown);
+        if (e == null || e["id"].equals(getApp().introShown)) {
+            return false;
+        }
+        // Already started (a set done): no name screen.
+        var sets = e["sets"];
+        for (var j = 0; j < sets.size(); j++) {
+            if (sets[j]["done"] == true) {
+                return false;
+            }
+        }
+        return true;
     }
 
     function onUpdate(dc) {

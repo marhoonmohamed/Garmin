@@ -740,6 +740,10 @@ class Session {
         } else if (ei > 0) {
             ei -= 1;
             si = curEx()["sets"].size() - 1;
+            // Going back: you've seen this exercise already, so no name screen.
+            if (curEx() != null) {
+                getApp().introShown = curEx()["id"];
+            }
         }
         clampPtr();
         savePtr();
@@ -757,6 +761,7 @@ class Session {
         if (ei > 0) {
             ei -= 1;
             si = firstOpen(curEx());
+            getApp().introShown = curEx()["id"];
         }
         savePtr();
     }
