@@ -1611,10 +1611,12 @@ class MenuTitle extends WatchUi.Drawable {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var s = getApp().session;
-        var sub = _sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub;
+        // :tight = title sits low, right above the first row (workout list).
+        var tight = _sub == :tight;
+        var sub = tight ? null : (_sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub);
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        drawFit(dc, w / 2, h * (sub == null ? 0.6 : 0.45), _title, w * 0.6, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * (tight ? 0.72 : (sub == null ? 0.6 : 0.45)), _title, w * 0.6, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         if (sub != null) {
             text(dc, w / 2, h * 0.8, bf(Graphics.FONT_XTINY), C.BLUE, sub);
         }
@@ -1772,7 +1774,8 @@ function openOverview(replace) {
         goHome();
         return;
     }
-    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], null)});
+    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :tight),
+        :titleItemHeight => (System.getDeviceSettings().screenHeight * 0.24).toNumber()});
     var exs = s.exercises();
     for (var i = 0; i < exs.size(); i++) {
         var sets = exs[i]["sets"];
