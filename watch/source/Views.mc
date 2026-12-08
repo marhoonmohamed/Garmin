@@ -968,10 +968,11 @@ function drawSetNew(dc, s, e, set, app) {
     dc.drawText(x2, y2, sf, inSet, LJ);
 
 
-    // The two buttons: LOG at the top button, BACK at the bottom one
+    // What the two buttons do: top logs the set (undoes a done one, or finishes
+    // when everything is done), bottom opens the exercise list.
     var allDone = done && s.allDone();
-    edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "NEXT" : "LOG"), 0.875, 0.215);
-    edgeHint(dc, -44, -22, 0x5A5A5E, "BACK", 0.79, 0.915);
+    edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "UNDO" : "LOG SET"), 0.875, 0.215);
+    edgeHint(dc, -44, -22, 0x5A5A5E, "EXERCISES", 0.79, 0.915);
 }
 
 class WorkoutView extends WatchUi.View {
