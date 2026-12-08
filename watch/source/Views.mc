@@ -973,7 +973,7 @@ function drawSetNew(dc, s, e, set, app) {
     // What the two buttons do: top logs the set (undoes a done one, or finishes
     // when everything is done), bottom opens the exercise list.
     var allDone = done && s.allDone();
-    edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "UNDO" : "LOG SET"), 0.8, 0.205);
+    edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "UNDO" : "LOG"), 0.8, 0.205);
     edgeHint(dc, -44, -22, 0x5A5A5E, "EXERCISES", 0.76, 0.9);
 }
 
