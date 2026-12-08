@@ -1,0 +1,4 @@
+# Simulator build with sample routines (no pairing needed). Never copy this
+# build to the real watch: build that one from monkey.jungle.
+project.manifest = manifest.xml
+base.sourcePath = source;demo-on

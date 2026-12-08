@@ -23,7 +23,7 @@ class Api {
     }
 
     static function isPaired() {
-        return Application.Storage.getValue("refreshToken") != null;
+        return Demo.ON || Application.Storage.getValue("refreshToken") != null;
     }
 
     static function uid() {
@@ -55,6 +55,13 @@ class Api {
     }
 
     private function enqueue(req) {
+        // Simulator demo build: no network, every request just "fails".
+        if (Demo.ON) {
+            if (req[2] != null) {
+                req[2].invoke(0, null);
+            }
+            return;
+        }
         _queue.add(req);
         next();
     }

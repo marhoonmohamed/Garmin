@@ -346,7 +346,7 @@ class HomeView extends WatchUi.View {
     }
 
     function onPayload(ok) {
-        status = ok ? "Synced " + clockText() : "Phone not connected";
+        status = Demo.ON ? "Demo routines" : (ok ? "Synced " + clockText() : "Phone not connected");
         WatchUi.requestUpdate();
     }
 

@@ -68,6 +68,9 @@ class Session {
     private var _lib = null;
 
     function payload() {
+        if (_payload == null && Demo.ON) {
+            _payload = Demo.payload();
+        }
         if (_payload == null) {
             _payload = Application.Storage.getValue("payload");
         }
@@ -118,6 +121,9 @@ class Session {
     }
 
     function lib() {
+        if (_lib == null && Demo.ON) {
+            _lib = Demo.lib();
+        }
         if (_lib == null) {
             _lib = Application.Storage.getValue("lib");
         }
@@ -1427,6 +1433,11 @@ class Session {
 
     // Sends finished workouts one by one; each also clears the phone's "in progress".
     function flushOutbox() {
+        if (Demo.ON) {
+            // Demo workouts are never sent anywhere.
+            Application.Storage.deleteValue("outbox");
+            return;
+        }
         var o = Application.Storage.getValue("outbox");
         if (_outboxBusy || o == null || o.size() == 0) {
             return;
