@@ -1589,6 +1589,7 @@ class ExItem extends WatchUi.CustomMenuItem {
     private var _sub;
     private var _drawing;
     private var _current;
+    var sets = null;  // workout list: set progress drawn as dots, like the set screen
 
     function initialize(id, name, sub, drawing, current) {
         CustomMenuItem.initialize(id, {});
@@ -1605,6 +1606,10 @@ class ExItem extends WatchUi.CustomMenuItem {
         var x0 = w * 0.04;
         var cw = w * 0.92;
         var rad = (h - 8) * 0.3;
+        if (sets != null) {
+            drawSets(dc, w, h, x0, cw, rad);
+            return;
+        }
         dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x0, 4, cw, h - 8, rad);
         if (_current) {
@@ -1620,6 +1625,47 @@ class ExItem extends WatchUi.CustomMenuItem {
         if (_sub != null) {
             drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [Graphics.FONT_XTINY], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
         }
+    }
+
+    // Set screen look: dark card, bold name, lime dots for done sets,
+    // green border when finished, blue on the exercise you're on.
+    private function drawSets(dc, w, h, x0, cw, rad) {
+        var sh = System.getDeviceSettings().screenHeight;
+        var n = sets.size();
+        var d = 0;
+        for (var j = 0; j < n; j++) {
+            if (sets[j]["done"] == true) {
+                d += 1;
+            }
+        }
+        var fin = n > 0 && d == n;
+        dc.setColor(isFocused() ? OLIVE : 0x101010, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x0, 4, cw, h - 8, rad);
+        if (fin || _current) {
+            dc.setPenWidth(3);
+            dc.setColor(fin ? C.GREEN : C.BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.drawRoundedRectangle(x0, 4, cw, h - 8, rad);
+            dc.setPenWidth(1);
+        }
+        var cy = h / 2;
+        var tx = x0 + rad * 0.8;
+        var maxW = x0 + cw - tx - rad * 0.6;
+        var LJ = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        drawFit(dc, tx, cy - h * 0.15, _name, maxW, [vf(sh * 0.052, true)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        // ● ● ○  2/3 sets
+        var y = cy + h * 0.18;
+        var dotR = sh * 0.014;
+        var dotGap = dotR * 2.6;
+        var x = tx;
+        if (n <= 8) {
+            for (var j = 0; j < n; j++) {
+                dc.setColor(sets[j]["done"] == true ? LIME : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(x + dotR + j * dotGap, y, dotR);
+            }
+            x += n == 0 ? 0 : (n - 1) * dotGap + dotR * 2 + sh * 0.022;
+        }
+        dc.setColor(fin ? C.GREEN : 0x8E8E93, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, vf(sh * 0.04, false), fin ? "Done" : d + "/" + n, LJ);
     }
 }
 
@@ -1703,7 +1749,9 @@ function openOverview(replace) {
                 d += 1;
             }
         }
-        menu.addItem(new ExItem(i, exs[i]["name"], setsText(sets), s.drawingFor(exs[i]["exerciseId"]), i == s.ei));
+        var it = new ExItem(i, exs[i]["name"], setsText(sets), s.drawingFor(exs[i]["exerciseId"]), i == s.ei);
+        it.sets = sets;
+        menu.addItem(it);
     }
     menu.addItem(new TextItem(:head, "Actions", null));
     if (s.curEx() != null) {
