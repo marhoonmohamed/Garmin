@@ -1854,8 +1854,8 @@ class KeypadView extends WatchUi.View {
         dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillEllipse(x, y, w * 0.085, ry);
         if (small != null) {
-            text(dc, x, y - h * 0.016, Graphics.FONT_TINY, Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.026, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, small);
+            text(dc, x, y - h * 0.008, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, label);
+            text(dc, x, y + h * 0.03, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, small);
         } else {
             text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
         }
