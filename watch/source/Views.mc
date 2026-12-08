@@ -707,12 +707,6 @@ class WorkoutView extends WatchUi.View {
                 _introId = e["id"];
                 _introAt = now;
             }
-            // Still downloading the picture: wait for it, up to 2 extra seconds.
-            if (app.thumbs.get(s.drawingFor(e["exerciseId"]), ((w * 0.17).toNumber() * 1.38).toNumber()) == null
-                && now - _introAt < 2000 && s.drawingFor(e["exerciseId"]) != null) {
-                drawIntro(dc, e);
-                return;
-            }
             var left = INTRO_MS - (now - _introAt);
             if (left > 0) {
                 drawIntro(dc, e);
@@ -721,12 +715,6 @@ class WorkoutView extends WatchUi.View {
             app.introShown = e["id"];
             onUpdate(dc);
             return;
-        }
-
-        // Fetch the next exercise's picture now, so its 1-second screen isn't blank.
-        var exs = s.exercises();
-        if (s.ei + 1 < exs.size()) {
-            app.thumbs.get(s.drawingFor(exs[s.ei + 1]["exerciseId"]), ((w * 0.17).toNumber() * 1.38).toNumber());
         }
 
         // Exercise name, never cut off
@@ -804,30 +792,22 @@ class WorkoutView extends WatchUi.View {
         }
     }
 
-    // New exercise: big drawing, name and sets, with < Start > like the set screen.
+    // New exercise: name and sets (no picture), with < Start > like the set screen.
     private function drawIntro(dc, e) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var s = getApp().session;
-        var r = (w * 0.17).toNumber();
-        var cy = h * 0.34;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(w / 2, cy, r);
-        var bmp = getApp().thumbs.get(s.drawingFor(e["exerciseId"]), (r * 1.38).toNumber());
-        if (bmp != null) {
-            dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
-        }
-        drawFit(dc, w / 2, h * 0.55, e["name"], w * 0.8, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.4, e["name"], w * 0.8, [Graphics.FONT_SMALL, Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         var n = Session.pairCount(e["sets"]);
         var two = e["sides"] == true;
-        text(dc, w / 2, h * 0.615, Graphics.FONT_XTINY, C.GRAY,
+        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, C.GRAY,
             "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets") + (two ? " each side" : ""));
         // Next-weight hint from the phone ("Try 68 kg x 8" / "Go up: 34 kg x 8").
         var tip = s.tipFor(e["exerciseId"]);
         if (two) {
-            text(dc, w / 2, h * 0.675, Graphics.FONT_XTINY, C.BLUE, "Start with your left");
+            text(dc, w / 2, h * 0.6, Graphics.FONT_XTINY, C.BLUE, "Start with your left");
         } else if (tip != null) {
-            text(dc, w / 2, h * 0.675, Graphics.FONT_XTINY, tip.find("Go up") != null ? C.GREEN : C.BLUE, tip);
+            text(dc, w / 2, h * 0.6, Graphics.FONT_XTINY, tip.find("Go up") != null ? C.GREEN : C.BLUE, tip);
         }
         var by = h * 0.80;
         var br = w * 0.075;
@@ -1161,16 +1141,8 @@ class ExItem extends WatchUi.CustomMenuItem {
             dc.drawRoundedRectangle(x0, 4, cw, h - 8, (h - 8) * 0.3);
             dc.setPenWidth(1);
         }
-        var r = (h - 8) * 0.38;
-        var cx = x0 + 10 + r;
         var cy = h / 2;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, r);
-        var bmp = getApp().thumbs.get(_drawing, (r * 1.38).toNumber());
-        if (bmp != null) {
-            dc.drawBitmap(cx - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
-        }
-        var tx = cx + r + 12;
+        var tx = x0 + cw * 0.1;
         var maxW = x0 + cw - tx - 12;
         drawFit(dc, tx, cy - h * 0.14, _name, maxW, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         if (_sub != null) {
@@ -1284,7 +1256,7 @@ class SubMenuDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
-// Tapping an exercise in the list: its picture, a big "Go to exercise"
+// Tapping an exercise in the list: its name, a big "Go to exercise"
 // button, and smaller Replace / Remove buttons.
 function openExerciseActions(i) {
     var v = new ExerciseView(i);
@@ -1309,15 +1281,7 @@ class ExerciseView extends WatchUi.View {
             return;
         }
         var e = exs[_i];
-        var r = (w * 0.14).toNumber();
-        var cy = h * 0.22;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(w / 2, cy, r);
-        var bmp = getApp().thumbs.get(s.drawingFor(e["exerciseId"]), (r * 1.38).toNumber());
-        if (bmp != null) {
-            dc.drawBitmap(w / 2 - bmp.getWidth() / 2, cy - bmp.getHeight() / 2, bmp);
-        }
-        drawFit(dc, w / 2, h * 0.43, e["name"], w * 0.82, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.36, e["name"], w * 0.82, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         var sets = e["sets"];
         var d = 0;
         for (var j = 0; j < sets.size(); j++) {
@@ -1325,7 +1289,7 @@ class ExerciseView extends WatchUi.View {
                 d += 1;
             }
         }
-        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, C.GRAY, setsText(sets) + " done");
+        text(dc, w / 2, h * 0.45, Graphics.FONT_XTINY, C.GRAY, setsText(sets) + " done");
         dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(w * 0.18, h * 0.56, w * 0.64, h * 0.11, h * 0.055);
         text(dc, w / 2, h * 0.615, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "Go to exercise");
