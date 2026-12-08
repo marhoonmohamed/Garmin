@@ -1003,7 +1003,7 @@ function drawSetNew(dc, s, e, set, app) {
     // when everything is done), bottom opens the exercise list.
     var allDone = done && s.allDone();
     edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "UNDO" : "LOG"), 0.8, 0.205);
-    edgeHint(dc, -44, -22, 0x8E8E93, "MENU", 0.82, 0.805);
+    edgeHint(dc, -44, -22, 0x8E8E93, "LIST", 0.82, 0.805);
 }
 
 class WorkoutView extends WatchUi.View {
