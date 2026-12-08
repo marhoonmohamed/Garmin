@@ -354,35 +354,31 @@ class HomeView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // Opens straight on "Which gym?" (last used on top). A workout already
+    // running shows a Resume button instead.
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var s = getApp().session;
         clear(dc);
-        text(dc, w / 2, h * 0.07, Graphics.FONT_TINY, Graphics.COLOR_WHITE, clockText());
-        text(dc, w / 2, h * 0.19, Graphics.FONT_MEDIUM, C.BLUE, "Lift");
-        var line;
-        if (s.w != null) {
-            line = "Workout in progress\n" + s.w["name"];
-        } else if (s.remoteActive() != null) {
-            line = "Phone workout running\n" + s.remoteActive()["name"];
-        } else {
-            line = null;
-        }
-        if (line != null) {
-            text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, line);
-        } else {
-            // Ready: the gym is picked after Start.
-            text(dc, w / 2, h * 0.39, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Ready to lift");
-        }
-        // Sync button
-        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.33, h * 0.55, w * 0.34, h * 0.1, h * 0.05);
-        text(dc, w / 2, h * 0.6, Graphics.FONT_XTINY, C.BLUE, "Sync");
         var waiting = s.outboxCount();
         var foot = waiting > 0 ? waiting + " workout(s) waiting to sync" : status;
-        text(dc, w / 2, h * 0.70, Graphics.FONT_XTINY, C.GRAY, foot);
-        bottomButton(dc, s.w != null ? "Resume" : "Start", C.BLUE);
+        if (s.w != null) {
+            text(dc, w / 2, h * 0.3, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, "Workout in progress");
+            drawFit(dc, w / 2, h * 0.42, s.w["name"], w * 0.75, [Graphics.FONT_SMALL, Graphics.FONT_TINY], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, w / 2, h * 0.68, Graphics.FONT_XTINY, C.GRAY, foot);
+            bottomButton(dc, "Resume", C.BLUE);
+            return;
+        }
+        text(dc, w / 2, h * 0.17, Graphics.FONT_TINY, Graphics.COLOR_WHITE, "Which gym?");
+        var o = GymPickView.order();
+        for (var i = 0; i < 2; i++) {
+            var y = i == 0 ? h * 0.38 : h * 0.62;
+            dc.setColor(gymColor(o[i]), Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(w * 0.14, y - h * 0.095, w * 0.72, h * 0.19, h * 0.095);
+            text(dc, w / 2, y, Graphics.FONT_MEDIUM, Graphics.COLOR_BLACK, Session.gymName(o[i]));
+        }
+        text(dc, w / 2, h * 0.84, Graphics.FONT_XTINY, C.GRAY, foot);
     }
 }
 
@@ -424,23 +420,37 @@ class HomeDelegate extends WatchUi.InputDelegate {
     function onTap(evt) {
         var xy = evt.getCoordinates();
         var h = System.getDeviceSettings().screenHeight;
-        if (xy[1] > h * 0.52 && xy[1] < h * 0.68) {
-            _view.refresh();
+        if (getApp().session.w != null) {
+            if (xy[1] > h * 0.72) {
+                openWorkout();
+            }
             return true;
         }
-        if (xy[1] > h * 0.72) {
-            return onSelect();
+        if (xy[1] > h * 0.27 && xy[1] < h * 0.5) {
+            return choose(0);
+        }
+        if (xy[1] >= h * 0.5 && xy[1] < h * 0.74) {
+            return choose(1);
+        }
+        if (xy[1] >= h * 0.76) {
+            _view.refresh();
         }
         return true;
     }
 
+    // Top button: Resume, or the gym on top.
     function onSelect() {
-        var s = getApp().session;
-        if (s.w != null) {
+        if (getApp().session.w != null) {
             openWorkout();
             return true;
         }
-        openGymPick(_view);
+        return choose(0);
+    }
+
+    private function choose(i) {
+        var g = GymPickView.order()[i];
+        getApp().session.pickGym(g);
+        openStartMenu(_view);
         return true;
     }
 
