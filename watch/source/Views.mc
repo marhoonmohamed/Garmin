@@ -404,9 +404,9 @@ class HomeDelegate extends WatchUi.InputDelegate {
 
     // Hold the lower button: settings
     function onMenu() {
-        var m = new WatchUi.Menu2({:title => "Settings"});
-        m.addItem(new WatchUi.MenuItem("Sync now", null, :refresh, null));
-        m.addItem(new WatchUi.MenuItem("Unpair watch", "Pair again with a new code", :unpair, null));
+        var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Settings", null)});
+        m.addItem(new TextItem(:refresh, "Sync now", C.BLUE));
+        m.addItem(new ExItem(:unpair, "Unpair watch", "Pair again with a new code", null, false));
         WatchUi.pushView(m, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
         return true;
     }
@@ -451,7 +451,9 @@ class GymTitle extends WatchUi.Drawable {
     function draw(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        drawGymPillIn(dc, w / 2, h / 2, _gym, Graphics.FONT_XTINY, w * 0.95, h * 0.85);
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        drawGymPillIn(dc, w / 2, h * 0.6, _gym, Graphics.FONT_XTINY, w * 0.6, h * 0.6);
     }
 }
 
@@ -534,19 +536,19 @@ class GymPickDelegate extends WatchUi.InputDelegate {
 function openStartMenu(view) {
     var s = getApp().session;
     var gym = s.curGym();
-    var menu = new WatchUi.Menu2({:title => new GymTitle(gym)});
+    var menu = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new GymTitle(gym)});
     if (s.remoteActive() != null) {
-        menu.addItem(new WatchUi.MenuItem("Join phone workout", s.remoteActive()["name"], :join, null));
+        menu.addItem(new ExItem(:join, "Join phone workout", s.remoteActive()["name"], null, false));
     }
     var rs = s.routines();
     var mine = s.routinesAt(gym);
     for (var k = 0; k < mine.size(); k++) {
         var i = mine[k];
         var n = rs[i]["ex"].size();
-        menu.addItem(new WatchUi.MenuItem(rs[i]["name"], n + (n == 1 ? " exercise" : " exercises"), i, null));
+        menu.addItem(new ExItem(i, rs[i]["name"], n + (n == 1 ? " exercise" : " exercises"), null, false));
     }
     if (mine.size() == 0) {
-        menu.addItem(new WatchUi.MenuItem("No routines here", "Add one in the phone app", :none, null));
+        menu.addItem(new ExItem(:none, "No routines here", "Add one in the phone app", null, false));
     }
     WatchUi.pushView(menu, new HomeMenuDelegate(view), WatchUi.SLIDE_UP);
 }
@@ -1452,13 +1454,13 @@ class PickerMenuDelegate extends SubMenuDelegate {
 function openGroups(mode, i) {
     var s = getApp().session;
     var names = s.groupNames();
-    var m = new WatchUi.Menu2({:title => "Muscle"});
+    var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Muscle", null)});
     for (var k = 0; k < names.size(); k++) {
-        m.addItem(new WatchUi.MenuItem(names[k], null, names[k], null));
+        m.addItem(new TextItem(names[k], names[k], Graphics.COLOR_WHITE));
     }
     if (names.size() == 0) {
         s.fetchLib();
-        m.addItem(new WatchUi.MenuItem("Loading...", "Try again in a moment", :none, null));
+        m.addItem(new ExItem(:none, "Loading...", "Try again in a moment", null, false));
     }
     showMenu(m, new GroupsDelegate(mode, i), true);
 }
