@@ -1253,13 +1253,13 @@ function openOverview(replace) {
         menu.addItem(new ExItem(i, exs[i]["name"], setsText(sets), s.drawingFor(exs[i]["exerciseId"]), i == s.ei));
     }
     menu.addItem(new TextItem(:head, "Actions", null));
-    menu.addItem(new TextItem(:addEx, "Add Exercise", C.BLUE));
     if (s.curEx() != null) {
         menu.addItem(new TextItem(:addSet, "Add Set", C.BLUE));
         if (s.curEx()["sets"].size() > 1) {
             menu.addItem(new TextItem(:removeSet, "Remove Set", Graphics.COLOR_WHITE));
         }
     }
+    menu.addItem(new TextItem(:addEx, "Add Exercise", C.BLUE));
     menu.addItem(new TextItem(:finish, "Stop Workout", RED));
     if (!replace && exs.size() > 0) {
         menu.setFocus(s.ei);
