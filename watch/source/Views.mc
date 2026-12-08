@@ -1843,6 +1843,22 @@ class KeypadView extends WatchUi.View {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
     }
 
+    // A font smaller than FONT_XTINY for the .5 (scalable font where the watch has one).
+    private var _tiny = null;
+    private function tinyFont(h) {
+        if (_tiny == null) {
+            _tiny = Graphics.FONT_XTINY;
+            if (Graphics has :getVectorFont) {
+                var f = Graphics.getVectorFont({
+                    :face => ["RobotoCondensedRegular", "RobotoRegular", "BionicRegular"],
+                    :size => (h * 0.045).toNumber()
+                });
+                if (f != null) { _tiny = f; }
+            }
+        }
+        return _tiny;
+    }
+
     private function key(dc, x, y, label, small) {
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -1853,7 +1869,7 @@ class KeypadView extends WatchUi.View {
         dc.fillRoundedRectangle(x - kw / 2, y - kh / 2, kw, kh, h * 0.03);
         if (small != null) {
             text(dc, x, y - h * 0.026, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.042, Graphics.FONT_XTINY, C.GRAY, small);
+            text(dc, x, y + h * 0.045, tinyFont(h), C.GRAY, small);
         } else {
             text(dc, x, y, Graphics.FONT_SMALL, Graphics.COLOR_WHITE, label);
         }
