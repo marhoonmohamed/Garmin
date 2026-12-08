@@ -610,6 +610,38 @@ function fitText(dc, s, maxW, fonts) {
     return [f, t + ".."];
 }
 
+// Exercise name at the top of the set screen. Too long for one line: split at a
+// space into two lines (the upper one is narrower because the screen is round).
+function drawName(dc, name) {
+    var w = dc.getWidth();
+    var h = dc.getHeight();
+    var f = Graphics.FONT_TINY;
+    if (dc.getTextWidthInPixels(name, f) <= w * 0.72) {
+        text(dc, w / 2, h * 0.14, f, Graphics.COLOR_WHITE, name);
+        return;
+    }
+    // Pick the split that keeps the first line shortest while it still fits.
+    var best = -1;
+    var i = name.length() - 1;
+    while (i > 0) {
+        if (name.substring(i, i + 1).equals(" ")) {
+            var a = name.substring(0, i);
+            var b = name.substring(i + 1, name.length());
+            if (dc.getTextWidthInPixels(a, f) <= w * 0.56 && dc.getTextWidthInPixels(b, f) <= w * 0.74) {
+                best = i;
+                break;
+            }
+        }
+        i -= 1;
+    }
+    if (best < 0) {
+        drawFit(dc, w / 2, h * 0.14, name, w * 0.72, [Graphics.FONT_TINY, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        return;
+    }
+    text(dc, w / 2, h * 0.085, f, Graphics.COLOR_WHITE, name.substring(0, best));
+    drawFit(dc, w / 2, h * 0.165, name.substring(best + 1, name.length()), w * 0.74, [f, Graphics.FONT_XTINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+}
+
 function drawFit(dc, x, y, s, maxW, fonts, color, justify) {
     var r = fitText(dc, s, maxW, fonts);
     dc.setColor(color, Graphics.COLOR_TRANSPARENT);
@@ -685,13 +717,7 @@ class WorkoutView extends WatchUi.View {
             return;
         }
 
-        // List button at the top (all exercises); clock at the bottom
-        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.4, h * 0.035, w * 0.2, h * 0.085, h * 0.0425);
-        dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-        for (var i = -1; i <= 1; i++) {
-            dc.fillRoundedRectangle(w / 2 - 13, h * 0.0775 + i * 8 - 1.5, 26, 3, 1);
-        }
+        // Clock at the bottom (the list is on the bottom button, so no list button on top)
         text(dc, w / 2, h * 0.925, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
 
         var e = s.curEx();
@@ -717,8 +743,8 @@ class WorkoutView extends WatchUi.View {
             return;
         }
 
-        // Exercise name, never cut off
-        drawFit(dc, w / 2, h * 0.165, e["name"], w * 0.72, [Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        // Exercise name: one line, or two lines using the space at the top
+        drawName(dc, e["name"]);
 
         // Set 1/3   heart 75   0:42
         var f = Graphics.FONT_XTINY;
