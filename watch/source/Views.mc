@@ -1226,6 +1226,11 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
         Menu2InputDelegate.initialize();
     }
 
+    // Bottom button on the exercise list: the stop menu (Resume / Save / ...), like Garmin.
+    function onBack() {
+        openStopMenu(true);
+    }
+
     function onSelect(item) {
         var id = item.getId();
         var s = getApp().session;
