@@ -91,6 +91,92 @@ const ALIASES: Record<string, string> = {
 
 const norm = (s: string) => s.toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
 
+/** Our exercise id for a Hevy name; names we don't have are collected in missing. */
+function exerciseMatcher(exercises: Exercise[]) {
+  const byName = new Map(exercises.map((e) => [norm(e.name), e.id]));
+  const missing = new Map<string, { name: string; equipment: Equipment }>();
+  const idFor = (title: string) => {
+    const n = norm(title);
+    const id = ALIASES[n] ?? byName.get(n);
+    if (id) return id;
+    if (!missing.has(n)) {
+      const eq = title.match(/\(([^)]+)\)\s*$/)?.[1] ?? '';
+      const equipment = (EQUIPMENT.find((x) => x.toLowerCase() === eq.toLowerCase()) ?? 'Other') as Equipment;
+      missing.set(n, { name: title.trim(), equipment });
+    }
+    return `custom:${n}`;
+  };
+  return { idFor, missing };
+}
+
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+/**
+ * Workouts shared from Hevy as text (one or more pasted one after another):
+ *   2. Pull
+ *   Saturday, Dec 5, 2026 at 9:18 PM
+ *   (blank line)
+ *   Lat Pulldown (Machine)
+ *   Set 1: 60 kg x 9
+ *   ...
+ *   @hevyapp
+ *   https://hevy.com/workout/...
+ */
+export function planHevyText(text: string, exercises: Exercise[]): HevyPlan {
+  const { idFor, missing } = exerciseMatcher(exercises);
+  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const workouts: Workout[] = [];
+  let sets = 0;
+  let w: Workout | null = null;
+  let e: Workout['exercises'][number] | null = null;
+  let title: string | null = null;
+  const dateOf = (l: string) => parseHevyTime(l.replace(/^[A-Za-z]+day,?\s*/i, '').replace(/\s+at\s+/i, ' '));
+  // "Set 1: 60 kg x 9", "Warm-up Set: 20 kg x 10", "Drop Set: 40 kg x 8", "Set 2: 12 reps", "Set 1: 100 lbs x 5"
+  const setRe = /^(set\s*\d+|warm[- ]?up(?:\s*set)?|w|drop\s*set|d|failure(?:\s*set)?|f)\s*:\s*(?:(-?[\d.,]+)\s*(kg|lbs?)\s*x\s*(\d+)|(\d+)\s*reps?|(-?[\d.,]+)\s*(kg|lbs?))/i;
+  for (const l of lines) {
+    if (!l) continue;
+    if (/^@hevyapp$/i.test(l) || /hevy\.com\//i.test(l)) {
+      w = null;
+      e = null;
+      title = null;
+      continue;
+    }
+    if (!w) {
+      // Expect the title, then the date line.
+      const t = title != null ? dateOf(l) : null;
+      if (title != null && t != null) {
+        w = { name: title, startedAt: t, endedAt: t, notes: '', source: 'web', exercises: [] };
+        workouts.push(w);
+        e = null;
+      } else {
+        title = l;
+      }
+      continue;
+    }
+    const m = l.match(setRe);
+    if (m && e) {
+      const kind = /^w/i.test(m[1]) ? 'warmup' : /^d/i.test(m[1]) ? 'drop' : /^f/i.test(m[1]) ? 'failure' : 'normal';
+      let kg: number | null = m[2] ? Number(m[2].replace(',', '.')) : m[6] ? Number(m[6].replace(',', '.')) : null;
+      const unit = m[3] ?? m[7];
+      if (kg != null && unit && /^lb/i.test(unit)) kg = Math.round(kg * 0.45359237 * 10) / 10;
+      const reps = m[4] ? Number(m[4]) : m[5] ? Number(m[5]) : null;
+      e.sets.push({ id: rid(), kind, kg, reps, rpe: null, done: true });
+      sets++;
+      continue;
+    }
+    if (/^set\s*\d+\s*:/i.test(l)) continue; // a set we can't read (time, distance)
+    // Anything else is an exercise name.
+    e = { id: rid(), exerciseId: idFor(l), name: l, note: '', restSeconds: 0, sets: [] };
+    w.exercises.push(e);
+  }
+  for (const x of workouts) x.exercises = x.exercises.filter((y) => y.sets.length > 0);
+  const ok = workouts.filter((x) => x.exercises.length > 0).sort((a, b) => a.startedAt - b.startedAt);
+  // Only keep "missing" names that are actually used.
+  const used = new Set(ok.flatMap((x) => x.exercises.map((y) => y.exerciseId)));
+  const miss = [...missing.entries()].filter(([n]) => used.has(`custom:${n}`)).map(([, v]) => v);
+  return { workouts: ok, missing: miss, sets };
+}
+
 export interface HevyPlan {
   workouts: Workout[];
   /** Hevy exercise names we don't have yet: added as your own exercises. */
@@ -116,19 +202,7 @@ export function planHevyImport(rows: string[][], exercises: Exercise[]): HevyPla
     rpe: col('rpe'),
   };
   if (C.start < 0 || C.ex < 0) throw new Error('This does not look like a Hevy workouts export (no start_time / exercise_title columns).');
-  const byName = new Map(exercises.map((e) => [norm(e.name), e.id]));
-  const missing = new Map<string, { name: string; equipment: Equipment }>();
-  const idFor = (title: string) => {
-    const n = norm(title);
-    const id = ALIASES[n] ?? byName.get(n);
-    if (id) return id;
-    if (!missing.has(n)) {
-      const eq = title.match(/\(([^)]+)\)\s*$/)?.[1] ?? '';
-      const equipment = (EQUIPMENT.find((x) => x.toLowerCase() === eq.toLowerCase()) ?? 'Other') as Equipment;
-      missing.set(n, { name: title.trim(), equipment });
-    }
-    return `custom:${n}`;
-  };
+  const { idFor, missing } = exerciseMatcher(exercises);
   const kindOf = (t: string): SetKind => (t === 'warmup' ? 'warmup' : t === 'dropset' ? 'drop' : t === 'failure' ? 'failure' : 'normal');
   const num = (s: string | undefined) => {
     if (s == null || s.trim() === '') return null;
