@@ -1730,7 +1730,7 @@ class FillItem extends WatchUi.CustomMenuItem {
             dc.drawRoundedRectangle(w * 0.25, (h - ph) / 2, w * 0.5, ph, ph / 2);
             dc.setPenWidth(1);
         }
-        text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _label);
+        text(dc, w / 2, h / 2, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, _label);
     }
 }
 
@@ -2080,7 +2080,7 @@ class PillItem extends WatchUi.CustomMenuItem {
         dc.fillCircle(bx, h / 2, br);
         drawIcon(dc, _icon, bx, h / 2, br * 0.5, Graphics.COLOR_WHITE);
         drawFit(dc, bx + br + w * 0.04, h / 2, _label, w * 0.9 - (bx + br + w * 0.04) - ph * 0.3,
-            [bf(Graphics.FONT_SMALL), bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+            [bf(Graphics.FONT_TINY), bf(Graphics.FONT_XTINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 
