@@ -960,7 +960,7 @@ function drawSetNew(dc, s, e, set, app) {
         }
     }
     dc.setColor(lineColor, Graphics.COLOR_TRANSPARENT);
-    dc.drawText(w / 2, h * 0.758, fitVf(dc, line, w * 0.78, h * 0.048, true), line, CJ);
+    dc.drawText(w / 2, h * 0.758, fitVf(dc, line, w * 0.66, h * 0.048, true), line, CJ);
 
     // Heart rate and time since the last set
     var sf = vf(h * 0.054, true);
@@ -1003,7 +1003,7 @@ function drawSetNew(dc, s, e, set, app) {
     // when everything is done), bottom opens the exercise list.
     var allDone = done && s.allDone();
     edgeHint(dc, 22, 44, allDone ? C.GREEN : LIME, allDone ? "FINISH" : (done ? "UNDO" : "LOG"), 0.8, 0.205);
-    edgeHint(dc, -44, -22, 0x5A5A5E, "EXERCISES", 0.76, 0.9);
+    edgeHint(dc, -44, -22, 0x8E8E93, "MENU", 0.82, 0.805);
 }
 
 class WorkoutView extends WatchUi.View {
