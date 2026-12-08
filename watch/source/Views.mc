@@ -956,7 +956,7 @@ function drawSetNew(dc, s, e, set, app) {
             line = "No previous";
         } else {
             var same = p[0] != null && set["kg"] != null && p[0].toFloat() == set["kg"].toFloat() && p[1] != null && reps != null && p[1].toNumber() == reps.toNumber();
-            line = (same ? "Same as last time · " : "Last time · ") + fmtKg(p[0]) + " kg × " + (p[1] == null ? "--" : p[1]);
+            line = "Last time · " + fmtKg(p[0]) + " kg × " + (p[1] == null ? "--" : p[1]);
         }
     }
     dc.setColor(lineColor, Graphics.COLOR_TRANSPARENT);
