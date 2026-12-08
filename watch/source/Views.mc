@@ -1505,6 +1505,10 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
         }
         var prs = s.completeSet();
         var rec = !wasDone && prs.size() > 0;
+        if (wasDone) {
+            // Undo: the set isn't done any more, so its rest stops too.
+            getApp().stopRest();
+        }
         if (!wasDone && s.allDone()) {
             // That was the last set: offer to finish right away.
             vibrate(rec ? 600 : 200, rec ? 2 : 1);
