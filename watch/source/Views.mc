@@ -891,7 +891,11 @@ function drawSetNew(dc, s, e, set, app) {
     var eq = parts[1];
     var gap = w * 0.022;
     var dotsW = n == 0 ? 0 : (n - 1) * dotGap + dotR * 2;
-    var total = (eq.length() > 0 ? dc.getTextWidthInPixels(eq, f) + gap : 0) + dotsW + gap + dc.getTextWidthInPixels(lbl, f);
+    // Left / right exercises: a round L / R badge leads the line.
+    var side = s.curSide();
+    var bR = h * 0.026;
+    var badgeW = side != null ? bR * 2 + gap : 0;
+    var total = (eq.length() > 0 ? dc.getTextWidthInPixels(eq, f) + gap : 0) + badgeW + dotsW + gap + dc.getTextWidthInPixels(lbl, f);
     // Keep clear of the LOG hint on the right: drop the equipment if it's too wide.
     if (total > w * 0.4 && eq.length() > 0) {
         total -= dc.getTextWidthInPixels(eq, f) + gap;
@@ -903,6 +907,14 @@ function drawSetNew(dc, s, e, set, app) {
     if (eq.length() > 0) {
         dc.drawText(x, y, f, eq, LJ);
         x += dc.getTextWidthInPixels(eq, f) + gap;
+    }
+    if (side != null) {
+        var isLeft = side.equals("L");
+        dc.setColor(isLeft ? C.BLUE : C.GOLD, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(x + bR, y, bR);
+        dc.setColor(isLeft ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + bR, y, vf(h * 0.032, true), isLeft ? "L" : "R", CJ);
+        x += badgeW;
     }
     for (var j = 0; j < n; j++) {
         var on = sets[j]["done"] == true || j == s.si;
@@ -919,16 +931,6 @@ function drawSetNew(dc, s, e, set, app) {
     var reps = set["reps"];
     drawCardNew(dc, w * NEW_KG_X0, h * NEW_BOX_TOP, w * NEW_KG_X1, h * NEW_BOX_BOT, fmtKg(set["kg"]), "KG", kgSel, done);
     drawCardNew(dc, w * NEW_RP_X0, h * NEW_BOX_TOP, w * NEW_RP_X1, h * NEW_BOX_BOT, reps == null ? "--" : reps.toString(), "REPS", !kgSel, done);
-    // Left / right badge between the cards, on their top edge
-    var side = s.curSide();
-    if (side != null) {
-        var isLeft = side.equals("L");
-        dc.setColor(isLeft ? C.BLUE : C.GOLD, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(w / 2, h * NEW_BOX_TOP, h * 0.04);
-        dc.setColor(isLeft ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * NEW_BOX_TOP, vf(h * 0.044, true), isLeft ? "L" : "R", CJ);
-    }
-
     // Last time / record
     var setPrs = set["prs"];
     var line;
