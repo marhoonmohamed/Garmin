@@ -1059,7 +1059,9 @@ class WorkoutView extends WatchUi.View {
         }
 
         // Clock at the bottom (the list is on the bottom button, so no list button on top)
-        text(dc, w / 2, h * 0.925, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
+        if (!needsIntro()) {
+            text(dc, w / 2, h * 0.925, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, clockText());
+        }
 
         var e = s.curEx();
         var set = s.curSet();
@@ -1175,39 +1177,19 @@ class WorkoutView extends WatchUi.View {
     }
 
     // New exercise: name and sets (no picture), with < Start > like the set screen.
+    // New exercise: just its name for a moment, then the sets.
     private function drawIntro(dc, e) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        var s = getApp().session;
-        drawFit(dc, w / 2, h * 0.4, e["name"], w * 0.8, [Graphics.FONT_SMALL, Graphics.FONT_TINY], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
-        var n = Session.pairCount(e["sets"]);
-        var two = e["sides"] == true;
-        text(dc, w / 2, h * 0.5, Graphics.FONT_XTINY, C.GRAY,
-            "Exercise " + (s.ei + 1) + " of " + s.exercises().size() + "  -  " + n + (n == 1 ? " set" : " sets") + (two ? " each side" : ""));
-        // Next-weight hint from the phone ("Try 68 kg x 8" / "Go up: 34 kg x 8").
-        var tip = s.tipFor(e["exerciseId"]);
+        var parts = splitName(e["name"]);
+        var CJ = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var two = parts[1].length() > 0;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, two ? h * 0.45 : h / 2, fitVf(dc, parts[0], w * 0.84, h * 0.1, true), parts[0], CJ);
         if (two) {
-            text(dc, w / 2, h * 0.6, Graphics.FONT_XTINY, C.BLUE, "Start with your left");
-        } else if (tip != null) {
-            text(dc, w / 2, h * 0.6, Graphics.FONT_XTINY, tip.find("Go up") != null ? C.GREEN : C.BLUE, tip);
+            dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h * 0.56, fitVf(dc, parts[1], w * 0.7, h * 0.06, false), parts[1], CJ);
         }
-        var by = h * 0.80;
-        var br = w * 0.075;
-        dc.setColor(C.DARK, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(w * 0.265, by, br);
-        dc.fillCircle(w * 0.735, by, br);
-        drawChevron(dc, w * 0.265, by, br * 0.6, true);
-        drawChevron(dc, w * 0.735, by, br * 0.6, false);
-        // All sets of this exercise done: a green "Finished" instead of Start.
-        var fin = e["sets"].size() > 0;
-        for (var j = 0; j < e["sets"].size(); j++) {
-            if (e["sets"][j]["done"] != true) {
-                fin = false;
-            }
-        }
-        dc.setColor(fin ? C.GREEN : C.BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.35, by - br, w * 0.3, br * 2, br);
-        text(dc, w / 2, by, Graphics.FONT_XTINY, Graphics.COLOR_WHITE, fin ? "Finished" : "Start");
     }
 
     private function drawBox(dc, x0, y0, x1, y1, cur, selected, done) {
@@ -1359,16 +1341,9 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             return true;
         }
         if (WorkoutView.needsIntro()) {
-            if (y > h * 0.68 && y < h * 0.88) {
-                if (x < w * 0.35) {
-                    s.prevExercise();
-                } else if (x > w * 0.65) {
-                    s.nextExercise();
-                } else {
-                    app.introShown = s.curEx()["id"];
-                }
-                WatchUi.requestUpdate();
-            }
+            // Name only on screen: any tap skips to the sets.
+            app.introShown = s.curEx()["id"];
+            WatchUi.requestUpdate();
             return true;
         }
         if (newSetStyle()) {
