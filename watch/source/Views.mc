@@ -1744,37 +1744,7 @@ class ExItem extends WatchUi.CustomMenuItem {
     // Set screen look: dark card, bold name, lime dots for done sets,
     // green border when finished, blue on the exercise you're on.
     private function drawSets(dc, w, h, x0, cw, rad) {
-        var sh = System.getDeviceSettings().screenHeight;
-        var n = sets.size();
-        var d = 0;
-        for (var j = 0; j < n; j++) {
-            if (sets[j]["done"] == true) {
-                d += 1;
-            }
-        }
-        var fin = n > 0 && d == n;
-        dc.setColor(isFocused() ? OLIVE : 0x101010, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(x0, 4, cw, h - 8, rad);
-        if (fin || _current) {
-            dc.setPenWidth(3);
-            dc.setColor(fin ? C.GREEN : C.BLUE, Graphics.COLOR_TRANSPARENT);
-            dc.drawRoundedRectangle(x0, 4, cw, h - 8, rad);
-            dc.setPenWidth(1);
-        }
-        // One line: name on the left, set dots on the right.
-        var cy = h / 2;
-        var tx = x0 + rad * 0.8;
-        var dotR = sh * 0.014;
-        var dotGap = dotR * 2.6;
-        var nd = n <= 8 ? n : 0;
-        var dotsW = nd == 0 ? 0 : (nd - 1) * dotGap + dotR * 2;
-        var xr = x0 + cw - rad * 0.7 - dotR;
-        var maxW = xr + dotR - dotsW - sh * 0.03 - tx;
-        drawFit(dc, tx, cy, _name, maxW, [fName()], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        for (var j = 0; j < nd; j++) {
-            dc.setColor(sets[j]["done"] == true ? (fin ? C.GREEN : LIME) : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(xr - (nd - 1 - j) * dotGap, cy, dotR);
-        }
+        drawExRow(dc, x0, 4, cw, h - 8, _name, sets, _current, isFocused());
     }
 }
 
@@ -1843,19 +1813,43 @@ function showMenu(view, delegate, replace) {
     }
 }
 
-var _keepFocus = false;
 
-// LIST: "CONTINUE" beside the top button, like LOG on the set screen.
-// The top button opens the chosen exercise.
-class ContinueHint extends WatchUi.Drawable {
-    function initialize() {
-        Drawable.initialize({});
+// One exercise row of the LIST: dark card, bold name, set dots on the right,
+// green when finished, blue border on the chosen one.
+function drawExRow(dc, x0, y0, cw, ch, name, sets, current, focused) {
+    var sh = scrH();
+    var rad = ch * 0.3;
+    var n = sets.size();
+    var d = 0;
+    for (var j = 0; j < n; j++) {
+        if (sets[j]["done"] == true) {
+            d += 1;
+        }
     }
-
-    function draw(dc) {
-        buttonLines(dc, LIME, RED);  // top = open the chosen exercise, bottom = end workout menu
+    var fin = n > 0 && d == n;
+    dc.setColor(focused ? OLIVE : 0x101010, Graphics.COLOR_TRANSPARENT);
+    dc.fillRoundedRectangle(x0, y0, cw, ch, rad);
+    if (fin || current) {
+        dc.setPenWidth(3);
+        dc.setColor(fin ? C.GREEN : C.BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(x0, y0, cw, ch, rad);
+        dc.setPenWidth(1);
+    }
+    var cy = y0 + ch / 2;
+    var tx = x0 + rad * 0.8;
+    var dotR = sh * 0.014;
+    var dotGap = dotR * 2.6;
+    var nd = n <= 8 ? n : 0;
+    var dotsW = nd == 0 ? 0 : (nd - 1) * dotGap + dotR * 2;
+    var xr = x0 + cw - rad * 0.7 - dotR;
+    var maxW = xr + dotR - dotsW - sh * 0.03 - tx;
+    drawFit(dc, tx, cy, name, maxW, [fName()], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+    for (var j = 0; j < nd; j++) {
+        dc.setColor(sets[j]["done"] == true ? (fin ? C.GREEN : LIME) : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(xr - (nd - 1 - j) * dotGap, cy, dotR);
     }
 }
+
 
 function openOverview(replace) {
     var s = getApp().session;
@@ -1863,86 +1857,140 @@ function openOverview(replace) {
         goHome();
         return;
     }
-    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :tight), :foreground => new ContinueHint(),
-        :titleItemHeight => (System.getDeviceSettings().screenHeight * 0.28).toNumber()});
-    var exs = s.exercises();
-    for (var i = 0; i < exs.size(); i++) {
-        var sets = exs[i]["sets"];
-        var d = 0;
-        for (var j = 0; j < sets.size(); j++) {
-            if (sets[j]["done"] == true) {
-                d += 1;
-            }
-        }
-        var it = new ExItem(i, exs[i]["name"], setsText(sets), s.drawingFor(exs[i]["exerciseId"]), i == s.ei);
-        it.sets = sets;
-        menu.addItem(it);
+    var v = new ExListView();
+    if (replace) {
+        WatchUi.switchToView(v, new ExListDelegate(v), WatchUi.SLIDE_IMMEDIATE);
+    } else {
+        WatchUi.pushView(v, new ExListDelegate(v), WatchUi.SLIDE_UP);
     }
-    // ACTIONS: scrolling onto it opens the actions panel right below the list.
-    menu.addItem(new ActionsPeek());
-    if (exs.size() > 0 && (!replace || _keepFocus)) {
-        menu.setFocus(s.ei);
-    }
-    _keepFocus = false;
-    showMenu(menu, new OverviewDelegate(), replace);
 }
 
-class OverviewDelegate extends WatchUi.Menu2InputDelegate {
+// The LIST as our own screen (a Garmin menu doesn't pass the top button on):
+// title, one row per exercise, ACTIONS at the end. Swipe to scroll, tap a row
+// to choose it, tap the chosen row (or press the top button) to open it,
+// bottom button = End Workout menu.
+const LIST_TOP = 0.27;   // first row, as a fraction of the screen height
+const LIST_ROW = 0.16;   // row pitch
+
+class ExListView extends WatchUi.View {
+    var scroll = 0.0;    // fraction of the screen height scrolled
+
     function initialize() {
-        Menu2InputDelegate.initialize();
+        View.initialize();
+        // Start with the chosen exercise in view.
+        var ei = getApp().session.ei;
+        var y = LIST_TOP + ei * LIST_ROW;
+        if (y + LIST_ROW > 0.8) {
+            scroll = y + LIST_ROW - 0.8;
+        }
     }
 
-    // Bottom button on the exercise list: the stop menu (Resume / Save / ...), like Garmin.
-    function onBack() {
-        openStopMenu(true);
+    function maxScroll() {
+        var n = getApp().session.exercises().size();
+        var bottom = LIST_TOP + n * LIST_ROW + 0.16;  // ACTIONS line
+        var m = bottom - 0.9;
+        return m > 0 ? m : 0.0;
     }
 
-    // Top button: straight back to the chosen exercise, whatever row is highlighted.
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var s = getApp().session;
+        clear(dc);
+        if (s.w == null) {
+            return;
+        }
+        var off = scroll * h;
+        drawFit(dc, w / 2, h * 0.17 - off, s.w["name"], w * 0.6, [fTitle()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        var exs = s.exercises();
+        for (var i = 0; i < exs.size(); i++) {
+            var y = h * (LIST_TOP + i * LIST_ROW) - off;
+            if (y > h || y + h * LIST_ROW < 0) {
+                continue;
+            }
+            drawExRow(dc, w * 0.12, y + 4, w * 0.75, h * LIST_ROW - 8, exs[i]["name"], exs[i]["sets"], i == s.ei, false);
+        }
+        var ay = h * (LIST_TOP + exs.size() * LIST_ROW + 0.06) - off;
+        dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, ay, vf(h * 0.042, true), "ACTIONS", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawChevronUD(dc, w / 2, ay + h * 0.05, w * 0.03, false, SUBTLE);
+        buttonLines(dc, LIME, RED);  // top = open the chosen exercise, bottom = End Workout menu
+    }
+
+    // Row under a screen point: exercise index, :actions, or null.
+    function hit(fy) {
+        var n = getApp().session.exercises().size();
+        var y = fy + scroll - LIST_TOP;
+        if (y < 0) {
+            return null;
+        }
+        var i = (y / LIST_ROW).toNumber();
+        if (i < n) {
+            return i;
+        }
+        return :actions;
+    }
+}
+
+class ExListDelegate extends WatchUi.InputDelegate {
+    private var _v;
+
+    function initialize(v) {
+        InputDelegate.initialize();
+        _v = v;
+    }
+
+    function onTap(evt) {
+        var xy = evt.getCoordinates();
+        var fy = xy[1].toFloat() / System.getDeviceSettings().screenHeight;
+        var r = _v.hit(fy);
+        var s = getApp().session;
+        if (r == :actions) {
+            openActions();
+        } else if (r != null) {
+            if (r == s.ei) {
+                WatchUi.popView(WatchUi.SLIDE_DOWN);  // chosen one again: open it
+            } else {
+                s.goToExercise(r);                    // first tap: choose it
+                WatchUi.requestUpdate();
+            }
+        }
+        return true;
+    }
+
+    function onSwipe(evt) {
+        var d = evt.getDirection();
+        var m = _v.maxScroll();
+        if (d == WatchUi.SWIPE_UP) {
+            if (_v.scroll >= m - 0.001) {
+                openActions();                        // past the end: the actions panel
+                return true;
+            }
+            _v.scroll += 0.32;
+            if (_v.scroll > m) { _v.scroll = m; }
+        } else if (d == WatchUi.SWIPE_DOWN) {
+            _v.scroll -= 0.32;
+            if (_v.scroll < 0) { _v.scroll = 0.0; }
+        }
+        WatchUi.requestUpdate();
+        return true;
+    }
+
+    // Top button: back to the chosen exercise. Bottom: End Workout menu.
     function onKey(evt) {
-        if (evt.getKey() == WatchUi.KEY_ENTER) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
+            return true;
+        }
+        if (k == WatchUi.KEY_ESC) {
+            openStopMenu(true);
             return true;
         }
         return false;
     }
-
-    function onSelect(item) {
-        var id = item.getId();
-        var s = getApp().session;
-        if (id instanceof Number) {
-            if (id == s.ei) {
-                // Tapping the chosen exercise again opens it.
-                WatchUi.popView(WatchUi.SLIDE_DOWN);
-            } else {
-                // First tap only chooses it (blue border), so Add Set etc. apply to it.
-                s.goToExercise(id);
-                _keepFocus = true;
-                openOverview(true);
-            }
-        } else if (id == :actions) {
-            openActions();
-        } else if (id == :replaceEx) {
-            openPicker(:replace, s.ei, s.altsFor(s.curEx()["exerciseId"]), "Replace", true);
-        } else if (id == :removeEx) {
-            s.removeExercise(s.ei);
-            openOverview(true);
-        } else if (id == :addEx) {
-            openGroups(:add, -1);
-        } else if (id == :addSet) {
-            s.addSet();
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
-        } else if (id == :removeSet) {
-            s.removeSet();
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
-        } else if (id == :finish) {
-            openStopMenu(true);
-        } else if (id == :home) {
-            // Main menu while the workout keeps running; Resume (or Back) returns to it.
-            var v = new HomeView(true);
-            WatchUi.switchToView(v, new HomeDelegate(v), WatchUi.SLIDE_RIGHT);
-        }
-    }
 }
+
 
 // Sub-menus replace each other, so Back always returns to the exercise list.
 class SubMenuDelegate extends WatchUi.Menu2InputDelegate {
@@ -3174,39 +3222,9 @@ function openActions() {
 
 // Back from the panel to the LIST, on the chosen exercise.
 function closeActions() {
-    _keepFocus = true;
     openOverview(true);
 }
 
-// Last row of the LIST: the ACTIONS heading. Scrolling onto it slides the
-// actions panel up, so the panel reads as the part of the list below ACTIONS.
-class ActionsPeek extends WatchUi.CustomMenuItem {
-    private var _fired = false;
-    private var _t = null;
-
-    function initialize() {
-        CustomMenuItem.initialize(:actions, {});
-    }
-
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.45, vf(scrH() * 0.042, true), "ACTIONS", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        drawChevronUD(dc, w / 2, h * 0.75, w * 0.03, false, SUBTLE);
-        if (isFocused() && !_fired) {
-            _fired = true;
-            var t = new Timer.Timer();
-            t.start(method(:open), 120, false);
-            _t = t;
-        }
-    }
-
-    function open() as Void {
-        _t = null;
-        openActions();
-    }
-}
 
 function iconPlus(dc, x, y, u, color) {
     dc.setColor(color, Graphics.COLOR_TRANSPARENT);
