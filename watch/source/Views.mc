@@ -1819,7 +1819,7 @@ class ContinueHint extends WatchUi.Drawable {
     function draw(dc) {
         var r = dc.getWidth() * 0.042;
         badge(dc, edgePt(dc, 42, 0.88), r, LIME, :play);
-        badge(dc, edgePt(dc, -42, 0.88), r, RED, :stop);
+        badge(dc, edgePt(dc, -47, 0.9), r, RED, :stop);
     }
 
     private function badge(dc, p, r, color, icon) {
