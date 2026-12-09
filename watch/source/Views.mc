@@ -486,10 +486,10 @@ class HomeDelegate extends WatchUi.InputDelegate {
 
     // Hold the lower button: settings
     function onMenu() {
-        var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Settings", null), :foreground => new ButtonLines(LIME, Graphics.COLOR_WHITE)});
+        var m = new CardMenu(new MenuTitle("Settings", null), LIME, Graphics.COLOR_WHITE);
         m.addItem(new TextItem(:refresh, "Sync now", LIME));
         m.addItem(new ExItem(:unpair, "Unpair watch", "Pair again with a new code", null, false));
-        WatchUi.pushView(m, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
+        WatchUi.pushView(m, new CardMenuDelegate(m, new HomeMenuDelegate(_view)), WatchUi.SLIDE_UP);
         return true;
     }
 }
@@ -522,20 +522,15 @@ function drawGymPill(dc, x, y, g, font) {
 }
 
 // Start menu title: the gym as a coloured pill.
-class GymTitle extends WatchUi.Drawable {
+class GymTitle {
     private var _gym;
 
     function initialize(gym) {
-        Drawable.initialize({});
         _gym = gym;
     }
 
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        drawGymPillIn(dc, w / 2, h * 0.62, _gym, vf(scrH() * 0.04, true), w * 0.6, h * 0.5);
+    function drawAt(dc, y0, w, h) {
+        drawGymPillIn(dc, w / 2, y0 + h * 0.62, _gym, vf(scrH() * 0.04, true), w * 0.6, h * 0.5);
     }
 }
 
@@ -619,7 +614,7 @@ class GymPickDelegate extends WatchUi.InputDelegate {
 function openStartMenu(view) {
     var s = getApp().session;
     var gym = s.curGym();
-    var menu = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new GymTitle(gym), :foreground => new ButtonLines(LIME, Graphics.COLOR_WHITE)});
+    var menu = new CardMenu(new GymTitle(gym), LIME, Graphics.COLOR_WHITE);
     if (s.remoteActive() != null) {
         menu.addItem(new ExItem(:join, "Join phone workout", s.remoteActive()["name"], null, false));
     }
@@ -635,14 +630,13 @@ function openStartMenu(view) {
     }
     // Sync with the phone, in its own colour so it doesn't look like a routine.
     menu.addItem(new FillItem(:refresh, "Sync", LIME));
-    WatchUi.pushView(menu, new HomeMenuDelegate(view), WatchUi.SLIDE_UP);
+    WatchUi.pushView(menu, new CardMenuDelegate(menu, new HomeMenuDelegate(view)), WatchUi.SLIDE_UP);
 }
 
-class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
+class HomeMenuDelegate {
     private var _view;
 
     function initialize(view) {
-        Menu2InputDelegate.initialize();
         _view = view;
     }
 
@@ -1669,34 +1663,29 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
 
 // ---- Exercise list ---------------------------------------------------------------
 
-class MenuTitle extends WatchUi.Drawable {
+class MenuTitle {
     private var _title;
     private var _sub;
 
     function initialize(title, sub) {
-        Drawable.initialize({});
         _title = title;
         _sub = sub;
     }
 
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
+    function drawAt(dc, y0, w, h) {
         var s = getApp().session;
         // :tight = title sits low, right above the first row (workout list).
         var tight = _sub == :tight;
         var sub = tight ? null : (_sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub);
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        drawFit(dc, w / 2, h * (tight ? 0.62 : (sub == null ? 0.6 : 0.5)), _title, w * 0.6, [fTitle()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, y0 + h * (tight ? 0.62 : (sub == null ? 0.6 : 0.5)), _title, w * 0.6, [fTitle()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         if (sub != null) {
-            drawFit(dc, w / 2, h * 0.78, sub, w * 0.62, [fSub()], SUBTLE, Graphics.TEXT_JUSTIFY_CENTER);
+            drawFit(dc, w / 2, y0 + h * 0.78, sub, w * 0.62, [fSub()], SUBTLE, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 }
 
 // A card: drawing in a white circle, name, and a small line under it.
-class ExItem extends WatchUi.CustomMenuItem {
+class ExItem extends CardItem {
     private var _name;
     private var _sub;
     private var _drawing;
@@ -1704,33 +1693,31 @@ class ExItem extends WatchUi.CustomMenuItem {
     var sets = null;  // workout list: set progress drawn as dots, like the set screen
 
     function initialize(id, name, sub, drawing, current) {
-        CustomMenuItem.initialize(id, {});
+        CardItem.initialize(id);
         _name = name;
         _sub = sub;
         _drawing = drawing;
         _current = current;
     }
 
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
+    function drawAt(dc, y0, w, h, focused) {
         // Wide card (most of the screen) so long names fit.
         var x0 = w * 0.12;
         var cw = w * 0.75;
         var rad = (h - 8) * 0.3;
         if (sets != null) {
-            drawSets(dc, w, h, x0, cw, rad);
+            drawExRow(dc, x0, y0 + 4, cw, h - 8, _name, sets, _current, focused);
             return;
         }
-        dc.setColor(isFocused() ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(x0, 4, cw, h - 8, rad);
+        dc.setColor(focused ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x0, y0 + 4, cw, h - 8, rad);
         if (_current) {
             dc.setPenWidth(3);
             dc.setColor(C.BLUE, Graphics.COLOR_TRANSPARENT);
-            dc.drawRoundedRectangle(x0, 4, cw, h - 8, rad);
+            dc.drawRoundedRectangle(x0, y0 + 4, cw, h - 8, rad);
             dc.setPenWidth(1);
         }
-        var cy = h / 2;
+        var cy = y0 + h / 2;
         var tx = x0 + rad * 0.8;
         var maxW = x0 + cw - tx - rad * 0.6;
         if (_sub == null) {
@@ -1740,64 +1727,259 @@ class ExItem extends WatchUi.CustomMenuItem {
         drawFit(dc, tx, cy - h * 0.13, _name, maxW, [fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         drawFit(dc, tx, cy + h * 0.15, _sub, maxW, [fSub()], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
     }
-
-    // Set screen look: dark card, bold name, lime dots for done sets,
-    // green border when finished, blue on the exercise you're on.
-    private function drawSets(dc, w, h, x0, cw, rad) {
-        drawExRow(dc, x0, 4, cw, h - 8, _name, sets, _current, isFocused());
-    }
 }
 
 // A pill filled with a colour (white text), for actions that aren't routines.
-class FillItem extends WatchUi.CustomMenuItem {
+class FillItem extends CardItem {
     private var _label;
     private var _color;
 
     function initialize(id, label, color) {
-        CustomMenuItem.initialize(id, {});
+        CardItem.initialize(id);
         _label = label;
         _color = color;
     }
 
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
+    function drawAt(dc, y0, w, h, focused) {
         var ph = (h - 8) * 0.75;
         dc.setColor(_color, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.25, (h - ph) / 2, w * 0.5, ph, ph / 2);
-        if (isFocused()) {
+        dc.fillRoundedRectangle(w * 0.25, y0 + (h - ph) / 2, w * 0.5, ph, ph / 2);
+        if (focused) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(3);
-            dc.drawRoundedRectangle(w * 0.25, (h - ph) / 2, w * 0.5, ph, ph / 2);
+            dc.drawRoundedRectangle(w * 0.25, y0 + (h - ph) / 2, w * 0.5, ph, ph / 2);
             dc.setPenWidth(1);
         }
-        text(dc, w / 2, h / 2, fName(), onFill(_color), _label);
+        text(dc, w / 2, y0 + h / 2, fName(), onFill(_color), _label);
     }
 }
 
-class TextItem extends WatchUi.CustomMenuItem {
+class TextItem extends CardItem {
     private var _label;
     private var _color;
 
     function initialize(id, label, color) {
-        CustomMenuItem.initialize(id, {});
+        CardItem.initialize(id);
         _label = label;
         _color = color;
     }
 
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
+    function drawAt(dc, y0, w, h, focused) {
         if (_color == null) {
-            // Section heading
             // Section label, small caps in grey like the set screen's hints
             dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.62, vf(scrH() * 0.042, true), _label.toUpper(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(w / 2, y0 + h * 0.62, vf(scrH() * 0.042, true), _label.toUpper(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
-        dc.setColor(isFocused() ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.12, 4, w * 0.75, h - 8, (h - 8) * 0.3);
-        drawFit(dc, w * 0.495, h / 2, _label, w * 0.66, [fName()], _color, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(focused ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.12, y0 + 4, w * 0.75, h - 8, (h - 8) * 0.3);
+        drawFit(dc, w * 0.495, y0 + h / 2, _label, w * 0.66, [fName()], _color, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+}
+
+// ---- Our own menu screen ----------------------------------------------------------
+// Garmin's menus never pass the top button to the app on the Venu, so every
+// menu is this view instead: a title, card rows, the button lines, and both
+// buttons working. Tap a row = choose it. Top button = the focused row (or the
+// row set with setTop). Bottom button = handler.onBack() if it has one, else close.
+
+const CM_TITLE = 0.3;   // title height, as a fraction of the screen height
+
+class CardItem {
+    var id;
+
+    function initialize(i) {
+        id = i;
+    }
+
+    function getId() {
+        return id;
+    }
+
+    function drawAt(dc, y0, w, h, focused) {
+    }
+}
+
+class CardMenu extends WatchUi.View {
+    var title;
+    var items = [];
+    var focus = 0;
+    var scroll = 0.0;          // fraction of the screen height scrolled
+    var topLine;
+    var bottomLine;
+    var ring = null;           // a ring round the edge (stop menu), with gaps for the lines
+    var topId = null;          // the top button always picks this row
+
+    function initialize(t, top, bottom) {
+        View.initialize();
+        title = t;
+        topLine = top;
+        bottomLine = bottom;
+    }
+
+    function addItem(it) {
+        items.add(it);
+    }
+
+    function setFocus(i) {
+        focus = i;
+        follow();
+    }
+
+    function setTop(id) {
+        topId = id;
+        focus = topIndex();
+    }
+
+    function topIndex() {
+        if (topId != null) {
+            for (var i = 0; i < items.size(); i++) {
+                if (items[i].getId() == topId) {
+                    return i;
+                }
+            }
+        }
+        return focus;
+    }
+
+    function rowH() {
+        return itemHeight().toFloat() / scrH();
+    }
+
+    function maxScroll() {
+        var m = CM_TITLE + items.size() * rowH() + 0.1 - 1.0;
+        return m > 0 ? m : 0.0;
+    }
+
+    // Keep the focused row in the middle of the screen when we can.
+    function follow() {
+        var c = CM_TITLE + (focus + 0.5) * rowH() - 0.5;
+        var m = maxScroll();
+        scroll = c < 0 ? 0.0 : (c > m ? m : c);
+    }
+
+    // Swipe: move the focus one row (or just scroll when the top button is fixed).
+    function move(d) {
+        if (topId == null) {
+            var f = focus + d;
+            if (f >= 0 && f < items.size()) {
+                focus = f;
+            }
+            follow();
+        } else {
+            scroll += d * rowH();
+            var m = maxScroll();
+            scroll = scroll < 0 ? 0.0 : (scroll > m ? m : scroll);
+        }
+    }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        clear(dc);
+        var off = scroll * h;
+        if (title != null) {
+            title.drawAt(dc, -off, w, h * CM_TITLE);
+        }
+        var ih = itemHeight();
+        for (var i = 0; i < items.size(); i++) {
+            var y = h * CM_TITLE + i * ih - off;
+            if (y > h || y + ih < 0) {
+                continue;
+            }
+            items[i].drawAt(dc, y, w, ih, i == focus);
+        }
+        if (ring != null) {
+            ringWithGaps(dc, ring);
+        }
+        buttonLines(dc, topLine, bottomLine);
+    }
+
+    // Row under a screen point (fraction of the height), or null.
+    function hit(fy) {
+        var y = fy + scroll - CM_TITLE;
+        if (y < 0) {
+            return null;
+        }
+        var i = (y / rowH()).toNumber();
+        return i < items.size() ? i : null;
+    }
+}
+
+// The stop menu's ring, open where the two button lines sit.
+function ringWithGaps(dc, color) {
+    var w = dc.getWidth();
+    var h = dc.getHeight();
+    var pen = (w * 0.028).toNumber();
+    var r = w / 2 - pen;
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.setPenWidth(pen);
+    dc.drawArc(w / 2, h / 2, r, Graphics.ARC_COUNTER_CLOCKWISE, 38, 322);
+    dc.drawArc(w / 2, h / 2, r, Graphics.ARC_COUNTER_CLOCKWISE, 348, 12);
+    dc.setPenWidth(1);
+}
+
+class CardMenuDelegate extends WatchUi.InputDelegate {
+    private var _m;
+    private var _h;
+
+    function initialize(m, h) {
+        InputDelegate.initialize();
+        _m = m;
+        _h = h;
+    }
+
+    private function pick(i) {
+        if (i != null && i >= 0 && i < _m.items.size()) {
+            _h.onSelect(_m.items[i]);
+        }
+    }
+
+    private function back() {
+        if (_h has :onBack) {
+            _h.onBack();
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
+    }
+
+    function onTap(evt) {
+        var fy = evt.getCoordinates()[1].toFloat() / scrH();
+        var i = _m.hit(fy);
+        if (i != null) {
+            if (_m.topId == null) {
+                _m.focus = i;
+            }
+            pick(i);
+        }
+        return true;
+    }
+
+    function onSwipe(evt) {
+        var d = evt.getDirection();
+        if (d == WatchUi.SWIPE_UP) {
+            _m.move(1);
+        } else if (d == WatchUi.SWIPE_DOWN) {
+            _m.move(-1);
+        } else if (d == WatchUi.SWIPE_RIGHT) {
+            back();
+            return true;
+        }
+        WatchUi.requestUpdate();
+        return true;
+    }
+
+    function onKey(evt) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
+            pick(_m.topIndex());
+            return true;
+        }
+        if (k == WatchUi.KEY_ESC) {
+            back();
+            return true;
+        }
+        return false;
     }
 }
 
@@ -1805,7 +1987,8 @@ function itemHeight() {
     return (System.getDeviceSettings().screenHeight * 0.23).toNumber();
 }
 
-function showMenu(view, delegate, replace) {
+function showMenu(view, handler, replace) {
+    var delegate = new CardMenuDelegate(view, handler);
     if (replace) {
         WatchUi.switchToView(view, delegate, WatchUi.SLIDE_IMMEDIATE);
     } else {
@@ -1993,9 +2176,8 @@ class ExListDelegate extends WatchUi.InputDelegate {
 
 
 // Sub-menus replace each other, so Back always returns to the exercise list.
-class SubMenuDelegate extends WatchUi.Menu2InputDelegate {
+class SubMenuDelegate {
     function initialize() {
-        Menu2InputDelegate.initialize();
     }
 
     function onBack() {
@@ -2006,8 +2188,7 @@ class SubMenuDelegate extends WatchUi.Menu2InputDelegate {
 // mode :replace (exercise index i) or :add
 function openPicker(mode, i, entries, title, withOther) {
     var s = getApp().session;
-    var menu = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK,
-        {:title => new MenuTitle(title, withOther ? "Same muscles" : null), :foreground => new ButtonLines(LIME, Graphics.COLOR_WHITE)});
+    var menu = new CardMenu(new MenuTitle(title, withOther ? "Same muscles" : null), LIME, Graphics.COLOR_WHITE);
     for (var k = 0; k < entries.size(); k++) {
         var e = entries[k];
         var p = s.previousFor(e[0], 0);
@@ -2056,7 +2237,7 @@ class PickerMenuDelegate extends SubMenuDelegate {
 function openGroups(mode, i) {
     var s = getApp().session;
     var names = s.groupNames();
-    var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Muscle", null), :foreground => new ButtonLines(LIME, Graphics.COLOR_WHITE)});
+    var m = new CardMenu(new MenuTitle("Muscle", null), LIME, Graphics.COLOR_WHITE);
     for (var k = 0; k < names.size(); k++) {
         m.addItem(new TextItem(names[k], names[k], Graphics.COLOR_WHITE));
     }
@@ -2194,46 +2375,40 @@ function drawIcon(dc, icon, x, y, u, color) {
 }
 
 // A pill row with a round icon badge on the left, like Garmin's menus.
-class PillItem extends WatchUi.CustomMenuItem {
+class PillItem extends CardItem {
     private var _label;
     private var _icon;
     private var _color;
 
     function initialize(id, label, icon, color) {
-        CustomMenuItem.initialize(id, {});
+        CardItem.initialize(id);
         _label = label;
         _icon = icon;
         _color = color;
     }
 
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
+    function drawAt(dc, y0, w, h, focused) {
         var ph = h - 10;
         var x0 = w * 0.12;
-        dc.setColor(isFocused() ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(x0, 5, w * 0.75, ph, ph / 2);
+        var cy = y0 + h / 2;
+        dc.setColor(focused ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x0, y0 + 5, w * 0.75, ph, ph / 2);
         var br = ph * 0.34;
         var bx = x0 + ph / 2;
         dc.setColor(_color, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(bx, h / 2, br);
-        drawIcon(dc, _icon, bx, h / 2, br * 0.5, onFill(_color));
-        drawFit(dc, bx + br + w * 0.04, h / 2, _label, w * 0.87 - (bx + br + w * 0.04) - ph * 0.3,
+        dc.fillCircle(bx, cy, br);
+        drawIcon(dc, _icon, bx, cy, br * 0.5, onFill(_color));
+        drawFit(dc, bx + br + w * 0.04, cy, _label, w * 0.87 - (bx + br + w * 0.04) - ph * 0.3,
             [fTitle(), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 
 // Top of the stop menu: how many sets are left (or "ALL SETS DONE") and the time.
-class StopTitle extends WatchUi.Drawable {
+class StopTitle {
     function initialize() {
-        Drawable.initialize({});
     }
 
-    function draw(dc) {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
+    function drawAt(dc, y0, w, h) {
         var s = getApp().session;
         if (s.w == null) {
             return;
@@ -2251,8 +2426,8 @@ class StopTitle extends WatchUi.Drawable {
             left += Session.pairCount(todo);
         }
         var label = left == 0 ? "ALL SETS DONE" : (left + (left == 1 ? " SET LEFT" : " SETS LEFT"));
-        text(dc, w / 2, h * 0.5, vf(scrH() * 0.034, true), left == 0 ? C.GREEN : LIME, label);
-        text(dc, w / 2, h * 0.78, fBig(), Graphics.COLOR_WHITE, fmtTime(s.elapsedSec()));
+        text(dc, w / 2, y0 + h * 0.5, vf(scrH() * 0.034, true), left == 0 ? C.GREEN : LIME, label);
+        text(dc, w / 2, y0 + h * 0.78, fBig(), Graphics.COLOR_WHITE, fmtTime(s.elapsedSec()));
     }
 }
 
@@ -2275,17 +2450,14 @@ function openStopMenu(replace) {
         goHome();
         return;
     }
-    var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {
-        :title => new StopTitle(),
-        :foreground => new RingFg(RED)
-    });
+    // Top button = Resume, bottom button = Save (asks "Save workout?" first).
+    var m = new CardMenu(new StopTitle(), LIME, C.GREEN);
+    m.ring = RED;
     m.addItem(new PillItem(:resume, "Resume", :play, LIME));
     m.addItem(new PillItem(:save, "Save", :save, C.GREEN));
     m.addItem(new PillItem(:leave, "Resume Later", :exit, C.DARK));
     m.addItem(new PillItem(:discard, "Discard", :trash, RED));
-    if (s.allDone()) {
-        m.setFocus(1);
-    }
+    m.setTop(:resume);
     showMenu(m, new StopDelegate(), replace);
 }
 
@@ -2303,28 +2475,41 @@ function openConfirm(what, replace) {
     }
 }
 
-class StopDelegate extends WatchUi.Menu2InputDelegate {
+// "Save workout?" with the side buttons, like Discard?.
+function askSave() {
+    var v = new ConfirmView(:save);
+    WatchUi.switchToView(v, new ConfirmViewDelegate(v), WatchUi.SLIDE_LEFT);
+}
+
+// After "Save workout?": ask about the routine if it changed, then save.
+function saveWorkout() {
+    var change = getApp().session.routineChangeText();
+    if (change != null) {
+        // Same look as the stop menu: title with what changed, pill rows with icons.
+        var m = new CardMenu(new MenuTitle("Update routine?", change), LIME, Graphics.COLOR_WHITE);
+        m.addItem(new PillItem(:update, "Update", :check, LIME));
+        m.addItem(new PillItem(:keep, "Keep as is", :cross, C.DARK));
+        WatchUi.switchToView(m, new CardMenuDelegate(m, new RoutineUpdateDelegate()), WatchUi.SLIDE_LEFT);
+        return;
+    }
+    finishWorkout(false);
+}
+
+class StopDelegate {
     function initialize() {
-        Menu2InputDelegate.initialize();
+    }
+
+    // Bottom button: Save, after "Save workout?".
+    function onBack() {
+        askSave();
     }
 
     function onSelect(item) {
         var id = item.getId();
-        var s = getApp().session;
         if (id == :resume) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
         } else if (id == :save) {
-            var change = s.routineChangeText();
-            if (change != null) {
-                // Same look as the stop menu: title with what changed, pill rows with icons.
-                var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK,
-                    {:title => new MenuTitle("Update routine?", change), :foreground => new ButtonLines(LIME, Graphics.COLOR_WHITE)});
-                m.addItem(new PillItem(:update, "Update", :check, LIME));
-                m.addItem(new PillItem(:keep, "Keep as is", :cross, C.DARK));
-                WatchUi.switchToView(m, new RoutineUpdateDelegate(), WatchUi.SLIDE_LEFT);
-                return;
-            }
-            finishWorkout(false);
+            askSave();
         } else if (id == :leave) {
             // Back to the watch face. The workout is kept: open Lift and tap Resume.
             System.exit();
@@ -2348,10 +2533,15 @@ class ConfirmView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h * 0.46, fBig(), Graphics.COLOR_WHITE, "Discard?");
-        text(dc, w / 2, h * 0.6, fSub(), SUBTLE, "This workout won't be saved");
+        var save = what == :save;
+        text(dc, w / 2, h * 0.46, fBig(), Graphics.COLOR_WHITE, save ? "Save workout?" : "Discard?");
+        text(dc, w / 2, h * 0.6, fSub(), SUBTLE, save ? "This ends the workout" : "This workout won't be saved");
         // Button hints like the set screen's LOG / LIST
-        edgeHint(dc, 22, 44, RED, "DISCARD", 0.8, 0.205);
+        if (save) {
+            edgeHint(dc, 22, 44, C.GREEN, "SAVE", 0.8, 0.205);
+        } else {
+            edgeHint(dc, 22, 44, RED, "DISCARD", 0.8, 0.205);
+        }
         edgeHint(dc, -44, -22, Graphics.COLOR_WHITE, "BACK", 0.82, 0.805);
     }
 }
@@ -2365,6 +2555,10 @@ class ConfirmViewDelegate extends WatchUi.InputDelegate {
     }
 
     function yes() {
+        if (_v.what == :save) {
+            saveWorkout();
+            return;
+        }
         WatchUi.switchToView(new ProgressView(:discard, false), new BusyDelegate(), WatchUi.SLIDE_IMMEDIATE);
     }
 
@@ -2568,9 +2762,8 @@ class ResultDelegate extends WatchUi.InputDelegate {
     }
 }
 
-class RoutineUpdateDelegate extends WatchUi.Menu2InputDelegate {
+class RoutineUpdateDelegate {
     function initialize() {
-        Menu2InputDelegate.initialize();
     }
 
     function onSelect(item) {
@@ -2847,12 +3040,12 @@ function openIdlePrompt() {
     if (app.idlePromptOpen) {
         return;
     }
-    var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Still there?", "No set for 10 min"), :foreground => new ButtonLines(LIME, Graphics.COLOR_WHITE)});
+    var m = new CardMenu(new MenuTitle("Still there?", "No set for 10 min"), LIME, Graphics.COLOR_WHITE);
     m.addItem(new TextItem(:here, "I'm still here", LIME));
     m.addItem(new TextItem(:finish, "Finish workout", C.GREEN));
     m.addItem(new TextItem(:discard, "Discard workout", 0xFF453A));
     app.idlePromptOpen = true;
-    WatchUi.pushView(m, new IdleDelegate(), WatchUi.SLIDE_UP);
+    WatchUi.pushView(m, new CardMenuDelegate(m, new IdleDelegate()), WatchUi.SLIDE_UP);
 }
 
 function closeIdlePrompt() {
@@ -2863,9 +3056,8 @@ function closeIdlePrompt() {
     }
 }
 
-class IdleDelegate extends WatchUi.Menu2InputDelegate {
+class IdleDelegate {
     function initialize() {
-        Menu2InputDelegate.initialize();
     }
 
     function onSelect(item) {
