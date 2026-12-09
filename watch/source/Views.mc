@@ -3346,10 +3346,10 @@ class ActionsDelegate extends WatchUi.InputDelegate {
                 return true;
             }
         }
-        // Main menu
+        // Main menu = leave Lift for the watch's own menu. The workout is kept
+        // (same as Resume Later): open Lift again and it carries on.
         if (fy > ACT_MENU_Y - 0.06 && fy < ACT_MENU_Y + 0.07) {
-            var v = new HomeView(true);
-            WatchUi.switchToView(v, new HomeDelegate(v), WatchUi.SLIDE_RIGHT);
+            System.exit();
         }
         return true;
     }
