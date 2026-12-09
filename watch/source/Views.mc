@@ -1814,8 +1814,25 @@ class ContinueHint extends WatchUi.Drawable {
         Drawable.initialize({});
     }
 
+    // Small round icons at the edge by each button (no arcs over the rows):
+    // top = open the chosen exercise (lime play), bottom = end workout menu (red stop).
     function draw(dc) {
-        edgeHint(dc, 22, 44, LIME, "OPEN", 0.8, 0.205);
+        var r = dc.getWidth() * 0.042;
+        badge(dc, edgePt(dc, 42, 0.88), r, LIME, :play);
+        badge(dc, edgePt(dc, -42, 0.88), r, RED, :stop);
+    }
+
+    private function badge(dc, p, r, color, icon) {
+        // Black ring so it reads as a button mark even over a row's edge
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(p[0], p[1], r + 3);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(p[0], p[1], r);
+        if (icon == :play) {
+            iconPlay(dc, p[0] + r * 0.08, p[1], r * 0.55, Graphics.COLOR_BLACK);
+        } else {
+            iconStop(dc, p[0], p[1], r * 0.5, Graphics.COLOR_WHITE);
+        }
     }
 }
 
