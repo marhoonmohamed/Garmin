@@ -1840,22 +1840,8 @@ function openOverview(replace) {
         it.sets = sets;
         menu.addItem(it);
     }
-    menu.addItem(new TextItem(:head, "Actions", null));
-    if (s.curEx() != null) {
-        menu.addItem(new TextItem(:addSet, "Add Set", LIME));
-        if (s.curEx()["sets"].size() > 1) {
-            menu.addItem(new TextItem(:removeSet, "Remove Set", Graphics.COLOR_WHITE));
-        }
-    }
-    menu.addItem(new TextItem(:addEx, "Add Exercise", LIME));
-    if (s.curEx() != null) {
-        menu.addItem(new TextItem(:replaceEx, "Replace Exercise", LIME));
-        if (exs.size() > 1) {
-            menu.addItem(new TextItem(:removeEx, "Remove Exercise", RED));
-        }
-    }
-    menu.addItem(new TextItem(:home, "Main Menu", Graphics.COLOR_WHITE));
-    menu.addItem(new TextItem(:finish, "End Workout", RED));
+    // ACTIONS: scrolling onto it opens the actions panel right below the list.
+    menu.addItem(new ActionsPeek());
     if (exs.size() > 0 && (!replace || _keepFocus)) {
         menu.setFocus(s.ei);
     }
@@ -1886,6 +1872,8 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
                 _keepFocus = true;
                 openOverview(true);
             }
+        } else if (id == :actions) {
+            openActions();
         } else if (id == :replaceEx) {
             openPicker(:replace, s.ei, s.altsFor(s.curEx()["exerciseId"]), "Replace", true);
         } else if (id == :removeEx) {
@@ -3112,6 +3100,263 @@ class KeypadDelegate extends WatchUi.InputDelegate {
     }
 
     function onSwipe(evt) {
+        return true;
+    }
+}
+
+
+// ============================================================================
+// Actions for the chosen exercise, on one screen (from the LIST):
+// sets stepper, Add exercise / Replace / Remove / End workout tiles, Main menu.
+// ============================================================================
+
+const ACT_STEP_Y = 0.262;                 // sets pill centre
+const ACT_TILE_Y = [0.352, 0.571];        // tile tops
+const ACT_TILE_H = 0.193;
+const ACT_TILE_X = [0.179, 0.512];        // tile lefts
+const ACT_TILE_W = 0.307;
+const ACT_MENU_Y = 0.845;
+const END_TILE = 0x2A1512;
+const SALMON = 0xFF6B5E;
+
+function openActions() {
+    var v = new ActionsView();
+    WatchUi.switchToView(v, new ActionsDelegate(v), WatchUi.SLIDE_UP);
+}
+
+// Back from the panel to the LIST, on the chosen exercise.
+function closeActions() {
+    _keepFocus = true;
+    openOverview(true);
+}
+
+// Last row of the LIST: the ACTIONS heading. Scrolling onto it slides the
+// actions panel up, so the panel reads as the part of the list below ACTIONS.
+class ActionsPeek extends WatchUi.CustomMenuItem {
+    private var _fired = false;
+    private var _t = null;
+
+    function initialize() {
+        CustomMenuItem.initialize(:actions, {});
+    }
+
+    function draw(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 0.45, vf(scrH() * 0.042, true), "ACTIONS", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        drawChevronUD(dc, w / 2, h * 0.75, w * 0.03, false, SUBTLE);
+        if (isFocused() && !_fired) {
+            _fired = true;
+            var t = new Timer.Timer();
+            t.start(method(:open), 120, false);
+            _t = t;
+        }
+    }
+
+    function open() as Void {
+        _t = null;
+        openActions();
+    }
+}
+
+function iconPlus(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    var t = u * 0.24;
+    dc.fillRectangle(x - u, y - t / 2, u * 2, t);
+    dc.fillRectangle(x - t / 2, y - u, t, u * 2);
+}
+
+function iconMinus(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    var t = u * 0.24;
+    dc.fillRectangle(x - u, y - t / 2, u * 2, t);
+}
+
+// Two arrows: top one to the right, bottom one to the left.
+function iconSwap(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    var t = u * 0.22;
+    var yt = y - u * 0.4;
+    var yb = y + u * 0.4;
+    dc.fillRectangle(x - u, yt - t / 2, u * 1.7, t);
+    dc.fillPolygon([[x + u, yt], [x + u * 0.45, yt - u * 0.45], [x + u * 0.45, yt + u * 0.45]]);
+    dc.fillRectangle(x - u * 0.7, yb - t / 2, u * 1.7, t);
+    dc.fillPolygon([[x - u, yb], [x - u * 0.45, yb - u * 0.45], [x - u * 0.45, yb + u * 0.45]]);
+}
+
+function iconStop(dc, x, y, u, color) {
+    dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+    dc.fillRoundedRectangle(x - u * 0.7, y - u * 0.7, u * 1.4, u * 1.4, u * 0.25);
+}
+
+class ActionsView extends WatchUi.View {
+    function initialize() {
+        View.initialize();
+    }
+
+    function onUpdate(dc) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var s = getApp().session;
+        clear(dc);
+        var e = s.curEx();
+        if (e == null) {
+            text(dc, w / 2, h / 2, fTitle(), Graphics.COLOR_WHITE, "No exercise chosen");
+            return;
+        }
+        var CJ = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 0.1, vf(h * 0.03, true), "CURRENT EXERCISE", CJ);
+        var parts = splitName(e["name"]);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 0.155, fitVf(dc, parts[0], w * 0.62, h * 0.052, true), parts[0], CJ);
+
+        // Sets stepper: - 3 SETS +
+        var py = h * ACT_STEP_Y;
+        var pw = w * 0.574;
+        var ph = h * 0.123;
+        dc.setColor(CARD, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w / 2 - pw / 2, py - ph / 2, pw, ph, ph / 2);
+        var r = ph * 0.38;
+        var n = Session.pairCount(e["sets"]);
+        var canRemove = e["sets"].size() > 1;
+        dc.setColor(0x2C2C2E, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(w * 0.276, py, r);
+        dc.fillCircle(w * 0.724, py, r);
+        iconMinus(dc, w * 0.276, py, r * 0.45, canRemove ? Graphics.COLOR_WHITE : 0x5A5A5E);
+        iconPlus(dc, w * 0.724, py, r * 0.45, LIME);
+        var nf = vf(h * 0.07, true);
+        var lf = vf(h * 0.03, true);
+        var ns = n.toString();
+        var nw = dc.getTextWidthInPixels(ns, nf);
+        var lw = dc.getTextWidthInPixels("SETS", lf);
+        var gap = w * 0.012;
+        var x0 = w / 2 - (nw + gap + lw) / 2;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x0, py, nf, ns, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x0 + nw + gap, py + h * 0.012, lf, "SETS", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Tiles
+        var canDrop = s.exercises().size() > 1;
+        tile(dc, 0, 0, :plus, "Add exercise", LIME, Graphics.COLOR_WHITE, CARD);
+        tile(dc, 1, 0, :swap, "Replace", LIME, Graphics.COLOR_WHITE, CARD);
+        tile(dc, 0, 1, :trash, "Remove", canDrop ? SALMON : 0x5A5A5E, canDrop ? SALMON : 0x5A5A5E, CARD);
+        tile(dc, 1, 1, :stop, "End workout", SALMON, SALMON, END_TILE);
+
+        // Main menu link
+        var mf = vf(h * 0.036, true);
+        dc.setColor(0xBDBDBD, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * ACT_MENU_Y, mf, "Main menu", CJ);
+        var mw = dc.getTextWidthInPixels("Main menu", mf);
+        dc.fillRectangle(w / 2 - mw / 2, h * (ACT_MENU_Y + 0.028), mw, 2);
+    }
+
+    private function tile(dc, col, row, icon, label, iconColor, textColor, bg) {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var x = w * ACT_TILE_X[col];
+        var y = h * ACT_TILE_Y[row];
+        var tw = w * ACT_TILE_W;
+        var th = h * ACT_TILE_H;
+        dc.setColor(bg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x, y, tw, th, h * 0.04);
+        var cx = x + tw / 2;
+        var u = h * 0.022;
+        var iy = y + th * 0.36;
+        if (icon == :plus) {
+            iconPlus(dc, cx, iy, u, iconColor);
+        } else if (icon == :swap) {
+            iconSwap(dc, cx, iy, u, iconColor);
+        } else if (icon == :trash) {
+            iconTrash(dc, cx, iy, u * 0.9, iconColor);
+        } else {
+            iconStop(dc, cx, iy, u, iconColor);
+        }
+        dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y + th * 0.7, fitVf(dc, label, tw * 0.88, h * 0.034, true), label,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+}
+
+class ActionsDelegate extends WatchUi.InputDelegate {
+    private var _v;
+
+    function initialize(v) {
+        InputDelegate.initialize();
+        _v = v;
+    }
+
+    function onTap(evt) {
+        var xy = evt.getCoordinates();
+        var dev = System.getDeviceSettings();
+        var fx = xy[0].toFloat() / dev.screenWidth;
+        var fy = xy[1].toFloat() / dev.screenHeight;
+        var s = getApp().session;
+        var e = s.curEx();
+        if (e == null) {
+            return true;
+        }
+        // - / + on the sets pill
+        if (fy > ACT_STEP_Y - 0.075 && fy < ACT_STEP_Y + 0.075) {
+            if (fx < 0.4) {
+                s.removeSet();
+                WatchUi.requestUpdate();
+            } else if (fx > 0.6) {
+                s.addSet();
+                vibrate(40, 1);
+                WatchUi.requestUpdate();
+            }
+            return true;
+        }
+        // Tiles
+        for (var row = 0; row < 2; row++) {
+            if (fy >= ACT_TILE_Y[row] && fy <= ACT_TILE_Y[row] + ACT_TILE_H) {
+                var col = fx < 0.5 ? 0 : 1;
+                if (row == 0 && col == 0) {
+                    openGroups(:add, -1);
+                } else if (row == 0) {
+                    openPicker(:replace, s.ei, s.altsFor(e["exerciseId"]), "Replace", true);
+                } else if (col == 0) {
+                    if (s.exercises().size() > 1) {
+                        s.removeExercise(s.ei);
+                        closeActions();
+                    }
+                } else {
+                    openStopMenu(true);
+                }
+                return true;
+            }
+        }
+        // Main menu
+        if (fy > ACT_MENU_Y - 0.06 && fy < ACT_MENU_Y + 0.07) {
+            var v = new HomeView(true);
+            WatchUi.switchToView(v, new HomeDelegate(v), WatchUi.SLIDE_RIGHT);
+        }
+        return true;
+    }
+
+    // Top button: back to the exercise. Bottom button: back to the LIST.
+    function onKey(evt) {
+        var k = evt.getKey();
+        if (k == WatchUi.KEY_ENTER) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            return true;
+        }
+        if (k == WatchUi.KEY_ESC) {
+            closeActions();
+            return true;
+        }
+        return false;
+    }
+
+    // Swipe down (scroll back up) or right: back to the exercises.
+    function onSwipe(evt) {
+        var d = evt.getDirection();
+        if (d == WatchUi.SWIPE_DOWN || d == WatchUi.SWIPE_RIGHT) {
+            closeActions();
+        }
         return true;
     }
 }
