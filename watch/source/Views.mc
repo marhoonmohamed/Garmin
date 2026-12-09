@@ -1897,6 +1897,15 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
         openStopMenu(true);
     }
 
+    // Top button: straight back to the chosen exercise, whatever row is highlighted.
+    function onKey(evt) {
+        if (evt.getKey() == WatchUi.KEY_ENTER) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            return true;
+        }
+        return false;
+    }
+
     function onSelect(item) {
         var id = item.getId();
         var s = getApp().session;
