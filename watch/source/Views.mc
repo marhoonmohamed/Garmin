@@ -1707,6 +1707,10 @@ class ExItem extends WatchUi.CustomMenuItem {
     // green border when finished, blue on the exercise you're on.
     private function drawSets(dc, w, h, x0, cw, rad) {
         var sh = System.getDeviceSettings().screenHeight;
+        // Narrower than other cards, leaving the right edge free for the
+        // button lines (lime / red) so they never cross a box.
+        x0 = w * 0.09;
+        cw = w * 0.76;
         var n = sets.size();
         var d = 0;
         for (var j = 0; j < n; j++) {
