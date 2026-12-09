@@ -1807,13 +1807,25 @@ function showMenu(view, delegate, replace) {
 
 var _keepFocus = false;
 
+// LIST: "CONTINUE" beside the top button, like LOG on the set screen.
+// The top button opens the chosen exercise.
+class ContinueHint extends WatchUi.Drawable {
+    function initialize() {
+        Drawable.initialize({});
+    }
+
+    function draw(dc) {
+        edgeHint(dc, 22, 44, LIME, "CONTINUE", 0.8, 0.205);
+    }
+}
+
 function openOverview(replace) {
     var s = getApp().session;
     if (s.w == null) {
         goHome();
         return;
     }
-    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :tight),
+    var menu = new WatchUi.CustomMenu((System.getDeviceSettings().screenHeight * 0.16).toNumber(), Graphics.COLOR_BLACK, {:title => new MenuTitle(s.w["name"], :tight), :foreground => new ContinueHint(),
         :titleItemHeight => (System.getDeviceSettings().screenHeight * 0.28).toNumber()});
     var exs = s.exercises();
     for (var i = 0; i < exs.size(); i++) {
