@@ -2766,8 +2766,13 @@ class RoutineUpdateDelegate {
     function initialize() {
     }
 
+    // Update = save and change the routine. Keep as is = back to the stop menu.
     function onSelect(item) {
-        finishWorkout(item.getId() == :update);
+        if (item.getId() == :update) {
+            finishWorkout(true);
+        } else {
+            openStopMenu(true);
+        }
     }
 
     function onBack() {
