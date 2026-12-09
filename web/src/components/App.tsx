@@ -22,16 +22,34 @@ import { WorkoutDetail } from './WorkoutDetail';
 import { WorkoutHome } from './WorkoutHome';
 import { AskHost, ask } from './ask';
 import { IdleCheck } from './IdleCheck';
+import { Splash } from './Splash';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
-  if (user === undefined) return <main className="page muted">Loading…</main>;
-  if (!user) return <SignIn />;
+  // The opening animation plays in full (about 1.3 s), then fades out.
+  const [splash, setSplash] = useState<'on' | 'leaving' | 'off'>('on');
+  useEffect(() => {
+    const t1 = setTimeout(() => setSplash('leaving'), 1300);
+    const t2 = setTimeout(() => setSplash('off'), 1600);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
+  const cover = splash !== 'off' || user === undefined ? <Splash leaving={splash === 'leaving' && user !== undefined} /> : null;
+  if (user === undefined) return cover;
   return (
-    <DataProvider user={user}>
-      <Shell />
-    </DataProvider>
+    <>
+      {user ? (
+        <DataProvider user={user}>
+          <Shell />
+        </DataProvider>
+      ) : (
+        <SignIn />
+      )}
+      {cover}
+    </>
   );
 }
 

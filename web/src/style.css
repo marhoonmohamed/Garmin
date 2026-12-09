@@ -489,3 +489,44 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .gym-tag.salmaniya .gym-dot { background: var(--salmaniya); }
 .gym-tag.both .gym-dot { background: linear-gradient(90deg, var(--sitra) 50%, var(--salmaniya) 50%); }
 .gym-tag.both { color: var(--text); }
+
+/* ---- Opening screen (logo, then LIFT slides out beside it) ---- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s ease;
+}
+.splash.leaving { opacity: 0; pointer-events: none; }
+.splash-row { display: flex; align-items: center; }
+.splash-logo {
+  width: 84px;
+  height: 48px;
+  fill: #fff;
+  animation: splash-pop 0.35s ease-out both;
+}
+.splash-word {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 0;
+  animation: splash-open 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s forwards;
+}
+.splash-word span {
+  display: inline-block;
+  padding-left: 10px;
+  color: #fff;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  opacity: 0;
+  transform: translateX(-24px);
+  animation: splash-text 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s forwards;
+}
+@keyframes splash-pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+@keyframes splash-open { to { max-width: 200px; } }
+@keyframes splash-text { to { opacity: 1; transform: none; } }
