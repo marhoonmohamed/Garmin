@@ -1814,25 +1814,20 @@ class ContinueHint extends WatchUi.Drawable {
         Drawable.initialize({});
     }
 
-    // Small round icons at the edge by each button (no arcs over the rows):
-    // top = open the chosen exercise (lime play), bottom = end workout menu (red stop).
+    // Just a coloured line at the edge by each button: lime = open the chosen
+    // exercise (top), red = end workout menu (bottom). Kept to 16-34 degrees so
+    // it stays right of the boxes and never crosses them.
     function draw(dc) {
-        var r = dc.getWidth() * 0.042;
-        badge(dc, edgePt(dc, 42, 0.88), r, LIME, :play);
-        badge(dc, edgePt(dc, -47, 0.9), r, RED, :stop);
-    }
-
-    private function badge(dc, p, r, color, icon) {
-        // Black ring so it reads as a button mark even over a row's edge
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(p[0], p[1], r + 3);
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(p[0], p[1], r);
-        if (icon == :play) {
-            iconPlay(dc, p[0] + r * 0.08, p[1], r * 0.55, Graphics.COLOR_BLACK);
-        } else {
-            iconStop(dc, p[0], p[1], r * 0.5, Graphics.COLOR_WHITE);
-        }
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var pen = (w * 0.016).toNumber();
+        var rad = w / 2 - pen * 1.6;
+        dc.setPenWidth(pen);
+        dc.setColor(LIME, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(w / 2, h / 2, rad, Graphics.ARC_COUNTER_CLOCKWISE, 16, 34);
+        dc.setColor(RED, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(w / 2, h / 2, rad, Graphics.ARC_COUNTER_CLOCKWISE, -34, -16);
+        dc.setPenWidth(1);
     }
 }
 
