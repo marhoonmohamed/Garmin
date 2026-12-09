@@ -787,10 +787,10 @@ function splitLines(str) {
 function scrH() {
     return System.getDeviceSettings().screenHeight;
 }
-function fTitle() { return vf(scrH() * 0.056, true); }   // screen / menu titles
+function fTitle() { return bf(Graphics.FONT_TINY); }      // screen / menu titles
 function fName() { return vf(scrH() * 0.044, true); }    // names, buttons, menu rows
 function fSub() { return vf(scrH() * 0.036, false); }    // small grey lines
-function fBig() { return vf(scrH() * 0.075, true); }     // big words / numbers
+function fBig() { return bf(Graphics.FONT_MEDIUM); }      // big words / numbers
 
 // Text colour that reads on a filled button.
 function onFill(color) {
@@ -1784,7 +1784,7 @@ class TextItem extends WatchUi.CustomMenuItem {
             // Section heading
             // Section label, small caps in grey like the set screen's hints
             dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 0.1, h * 0.62, vf(scrH() * 0.034, true), _label.toUpper(), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(w / 2, h * 0.62, vf(scrH() * 0.042, true), _label.toUpper(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
         dc.setColor(isFocused() ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
@@ -2115,7 +2115,7 @@ class PillItem extends WatchUi.CustomMenuItem {
         dc.fillCircle(bx, h / 2, br);
         drawIcon(dc, _icon, bx, h / 2, br * 0.5, onFill(_color));
         drawFit(dc, bx + br + w * 0.04, h / 2, _label, w * 0.9 - (bx + br + w * 0.04) - ph * 0.3,
-            [fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+            [fTitle(), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 
