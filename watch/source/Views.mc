@@ -1815,7 +1815,7 @@ class ContinueHint extends WatchUi.Drawable {
     }
 
     function draw(dc) {
-        edgeHint(dc, 22, 44, LIME, "CONTINUE", 0.8, 0.205);
+        edgeHint(dc, 22, 44, LIME, "OPEN", 0.8, 0.205);
     }
 }
 
