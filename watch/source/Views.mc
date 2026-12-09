@@ -72,8 +72,8 @@ function bottomButton(dc, label, color) {
     var w = dc.getWidth();
     var h = dc.getHeight();
     dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-    dc.fillRoundedRectangle(w * 0.22, h * 0.76, w * 0.56, h * 0.13, h * 0.065);
-    text(dc, w / 2, h * 0.825, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, label);
+    dc.fillRoundedRectangle(w * 0.24, h * 0.765, w * 0.52, h * 0.12, h * 0.06);
+    text(dc, w / 2, h * 0.825, fName(), onFill(color), label);
 }
 
 // ---- Start-up: the Lift logo (a barbell) alone for a second ----------------------
@@ -114,7 +114,7 @@ class SplashView extends WatchUi.View {
 
     function onUpdate(dc) {
         clear(dc);
-        drawLogo(dc, dc.getWidth() / 2, dc.getHeight() / 2, dc.getWidth() * 0.55, C.BLUE);
+        drawLogo(dc, dc.getWidth() / 2, dc.getHeight() / 2, dc.getWidth() * 0.55, LIME);
     }
 }
 
@@ -133,10 +133,12 @@ class PairView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h * 0.2, bf(Graphics.FONT_MEDIUM), C.BLUE, "Pair Lift");
-        text(dc, w / 2, h * 0.43, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, "On your phone open\nProfile > Settings >\nPair watch, then tap here");
-        text(dc, w / 2, h * 0.68, bf(Graphics.FONT_XTINY), C.GRAY, status);
-        bottomButton(dc, "Enter code", C.BLUE);
+        text(dc, w / 2, h * 0.2, fTitle(), LIME, "Pair Lift");
+        text(dc, w / 2, h * 0.32, fSub(), Graphics.COLOR_WHITE, "On your phone open");
+        text(dc, w / 2, h * 0.4, fSub(), Graphics.COLOR_WHITE, "Profile > Settings >");
+        text(dc, w / 2, h * 0.48, fSub(), Graphics.COLOR_WHITE, "Pair watch, then tap here");
+        text(dc, w / 2, h * 0.64, fSub(), SUBTLE, status);
+        bottomButton(dc, "Enter code", LIME);
     }
 
     function startPairing(code) {
@@ -378,22 +380,22 @@ class HomeView extends WatchUi.View {
         var waiting = s.outboxCount();
         var foot = waiting > 0 ? waiting + " workout(s) waiting to sync" : status;
         if (s.w != null) {
-            text(dc, w / 2, h * 0.3, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "Workout in progress");
-            drawFit(dc, w / 2, h * 0.42, s.w["name"], w * 0.75, [bf(Graphics.FONT_SMALL), bf(Graphics.FONT_TINY)], C.GRAY, Graphics.TEXT_JUSTIFY_CENTER);
-            text(dc, w / 2, h * 0.54, bf(Graphics.FONT_XTINY), C.GRAY, "Hold for Settings");
-            text(dc, w / 2, h * 0.67, bf(Graphics.FONT_XTINY), C.GRAY, foot);
-            bottomButton(dc, "Resume", C.BLUE);
+            text(dc, w / 2, h * 0.27, fSub(), LIME, "WORKOUT IN PROGRESS");
+            drawFit(dc, w / 2, h * 0.39, s.w["name"], w * 0.74, [fBig(), fTitle()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, w / 2, h * 0.51, fSub(), SUBTLE, fmtTime(s.elapsedSec()));
+            text(dc, w / 2, h * 0.6, fSub(), SUBTLE, foot.length() > 0 ? foot : "Hold for Settings");
+            bottomButton(dc, "Resume", LIME);
             return;
         }
-        text(dc, w / 2, h * 0.17, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, "Which gym?");
+        text(dc, w / 2, h * 0.17, fTitle(), Graphics.COLOR_WHITE, "Which gym?");
         var o = GymPickView.order();
         for (var i = 0; i < 2; i++) {
             var y = i == 0 ? h * 0.38 : h * 0.62;
             dc.setColor(gymColor(o[i]), Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(w * 0.14, y - h * 0.095, w * 0.72, h * 0.19, h * 0.095);
-            text(dc, w / 2, y, bf(Graphics.FONT_MEDIUM), Graphics.COLOR_BLACK, Session.gymName(o[i]));
+            text(dc, w / 2, y, fBig(), Graphics.COLOR_BLACK, Session.gymName(o[i]));
         }
-        text(dc, w / 2, h * 0.84, bf(Graphics.FONT_XTINY), C.GRAY, foot);
+        text(dc, w / 2, h * 0.84, fSub(), SUBTLE, foot);
     }
 }
 
@@ -483,8 +485,7 @@ class HomeDelegate extends WatchUi.InputDelegate {
     // Hold the lower button: settings
     function onMenu() {
         var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Settings", null)});
-        m.addItem(new TextItem(:refresh, "Sync now", C.BLUE));
-        m.addItem(new ExItem(:style, "Set screen", newSetStyle() ? "New (tap to use Classic)" : "Classic (tap to try New)", null, false));
+        m.addItem(new TextItem(:refresh, "Sync now", LIME));
         m.addItem(new ExItem(:unpair, "Unpair watch", "Pair again with a new code", null, false));
         WatchUi.pushView(m, new HomeMenuDelegate(_view), WatchUi.SLIDE_UP);
         return true;
@@ -532,7 +533,7 @@ class GymTitle extends WatchUi.Drawable {
         var h = dc.getHeight();
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        drawGymPillIn(dc, w / 2, h * 0.6, _gym, bf(Graphics.FONT_XTINY), w * 0.6, h * 0.6);
+        drawGymPillIn(dc, w / 2, h * 0.62, _gym, vf(scrH() * 0.04, true), w * 0.6, h * 0.5);
     }
 }
 
@@ -557,15 +558,15 @@ class GymPickView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h * 0.17, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, "Which gym?");
+        text(dc, w / 2, h * 0.17, fTitle(), Graphics.COLOR_WHITE, "Which gym?");
         var o = order();
         for (var i = 0; i < 2; i++) {
             var y = i == 0 ? h * 0.38 : h * 0.62;
             dc.setColor(gymColor(o[i]), Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(w * 0.14, y - h * 0.095, w * 0.72, h * 0.19, h * 0.095);
-            text(dc, w / 2, y, bf(Graphics.FONT_MEDIUM), Graphics.COLOR_BLACK, Session.gymName(o[i]));
+            text(dc, w / 2, y, fBig(), Graphics.COLOR_BLACK, Session.gymName(o[i]));
         }
-        text(dc, w / 2, h * 0.84, bf(Graphics.FONT_XTINY), C.GRAY, "Last used on top");
+        text(dc, w / 2, h * 0.84, fSub(), SUBTLE, "Last used on top");
     }
 }
 
@@ -630,7 +631,7 @@ function openStartMenu(view) {
         menu.addItem(new ExItem(:none, "No routines here", "Add one in the phone app", null, false));
     }
     // Sync with the phone, in its own colour so it doesn't look like a routine.
-    menu.addItem(new FillItem(:refresh, "Sync", C.BLUE));
+    menu.addItem(new FillItem(:refresh, "Sync", LIME));
     WatchUi.pushView(menu, new HomeMenuDelegate(view), WatchUi.SLIDE_UP);
 }
 
@@ -763,6 +764,38 @@ const INTRO_MS = 1000;  // the exercise picture shows this long, then the sets
 
 const LIME = 0xD4F06A;
 const OLIVE = 0x1A1F08;
+
+// ---- Theme: the set screen's look everywhere --------------------------------
+// Black background, dark cards (olive when focused), lime for the main action,
+// bold condensed text for names and titles, regular grey for small lines.
+const CARD = 0x141414;
+const SUBTLE = 0x8E8E93;
+
+function splitLines(str) {
+    var out = [];
+    var rest = str;
+    var i = rest.find("\n");
+    while (i != null) {
+        out.add(rest.substring(0, i));
+        rest = rest.substring(i + 1, rest.length());
+        i = rest.find("\n");
+    }
+    out.add(rest);
+    return out;
+}
+
+function scrH() {
+    return System.getDeviceSettings().screenHeight;
+}
+function fTitle() { return vf(scrH() * 0.056, true); }   // screen / menu titles
+function fName() { return vf(scrH() * 0.044, true); }    // names, buttons, menu rows
+function fSub() { return vf(scrH() * 0.036, false); }    // small grey lines
+function fBig() { return vf(scrH() * 0.075, true); }     // big words / numbers
+
+// Text colour that reads on a filled button.
+function onFill(color) {
+    return (color == LIME || color == C.GOLD || color == C.GREEN) ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE;
+}
 const NEW_BOX_TOP = 0.255;
 const NEW_BOX_BOT = 0.71;
 const NEW_KG_X0 = 0.16;
@@ -773,7 +806,7 @@ const NEW_ARROW_L = 0.083;  // < previous set
 const NEW_ARROW_R = 0.917;  // > next set
 
 function newSetStyle() {
-    return "new".equals(Application.Storage.getValue("setStyle"));
+    return true;  // the lime set screen is the only one now
 }
 
 function toggleSetStyle() {
@@ -1107,7 +1140,7 @@ class WorkoutView extends WatchUi.View {
         app.screen = :workout;
         clear(dc);
         if (s.w == null) {
-            text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "Workout ended");
+            text(dc, w / 2, h / 2, fTitle(), Graphics.COLOR_WHITE, "Workout ended");
             return;
         }
 
@@ -1119,7 +1152,8 @@ class WorkoutView extends WatchUi.View {
         var e = s.curEx();
         var set = s.curSet();
         if (e == null || set == null) {
-            text(dc, w / 2, h * 0.45, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "No exercises.\nTap the top to add one.");
+            text(dc, w / 2, h * 0.44, fTitle(), Graphics.COLOR_WHITE, "No exercises");
+            text(dc, w / 2, h * 0.54, fSub(), SUBTLE, "Press LIST, then Add Exercise");
             return;
         }
         // Picture screen for a new exercise: 1 second, then straight to the sets.
@@ -1616,9 +1650,9 @@ class MenuTitle extends WatchUi.Drawable {
         var sub = tight ? null : (_sub == :elapsed ? (s.w == null ? "" : fmtTime(s.elapsedSec())) : _sub);
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        drawFit(dc, w / 2, h * (tight ? 0.62 : (sub == null ? 0.6 : 0.45)), _title, w * 0.6, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * (tight ? 0.62 : (sub == null ? 0.6 : 0.5)), _title, w * 0.6, [fTitle()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         if (sub != null) {
-            text(dc, w / 2, h * 0.8, bf(Graphics.FONT_XTINY), C.BLUE, sub);
+            drawFit(dc, w / 2, h * 0.78, sub, w * 0.62, [fSub()], SUBTLE, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 }
@@ -1650,7 +1684,7 @@ class ExItem extends WatchUi.CustomMenuItem {
             drawSets(dc, w, h, x0, cw, rad);
             return;
         }
-        dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(isFocused() ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x0, 4, cw, h - 8, rad);
         if (_current) {
             dc.setPenWidth(3);
@@ -1661,10 +1695,12 @@ class ExItem extends WatchUi.CustomMenuItem {
         var cy = h / 2;
         var tx = x0 + rad * 0.8;
         var maxW = x0 + cw - tx - rad * 0.6;
-        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [bf(Graphics.FONT_TINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        if (_sub != null) {
-            drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [bf(Graphics.FONT_XTINY)], C.GRAY, Graphics.TEXT_JUSTIFY_LEFT);
+        if (_sub == null) {
+            drawFit(dc, tx, cy, _name, maxW, [fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+            return;
         }
+        drawFit(dc, tx, cy - h * 0.13, _name, maxW, [fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy + h * 0.15, _sub, maxW, [fSub()], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
     // Set screen look: dark card, bold name, lime dots for done sets,
@@ -1696,7 +1732,7 @@ class ExItem extends WatchUi.CustomMenuItem {
         var dotsW = nd == 0 ? 0 : (nd - 1) * dotGap + dotR * 2;
         var xr = x0 + cw - rad * 0.7 - dotR;
         var maxW = xr + dotR - dotsW - sh * 0.03 - tx;
-        drawFit(dc, tx, cy, _name, maxW, [vf(sh * 0.044, true)], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy, _name, maxW, [fName()], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
         for (var j = 0; j < nd; j++) {
             dc.setColor(sets[j]["done"] == true ? (fin ? C.GREEN : LIME) : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(xr - (nd - 1 - j) * dotGap, cy, dotR);
@@ -1727,7 +1763,7 @@ class FillItem extends WatchUi.CustomMenuItem {
             dc.drawRoundedRectangle(w * 0.25, (h - ph) / 2, w * 0.5, ph, ph / 2);
             dc.setPenWidth(1);
         }
-        text(dc, w / 2, h / 2, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE, _label);
+        text(dc, w / 2, h / 2, fName(), onFill(_color), _label);
     }
 }
 
@@ -1746,13 +1782,14 @@ class TextItem extends WatchUi.CustomMenuItem {
         var h = dc.getHeight();
         if (_color == null) {
             // Section heading
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w * 0.13, h * 0.6, vf(System.getDeviceSettings().screenHeight * 0.044, true), _label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            // Section label, small caps in grey like the set screen's hints
+            dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w * 0.1, h * 0.62, vf(scrH() * 0.034, true), _label.toUpper(), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
-        dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(w * 0.1, 4, w * 0.8, h - 8, (h - 8) * 0.3);
-        drawFit(dc, w / 2, h / 2, _label, w * 0.7, [vf(System.getDeviceSettings().screenHeight * 0.044, true)], _color, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(isFocused() ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(w * 0.08, 4, w * 0.84, h - 8, (h - 8) * 0.3);
+        drawFit(dc, w / 2, h / 2, _label, w * 0.72, [fName()], _color, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -1791,14 +1828,14 @@ function openOverview(replace) {
     }
     menu.addItem(new TextItem(:head, "Actions", null));
     if (s.curEx() != null) {
-        menu.addItem(new TextItem(:addSet, "Add Set", C.BLUE));
+        menu.addItem(new TextItem(:addSet, "Add Set", LIME));
         if (s.curEx()["sets"].size() > 1) {
             menu.addItem(new TextItem(:removeSet, "Remove Set", Graphics.COLOR_WHITE));
         }
     }
-    menu.addItem(new TextItem(:addEx, "Add Exercise", C.BLUE));
+    menu.addItem(new TextItem(:addEx, "Add Exercise", LIME));
     if (s.curEx() != null) {
-        menu.addItem(new TextItem(:replaceEx, "Replace Exercise", C.BLUE));
+        menu.addItem(new TextItem(:replaceEx, "Replace Exercise", LIME));
         if (exs.size() > 1) {
             menu.addItem(new TextItem(:removeEx, "Remove Exercise", RED));
         }
@@ -1874,7 +1911,7 @@ function openPicker(mode, i, entries, title, withOther) {
         menu.addItem(new ExItem(k, e[1], sub, e.size() > 2 && e[2].length() > 0 ? e[2] : null, false));
     }
     if (withOther) {
-        menu.addItem(new TextItem(:other, "Other exercise", C.BLUE));
+        menu.addItem(new TextItem(:other, "Other exercise", LIME));
     }
     if (entries.size() == 0 && !withOther) {
         menu.addItem(new TextItem(:none, "Open the phone app to load exercises", C.GRAY));
@@ -2070,15 +2107,15 @@ class PillItem extends WatchUi.CustomMenuItem {
         var h = dc.getHeight();
         var ph = h - 10;
         var x0 = w * 0.1;
-        dc.setColor(isFocused() ? 0x3A3A3C : 0x1C1C1E, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(isFocused() ? OLIVE : CARD, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x0, 5, w * 0.8, ph, ph / 2);
-        var br = ph * 0.38;
+        var br = ph * 0.34;
         var bx = x0 + ph / 2;
         dc.setColor(_color, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(bx, h / 2, br);
-        drawIcon(dc, _icon, bx, h / 2, br * 0.5, Graphics.COLOR_WHITE);
+        drawIcon(dc, _icon, bx, h / 2, br * 0.5, onFill(_color));
         drawFit(dc, bx + br + w * 0.04, h / 2, _label, w * 0.9 - (bx + br + w * 0.04) - ph * 0.3,
-            [bf(Graphics.FONT_TINY), bf(Graphics.FONT_XTINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+            [fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 
@@ -2110,8 +2147,8 @@ class StopTitle extends WatchUi.Drawable {
             left += Session.pairCount(todo);
         }
         var label = left == 0 ? "ALL SETS DONE" : (left + (left == 1 ? " SET LEFT" : " SETS LEFT"));
-        text(dc, w / 2, h * 0.5, bf(Graphics.FONT_XTINY), left == 0 ? C.GREEN : C.GOLD, label);
-        text(dc, w / 2, h * 0.8, bf(Graphics.FONT_MEDIUM), Graphics.COLOR_WHITE, fmtTime(s.elapsedSec()));
+        text(dc, w / 2, h * 0.5, vf(scrH() * 0.034, true), left == 0 ? C.GREEN : LIME, label);
+        text(dc, w / 2, h * 0.78, fBig(), Graphics.COLOR_WHITE, fmtTime(s.elapsedSec()));
     }
 }
 
@@ -2138,7 +2175,7 @@ function openStopMenu(replace) {
         :title => new StopTitle(),
         :foreground => new RingFg(RED)
     });
-    m.addItem(new PillItem(:resume, "Resume", :play, C.BLUE));
+    m.addItem(new PillItem(:resume, "Resume", :play, LIME));
     m.addItem(new PillItem(:save, "Save", :save, C.GREEN));
     m.addItem(new PillItem(:leave, "Resume Later", :exit, C.DARK));
     m.addItem(new PillItem(:discard, "Discard", :trash, RED));
@@ -2178,7 +2215,7 @@ class StopDelegate extends WatchUi.Menu2InputDelegate {
                 // Same look as the stop menu: title with what changed, pill rows with icons.
                 var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK,
                     {:title => new MenuTitle("Update routine?", change)});
-                m.addItem(new PillItem(:update, "Update", :check, C.BLUE));
+                m.addItem(new PillItem(:update, "Update", :check, LIME));
                 m.addItem(new PillItem(:keep, "Keep as is", :cross, C.DARK));
                 WatchUi.switchToView(m, new RoutineUpdateDelegate(), WatchUi.SLIDE_LEFT);
                 return;
@@ -2207,14 +2244,11 @@ class ConfirmView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         clear(dc);
-        text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, "Discard?");
-        var u = w * 0.035;
-        buttonMark(dc, TOP_DEG, RED);
-        var p = edgePt(dc, TOP_DEG, 0.8);
-        iconTrash(dc, p[0], p[1], u, RED);
-        buttonMark(dc, BOTTOM_DEG, Graphics.COLOR_WHITE);
-        p = edgePt(dc, BOTTOM_DEG, 0.8);
-        iconBack(dc, p[0], p[1], u, Graphics.COLOR_WHITE);
+        text(dc, w / 2, h * 0.46, fBig(), Graphics.COLOR_WHITE, "Discard?");
+        text(dc, w / 2, h * 0.6, fSub(), SUBTLE, "This workout won't be saved");
+        // Button hints like the set screen's LOG / LIST
+        edgeHint(dc, 22, 44, RED, "DISCARD", 0.8, 0.205);
+        edgeHint(dc, -44, -22, Graphics.COLOR_WHITE, "BACK", 0.82, 0.805);
     }
 }
 
@@ -2349,7 +2383,7 @@ class ProgressView extends WatchUi.View {
         var f = (System.getTimer() - _t0).toFloat() / PROGRESS_MS;
         if (f > 1) { f = 1.0; }
         drawRing(dc, _what == :discard ? RED : C.GREEN, (f * 360).toNumber());
-        text(dc, w / 2, h / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _what == :discard ? "Discarding" : "Saving");
+        text(dc, w / 2, h / 2, fTitle(), Graphics.COLOR_WHITE, _what == :discard ? "Discarding" : "Saving");
     }
 }
 
@@ -2386,7 +2420,12 @@ class ResultView extends WatchUi.View {
     function onUpdate(dc) {
         clear(dc);
         drawRing(dc, C.GREEN, 360);
-        text(dc, dc.getWidth() / 2, dc.getHeight() / 2, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _msg);
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var lines = splitLines(_msg);
+        for (var i = 0; i < lines.size(); i++) {
+            text(dc, w / 2, h * (0.5 + (i - (lines.size() - 1) / 2.0) * 0.09), fTitle(), Graphics.COLOR_WHITE, lines[i]);
+        }
     }
 }
 
@@ -2513,9 +2552,9 @@ class RecordView extends WatchUi.View {
         clear(dc);
         drawRing(dc, C.GOLD, 360);
         drawTrophy(dc, w / 2, h * 0.32, w * 0.11, C.GOLD);
-        text(dc, w / 2, h * 0.56, bf(Graphics.FONT_SMALL), C.GOLD, "NEW RECORD");
+        text(dc, w / 2, h * 0.56, fTitle(), C.GOLD, "NEW RECORD");
         var label = _prs[0] + (_prs.size() > 1 ? " +" + (_prs.size() - 1) : "");
-        drawFit(dc, w / 2, h * 0.67, label, w * 0.75, [bf(Graphics.FONT_TINY), bf(Graphics.FONT_XTINY)], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        drawFit(dc, w / 2, h * 0.66, label, w * 0.7, [fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -2664,14 +2703,15 @@ class DoneView extends WatchUi.View {
         var h = dc.getHeight();
         clear(dc);
         drawRing(dc, C.GREEN, 360);
-        text(dc, w / 2, h * 0.18, bf(Graphics.FONT_MEDIUM), C.GREEN, "Nice work!");
-        text(dc, w / 2, h * 0.3, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, _sum["name"]);
-        text(dc, w / 2, h * 0.45, bf(Graphics.FONT_TINY), Graphics.COLOR_WHITE,
-            fmtTime(_sum["time"]) + "   " + _sum["sets"] + " sets\n" + _sum["volume"] + " kg");
+        text(dc, w / 2, h * 0.2, fTitle(), C.GREEN, "Nice work!");
+        drawFit(dc, w / 2, h * 0.31, _sum["name"], w * 0.7, [fBig(), fTitle()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
+        // Time · sets · volume, like the set screen's info line
+        text(dc, w / 2, h * 0.45, fName(), Graphics.COLOR_WHITE,
+            fmtTime(_sum["time"]) + "  ·  " + _sum["sets"] + " sets  ·  " + _sum["volume"] + " kg");
         var waiting = getApp().session.outboxCount();
-        text(dc, w / 2, h * 0.64, bf(Graphics.FONT_XTINY), C.GRAY,
+        text(dc, w / 2, h * 0.58, fSub(), SUBTLE,
             waiting > 0 ? "Sending to phone..." : "Saved to phone and Garmin");
-        bottomButton(dc, "Done", C.BLUE);
+        bottomButton(dc, "Done", LIME);
     }
 }
 
@@ -2704,7 +2744,7 @@ function openIdlePrompt() {
         return;
     }
     var m = new WatchUi.CustomMenu(itemHeight(), Graphics.COLOR_BLACK, {:title => new MenuTitle("Still there?", "No set for 10 min")});
-    m.addItem(new TextItem(:here, "I'm still here", C.BLUE));
+    m.addItem(new TextItem(:here, "I'm still here", LIME));
     m.addItem(new TextItem(:finish, "Finish workout", C.GREEN));
     m.addItem(new TextItem(:discard, "Discard workout", 0xFF453A));
     app.idlePromptOpen = true;
@@ -2896,13 +2936,15 @@ class KeypadView extends WatchUi.View {
         // Dark gray rounded key, like the app's buttons. The 0 key is taller to fit .5.
         var kw = w * 0.17;
         var kh = small != null ? h * 0.15 : h * 0.115;
-        dc.setColor(PAD_BLUE, Graphics.COLOR_TRANSPARENT);
+        // Same dark card as the set screen
+        dc.setColor(CARD, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(x - kw / 2, y - kh / 2, kw, kh, h * 0.03);
+        var kf = vf(h * 0.062, true);
         if (small != null) {
-            text(dc, x, y - h * 0.026, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.045, tinyFont(h), C.GRAY, small);
+            text(dc, x, y - h * 0.024, kf, Graphics.COLOR_WHITE, label);
+            text(dc, x, y + h * 0.045, tinyFont(h), SUBTLE, small);
         } else {
-            text(dc, x, y, bf(Graphics.FONT_SMALL), Graphics.COLOR_WHITE, label);
+            text(dc, x, y, kf, Graphics.COLOR_WHITE, label);
         }
     }
 
@@ -2912,28 +2954,29 @@ class KeypadView extends WatchUi.View {
         clear(dc);
         // Value on a highlighted box (typed value, or the current one dimmed)
         var shown = str.length() > 0 ? str : current();
-        var f = bf(Graphics.FONT_MEDIUM);
+        var f = vf(h * 0.075, true);
         var tw = dc.getTextWidthInPixels(shown, f) + w * 0.06;
-        var th = dc.getFontHeight(f);
+        var th = h * 0.11;
         // Value box like the set screen: black with a blue border.
         // On the kg pad it moves left to make room for the KG / LB switch.
         tw = tw + w * 0.06;
         var bx = isKg ? w * 0.45 : w / 2;
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        if (tw < w * 0.26) { tw = w * 0.26; }
+        dc.setColor(OLIVE, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(bx - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
         dc.setPenWidth(3);
         dc.setColor(lb ? C.GOLD : C.BLUE, Graphics.COLOR_TRANSPARENT);
         dc.drawRoundedRectangle(bx - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
         dc.setPenWidth(1);
-        text(dc, bx, h * 0.17, f, str.length() > 0 ? (lb ? C.GOLD : C.BLUE) : Graphics.COLOR_WHITE, shown);
+        text(dc, bx, h * 0.17, f, str.length() > 0 ? Graphics.COLOR_WHITE : SUBTLE, shown);
         if (isKg) {
             // Switch: shows the unit you are typing in; tap to change.
             var pw = w * 0.12;
             var ph = h * 0.075;
             var px = w * PAD_LB_X;
-            dc.setColor(lb ? C.GOLD : PAD_BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(lb ? C.GOLD : CARD, Graphics.COLOR_TRANSPARENT);
             dc.fillRoundedRectangle(px - pw / 2, h * 0.17 - ph / 2, pw, ph, ph / 2);
-            dc.setColor(lb ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(lb ? Graphics.COLOR_BLACK : LIME, Graphics.COLOR_TRANSPARENT);
             dc.drawText(px, h * 0.17, vf(h * 0.04, true), lb ? "LB" : "KG", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             if (lb && str.length() > 0) {
                 // What it will be saved as
