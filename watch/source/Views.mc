@@ -1805,6 +1805,8 @@ function showMenu(view, delegate, replace) {
     }
 }
 
+var _keepFocus = false;
+
 function openOverview(replace) {
     var s = getApp().session;
     if (s.w == null) {
@@ -1842,9 +1844,10 @@ function openOverview(replace) {
     }
     menu.addItem(new TextItem(:home, "Main Menu", Graphics.COLOR_WHITE));
     menu.addItem(new TextItem(:finish, "End Workout", RED));
-    if (!replace && exs.size() > 0) {
+    if (exs.size() > 0 && (!replace || _keepFocus)) {
         menu.setFocus(s.ei);
     }
+    _keepFocus = false;
     showMenu(menu, new OverviewDelegate(), replace);
 }
 
@@ -1862,9 +1865,15 @@ class OverviewDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         var s = getApp().session;
         if (id instanceof Number) {
-            // Straight to the exercise; Replace / Remove are in the Actions below.
-            s.goToExercise(id);
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
+            if (id == s.ei) {
+                // Tapping the chosen exercise again opens it.
+                WatchUi.popView(WatchUi.SLIDE_DOWN);
+            } else {
+                // First tap only chooses it (blue border), so Add Set etc. apply to it.
+                s.goToExercise(id);
+                _keepFocus = true;
+                openOverview(true);
+            }
         } else if (id == :replaceEx) {
             openPicker(:replace, s.ei, s.altsFor(s.curEx()["exerciseId"]), "Replace", true);
         } else if (id == :removeEx) {
