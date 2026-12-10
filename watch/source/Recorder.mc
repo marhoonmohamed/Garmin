@@ -19,7 +19,8 @@ class Recorder {
         return _session != null && _session.isRecording();
     }
 
-    function start() {
+    // title = the routine name, shown in Garmin Connect (null = "Strength").
+    function start(title) {
         if (_session != null) {
             return;
         }
@@ -29,9 +30,8 @@ class Recorder {
         }
         // Garmin Connect shows the routine name (e.g. "Pull") instead of "Strength".
         var name = "Strength";
-        var w = getApp().session.w;
-        if (w != null && w["name"] instanceof String && w["name"].length() > 0) {
-            name = w["name"];
+        if (title instanceof String && title.length() > 0) {
+            name = title;
             if (name.length() > 30) {
                 name = name.substring(0, 30);
             }

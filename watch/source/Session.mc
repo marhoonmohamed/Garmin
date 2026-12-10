@@ -38,7 +38,7 @@ class Session {
         clampPtr();
         // Reopened in the middle of a workout: keep recording heart rate and time.
         if (w != null) {
-            recorder.start();
+            recorder.start(w["name"]);
         }
     }
 
@@ -568,7 +568,7 @@ class Session {
         ei = 0;
         si = 0;
         _synced = false;
-        recorder.start();
+        recorder.start(w["name"]);
         changed();
     }
 
@@ -591,7 +591,7 @@ class Session {
                 }
             }
         }
-        recorder.start();
+        recorder.start(w["name"]);
         persist();
     }
 

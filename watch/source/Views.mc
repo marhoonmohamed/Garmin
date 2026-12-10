@@ -1134,7 +1134,7 @@ class WorkoutView extends WatchUi.View {
         app.screen = :workout;
         _introId = null;  // coming back to this screen restarts the 1 second
         if (app.session.w != null) {
-            app.session.recorder.start();
+            app.session.recorder.start(app.session.w["name"]);
         }
         if (app.session.groupNames().size() == 0) {
             app.session.fetchLib();
