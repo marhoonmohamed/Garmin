@@ -4,10 +4,11 @@ import { gymOf, routineGymLabel, routineGymValue } from '../lib/gyms';
 import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
-import { IconSwap, IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp } from './icons';
+import { IconSwap, IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp, IconReorder } from './icons';
 import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, GymTag, ShareTick, SideTag, restLabel } from './shared';
 import { sidesByPosition } from '../lib/sides';
 import { ExThumb, MoreMenu } from './ui';
+import { ReorderSheet } from './Reorder';
 import { ask } from './ask';
 
 /** Full-screen editor for a new or existing routine. */
@@ -21,6 +22,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
   const [saving, setSaving] = useState(false);
   const [setMenu, setSetMenu] = useState<SetMenuState | null>(null);
   const [notes, setNotes] = useState<Record<string, boolean>>({});
+  const [reordering, setReordering] = useState(false);
   const changed = JSON.stringify(r) !== JSON.stringify(routine) || Object.keys(share).length > 0;
 
   const setEx = (id: string, fn: (e: RExercise) => RExercise | null) =>
@@ -78,8 +80,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
                 title={ex.name}
                 vertical={<IconMoreV />}
                 items={[
-                  ...(i > 0 ? [{ label: 'Move Up', icon: <IconUp />, onClick: () => move(i, -1) }] : []),
-                  ...(i < r.exercises.length - 1 ? [{ label: 'Move Down', icon: <IconDown />, onClick: () => move(i, 1) }] : []),
+                  { label: 'Reorder Exercises', icon: <IconReorder />, onClick: () => setReordering(true) },
                   { label: 'Replace Exercise', icon: <IconSearch />, onClick: () => setPicking(ex.id) },
                   {
                     label: sides.includes(ex.exerciseId) ? 'Single Side: On (tap for both sides)' : 'Single Side (Left / Right)',
@@ -104,7 +105,7 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
               <button className="chip" onClick={() => setNotes({ ...notes, [ex.id]: !notes[ex.id] })}>
                 <IconNote size={16} /> Note
               </button>
-              <ShareTick on={sharedNow(ex.exerciseId)} onChange={(on) => setShare({ ...share, [ex.exerciseId]: on })} />
+              <ShareTick mini on={sharedNow(ex.exerciseId)} onChange={(on) => setShare({ ...share, [ex.exerciseId]: on })} />
             </div>
             {(notes[ex.id] || ex.note) && (
               <input className="note-input" placeholder="Add routine note" value={ex.note ?? ''} onChange={(e) => setEx(ex.id, (x) => ({ ...x, note: e.target.value }))} />
@@ -164,6 +165,15 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
         </button>
         <p className="muted small pad">Leave kg or reps as “-” to use what you did last time.</p>
       </div>
+      {reordering && (
+        <ReorderSheet
+          items={r.exercises}
+          onDone={(list) => {
+            setR({ ...r, exercises: list });
+            setReordering(false);
+          }}
+        />
+      )}
       {setMenu && <SetKindSheet menu={setMenu} onClose={() => setSetMenu(null)} />}
       {picking && (
         <ExercisePicker

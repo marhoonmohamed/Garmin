@@ -9,11 +9,12 @@ import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
-import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPin, IconPlus, IconSearch, IconSwap, IconTrash, IconUp } from './icons';
+import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPin, IconPlus, IconSearch, IconSwap, IconTrash, IconUp, IconReorder } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
 import { DEFAULT_REST, GymTag, SideTag, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
+import { ReorderSheet } from './Reorder';
 import { ask } from './ask';
 
 const RPE_KEY = 'liftlog.rpe';
@@ -43,6 +44,7 @@ export function ActiveWorkout({
   const [celebrating, setCelebrating] = useState<Workout | null>(null);
   const [setMenu, setSetMenu] = useState<SetMenuState | null>(null);
   const [notesOpen, setNotesOpen] = useState<Record<string, boolean>>({});
+  const [reordering, setReordering] = useState(false);
   const [, tick] = useState(0);
   const [toast, setToast] = useState<{ exerciseId: string; name: string; text: string } | null>(null);
 
@@ -178,8 +180,7 @@ export function ActiveWorkout({
                 title={ex.name}
                 vertical={<IconMoreV />}
                 items={[
-                  ...(i > 0 ? [{ label: 'Move Up', icon: <IconUp />, onClick: () => move(i, -1) }] : []),
-                  ...(i < w.exercises.length - 1 ? [{ label: 'Move Down', icon: <IconDown />, onClick: () => move(i, 1) }] : []),
+                  { label: 'Reorder Exercises', icon: <IconReorder />, onClick: () => setReordering(true) },
                   { label: 'Replace Exercise', icon: <IconSearch />, onClick: () => setPicking(ex.id) },
                   {
                     label: ex.sides ? 'Single Side: On (tap for both sides)' : 'Single Side (Left / Right)',
@@ -417,6 +418,15 @@ export function ActiveWorkout({
             setRest(null);
             update(null);
             setCelebrating(done);
+          }}
+        />
+      )}
+      {reordering && (
+        <ReorderSheet
+          items={w.exercises}
+          onDone={(list) => {
+            update({ ...w, exercises: list });
+            setReordering(false);
           }}
         />
       )}

@@ -146,3 +146,13 @@ export const IconPin = (p: P) => (
     <circle cx="12" cy="10" r="2.3" />
   </Svg>
 );
+export const IconReorder = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />
+  </Svg>
+);
+export const IconGrip = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 8h16M4 12h16M4 16h16" />
+  </Svg>
+);
