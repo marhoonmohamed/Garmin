@@ -3195,8 +3195,6 @@ class KeypadView extends WatchUi.View {
             if (isKg && str.find(".") == null) {
                 str = (str.length() == 0 ? "0" : str) + ".5";
             }
-        } else if (isKg && k.equals("0") && (str.length() == 0 || str.equals("0"))) {
-            str = "0.5";  // a leading 0 is useless on the weight pad: 0 = 0.5 kg
         } else if (str.find(".") == null && str.length() < 3) {
             str = str.equals("0") ? k : str + k;
         }
@@ -3365,8 +3363,7 @@ class KeypadDelegate extends WatchUi.InputDelegate {
         } else if (p[1] == 2) {
             _v.save();
         } else {
-            // Lower part of the 0 key is .5 (kg)
-            _v.press(_v.isKg && p[2] > PAD_ROWS[3] + 0.012 ? ".5" : "0");
+            _v.press("0");  // hold it for .5 (kg)
         }
         return true;
     }
