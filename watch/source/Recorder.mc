@@ -3,6 +3,7 @@ import Toybox.ActivityRecording;
 import Toybox.FitContributor;
 import Toybox.Lang;
 import Toybox.Sensor;
+import Toybox.System;
 
 // Records the workout as a Garmin "Strength Training" activity (heart rate,
 // time, calories). Each finished set closes a lap with its kg and reps saved
@@ -108,6 +109,10 @@ class Recorder {
     }
 
     static function heartRate() {
+        if (Demo.ON) {
+            // Simulator demo: a believable, gently changing heart rate.
+            return 112 + (System.getClockTime().sec / 6);
+        }
         var info = Activity.getActivityInfo();
         return info == null ? null : info.currentHeartRate;
     }
