@@ -30,8 +30,8 @@ export function App() {
   // The opening animation plays in full (about 1.3 s), then fades out.
   const [splash, setSplash] = useState<'on' | 'leaving' | 'off'>('on');
   useEffect(() => {
-    const t1 = setTimeout(() => setSplash('leaving'), 1300);
-    const t2 = setTimeout(() => setSplash('off'), 1600);
+    const t1 = setTimeout(() => setSplash('leaving'), 2000);
+    const t2 = setTimeout(() => setSplash('off'), 2300);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
