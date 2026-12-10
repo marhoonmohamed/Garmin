@@ -3195,6 +3195,8 @@ class KeypadView extends WatchUi.View {
             if (isKg && str.find(".") == null) {
                 str = (str.length() == 0 ? "0" : str) + ".5";
             }
+        } else if (isKg && k.equals("0") && (str.length() == 0 || str.equals("0"))) {
+            str = "0.5";  // a leading 0 is useless on the weight pad: 0 = 0.5 kg
         } else if (str.find(".") == null && str.length() < 3) {
             str = str.equals("0") ? k : str + k;
         }
