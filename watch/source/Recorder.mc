@@ -27,9 +27,18 @@ class Recorder {
             Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE]);
         } catch (e) {
         }
+        // Garmin Connect shows the routine name (e.g. "Pull") instead of "Strength".
+        var name = "Strength";
+        var w = getApp().session.w;
+        if (w != null && w["name"] instanceof String && w["name"].length() > 0) {
+            name = w["name"];
+            if (name.length() > 30) {
+                name = name.substring(0, 30);
+            }
+        }
         try {
             _session = ActivityRecording.createSession({
-                :name => "Strength",
+                :name => name,
                 :sport => Activity.SPORT_TRAINING,
                 :subSport => Activity.SUB_SPORT_STRENGTH_TRAINING
             });
