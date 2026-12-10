@@ -2452,7 +2452,6 @@ function openStopMenu(replace) {
     }
     // Top button = Resume, bottom button = Save (asks "Save workout?" first).
     var m = new CardMenu(new StopTitle(), LIME, C.GREEN);
-    m.ring = RED;
     m.addItem(new PillItem(:resume, "Resume", :play, LIME));
     m.addItem(new PillItem(:save, "Save", :save, C.GREEN));
     m.addItem(new PillItem(:leave, "Resume Later", :exit, C.DARK));
