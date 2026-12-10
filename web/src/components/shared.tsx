@@ -86,10 +86,11 @@ export function SetKindSheet({ menu, onClose }: { menu: SetMenuState; onClose: (
 }
 
 /** The "Shared" tick (shared between both gyms: one history), shown beside Note. */
-export function ShareTick({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+export function ShareTick({ on, onChange, mini }: { on: boolean; onChange: (on: boolean) => void; mini?: boolean }) {
   return (
     <button
-      className={`chip share-chip ${on ? 'on' : ''}`}
+      className={`chip share-chip ${on ? 'on' : ''} ${mini ? 'mini' : ''}`}
+      title="Shared between both gyms"
       aria-pressed={on}
       onClick={(e) => {
         e.stopPropagation();

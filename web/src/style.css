@@ -530,3 +530,16 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 @keyframes splash-pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
 @keyframes splash-open { to { max-width: 200px; } }
 @keyframes splash-text { to { opacity: 1; transform: none; } }
+
+/* Routine page: tidier, closer to Hevy's spacing */
+.rd-range { text-align: right; margin-bottom: -6px; }
+.rd-ex { margin-top: 14px; gap: 2px; }
+.rd-name-row { display: flex; align-items: center; gap: 8px; }
+.rd-name-row .ex-name { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; }
+.rd-name-row .ex-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-name-row .ex-thumb { width: 40px; height: 40px; flex: none; }
+.share-chip.mini { flex: none; padding: 4px 8px; font-size: 12px; gap: 5px; border-radius: 6px; color: var(--muted); }
+.share-chip.mini.on { color: #fff; }
+.share-chip.mini .box { width: 14px; height: 14px; border-radius: 4px; border-width: 1.5px; }
+.rd-ex .set-table.three { grid-template-columns: 56px 84px 84px; text-align: left; padding-top: 9px; padding-bottom: 9px; }
+.rd-ex .set-table.head { padding-top: 6px; padding-bottom: 2px; }

@@ -5,7 +5,7 @@ import { gymName, gymOf, routineGymLabel } from '../lib/gyms';
 import { IconPin } from './icons';
 import { GymTag, ShareTick, SideTag } from './shared';
 import { num } from '../lib/stats';
-import { BarChart } from './Charts';
+import { LineChart } from './Charts';
 import { useData } from './dataContext';
 import { useNav } from './nav';
 import { ExThumb, MoreMenu, Pills, ScreenHeader } from './ui';
@@ -19,7 +19,14 @@ export function RoutineDetail({ id }: { id: string }) {
   const [m, setM] = useState<M>('volume');
   const r = routines?.find((x) => x.id === id);
   if (!r) return <ScreenHeader title="Routine" />;
-  const done = (history ?? []).filter((w) => w.routineId === id).slice(0, 12).reverse();
+  // Workouts of this routine. Imported Hevy workouts have no routine id, so match those by name.
+  const key = r.name.trim().toLowerCase();
+  const all = (history ?? [])
+    .filter((w) => w.routineId === id || (!w.routineId && w.name.trim().toLowerCase() === key))
+    .reverse();
+  const since = Date.now() - 92 * 864e5;
+  const recent = all.filter((w) => w.startedAt >= since);
+  const done = recent.length > 1 ? recent : all.slice(-10);
   const val = (w: (typeof done)[number]) =>
     m === 'volume'
       ? Math.round(volume(w))
@@ -42,7 +49,8 @@ export function RoutineDetail({ id }: { id: string }) {
 
       {done.length > 0 ? (
         <>
-          <BarChart bars={done.map((w) => ({ x: w.startedAt, y: val(w), label: shortDate(w.startedAt) }))} unit={unit} />
+          <div className="rd-range muted small">{recent.length > 1 ? 'Last 3 months' : `Last ${done.length} times`}</div>
+          <LineChart points={done.map((w) => ({ x: w.startedAt, y: val(w), label: shortDate(w.startedAt) }))} unit={unit} />
           <Pills value={m} onChange={setM} options={[['volume', 'Volume'], ['reps', 'Reps'], ['duration', 'Duration']]} />
         </>
       ) : (
@@ -59,15 +67,15 @@ export function RoutineDetail({ id }: { id: string }) {
         const ex = exerciseById.get(e.exerciseId);
         let n = 0;
         return (
-          <section key={e.id} className="ex-block">
-            <div className="ex-name" onClick={() => ex && nav.push({ kind: 'exercise', exercise: ex })}>
-              <ExThumb id={e.exerciseId} muscle={muscleOf.get(e.exerciseId)} />
-              <span>{e.name}</span>
+          <section key={e.id} className="ex-block rd-ex">
+            <div className="rd-name-row">
+              <div className="ex-name" onClick={() => ex && nav.push({ kind: 'exercise', exercise: ex })}>
+                <ExThumb id={e.exerciseId} muscle={muscleOf.get(e.exerciseId)} />
+                <span>{e.name}</span>
+              </div>
+              <ShareTick mini on={isShared(e.exerciseId)} onChange={(on) => setSharedFor(uid, e.exerciseId, on).catch(console.error)} />
             </div>
             {e.note && <p className="muted small">{e.note}</p>}
-            <div className="chips">
-              <ShareTick on={isShared(e.exerciseId)} onChange={(on) => setSharedFor(uid, e.exerciseId, on).catch(console.error)} />
-            </div>
             <div className="set-table three head">
               <span>SET</span>
               <span>KG</span>
