@@ -27,21 +27,21 @@ import { Splash } from './Splash';
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   useEffect(() => onAuthStateChanged(auth, setUser), []);
-  // The opening animation plays in full (about 1.3 s), then fades out.
+  // The opening animation plays once, slowly (about 1.6 s), holds, then fades out at 2 s.
   const [splash, setSplash] = useState<'on' | 'leaving' | 'off'>('on');
   useEffect(() => {
     const t1 = setTimeout(() => setSplash('leaving'), 2000);
-    const t2 = setTimeout(() => setSplash('off'), 2300);
+    const t2 = setTimeout(() => setSplash('off'), 2400);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
   }, []);
   const cover = splash !== 'off' || user === undefined ? <Splash leaving={splash === 'leaving' && user !== undefined} /> : null;
-  if (user === undefined) return cover;
+  // Same tree while signing in, so the splash never restarts (it used to play twice).
   return (
     <>
-      {user ? (
+      {user === undefined ? null : user ? (
         <DataProvider user={user}>
           <Shell />
         </DataProvider>
