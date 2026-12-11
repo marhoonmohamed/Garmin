@@ -502,6 +502,7 @@ class Session {
                 out.add(exs[k]);
             }
         }
+        markRemoved(exs[i]["id"]);
         w["exercises"] = out;
         if (ei > i) {
             ei -= 1;
@@ -1005,9 +1006,126 @@ class Session {
         if (out.size() == 0) {
             return;
         }
+        for (var j = 0; j < sets.size(); j++) {
+            if (two ? ix[j] == pair : j == si) {
+                markRemoved(sets[j]["id"]);
+            }
+        }
         e["sets"] = out;
         clampPtr();
         changed();
+    }
+
+
+    // ---- Merging the phone's copy -------------------------------------------------
+    // Phone and watch can both edit the same workout. Instead of one copy replacing
+    // the other, exercises and sets are joined by id: anything added on either side
+    // is kept, a ticked set beats an unticked one, removed ids stay removed, and for
+    // everything else the copy changed last wins.
+
+    static function sameWorkout(a, b) {
+        return a != null && b != null && ms(a["startedAt"]) == ms(b["startedAt"]);
+    }
+
+    function markRemoved(id) {
+        if (w == null || id == null) {
+            return;
+        }
+        var r = w["removed"];
+        if (!(r instanceof Array)) {
+            r = [];
+        }
+        if (!hasStr(r, id)) {
+            r.add(id);
+        }
+        w["removed"] = r;
+    }
+
+    static function hasStr(list, v) {
+        if (v == null) {
+            return false;
+        }
+        for (var i = 0; i < list.size(); i++) {
+            if (list[i] != null && list[i].equals(v)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static function byId(list, id) {
+        if (id == null) {
+            return null;
+        }
+        for (var i = 0; i < list.size(); i++) {
+            if (list[i] instanceof Dictionary && list[i]["id"] != null && list[i]["id"].equals(id)) {
+                return list[i];
+            }
+        }
+        return null;
+    }
+
+    private static function listOf(d, key) {
+        return d != null && d[key] instanceof Array ? d[key] : [];
+    }
+
+    // Local order first, then whatever only the other copy has.
+    private static function joinById(ls, rs, removed, remoteNewer, isSet) {
+        var out = [];
+        for (var i = 0; i < ls.size(); i++) {
+            var l = ls[i];
+            if (hasStr(removed, l["id"])) {
+                continue;
+            }
+            var r = byId(rs, l["id"]);
+            if (r == null) {
+                out.add(l);
+            } else if (isSet) {
+                if (r["done"] == true && l["done"] != true) {
+                    out.add(r);
+                } else if (l["done"] == true && r["done"] != true) {
+                    out.add(l);
+                } else {
+                    out.add(remoteNewer ? r : l);
+                }
+            } else {
+                var e = remoteNewer ? r : l;
+                e["sets"] = joinById(listOf(l, "sets"), listOf(r, "sets"), removed, remoteNewer, true);
+                out.add(e);
+            }
+        }
+        for (var j = 0; j < rs.size(); j++) {
+            var x = rs[j];
+            if (x instanceof Dictionary && byId(ls, x["id"]) == null && !hasStr(removed, x["id"])) {
+                out.add(x);
+            }
+        }
+        return out;
+    }
+
+    static function merge(local, remote) {
+        var remoteNewer = ms(remote["updatedAt"]) > ms(local["updatedAt"]);
+        var removed = [];
+        var lists = [listOf(local, "removed"), listOf(remote, "removed")];
+        for (var k = 0; k < 2; k++) {
+            for (var i = 0; i < lists[k].size(); i++) {
+                if (!hasStr(removed, lists[k][i])) {
+                    removed.add(lists[k][i]);
+                }
+            }
+        }
+        var exs = joinById(listOf(local, "exercises"), listOf(remote, "exercises"), removed, remoteNewer, false);
+        var out = remoteNewer ? remote : local;
+        var other = remoteNewer ? local : remote;
+        out["exercises"] = exs;
+        out["removed"] = removed;
+        var keys = ["updatedAt", "lastSetAt", "aliveAt"];
+        for (var k = 0; k < keys.size(); k++) {
+            if (ms(other[keys[k]]) > ms(out[keys[k]])) {
+                out[keys[k]] = other[keys[k]];
+            }
+        }
+        return out;
     }
 
     // ---- Saving and syncing ------------------------------------------------------------
@@ -1045,6 +1163,28 @@ class Session {
         }
         _pushing = true;
         _again = false;
+        // Read the phone's copy first and merge it in, so edits made on the
+        // phone since the last check are never overwritten.
+        _api.getDoc(Api.userPath("state/active"), method(:onPushRead));
+    }
+
+    function onPushRead(code, data) {
+        if (w == null) {
+            _pushing = false;
+            return;
+        }
+        if (code < 0) {
+            onPushed(code, null);  // no link to the phone: try again later
+            return;
+        }
+        if (code == 200 && data instanceof Dictionary) {
+            var remote = Fs.decFields(data["fields"]);
+            if (sameWorkout(w, remote)) {
+                w = merge(w, remote);
+                clampPtr();
+                persist();
+            }
+        }
         _api.commit([{"update" => {"name" => Api.docName(Api.userPath("state/active")), "fields" => Fs.encFields(w)}}], method(:onPushed));
     }
 
@@ -1079,6 +1219,15 @@ class Session {
             if (w == null) {
                 result = :found;
                 Application.Storage.setValue("remoteActive", remote);
+            } else if (!_pushing && sameWorkout(w, remote) && ms(remote["updatedAt"]) != ms(w["updatedAt"])) {
+                // Same workout changed on the phone: merge, never overwrite.
+                w = merge(w, remote);
+                clampPtr();
+                persist();
+                if (_dirty) {
+                    push();  // our own unsent changes, now with the phone's added
+                }
+                result = :updated;
             } else if (!_dirty && !_pushing && remote["updatedAt"] != null &&
                        (w["updatedAt"] == null || remote["updatedAt"].toLong() > w["updatedAt"].toLong())) {
                 w = remote;

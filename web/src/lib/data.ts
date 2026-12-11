@@ -15,6 +15,7 @@ import {
   writeBatch,
   arrayRemove,
   arrayUnion,
+  runTransaction,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { BUILT_IN } from './exercises';
@@ -27,6 +28,7 @@ import type { Best } from './stats';
 import { applySides, pairCount, plain } from './sides';
 import { DEFAULT_GYM, gymOf, historyAt, isGym, recKey, routineGyms, startGym, type Gym, type IsShared } from './gyms';
 import { suggestNext } from './suggest';
+import { mergeActive, withRemoved } from './merge';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
 
@@ -110,6 +112,22 @@ export async function loadActive(uid: string): Promise<Workout | null> {
 
 export const saveActive = (uid: string, w: Workout | null) =>
   w ? setDoc(activeDoc(uid), clean(w)) : deleteDoc(activeDoc(uid));
+
+/**
+ * Writes the live workout without losing what the watch changed meanwhile: reads
+ * the stored copy and merges it in (same workout only). Offline, it just writes.
+ */
+async function saveActiveMerged(uid: string, w: Workout) {
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(activeDoc(uid));
+      const cur = snap.exists() ? (snap.data() as Workout) : null;
+      tx.set(activeDoc(uid), clean(cur && cur.startedAt === w.startedAt ? mergeActive(w, cur) : w));
+    });
+  } catch {
+    await saveActive(uid, w);
+  }
+}
 
 /** Saves a finished workout. Writes go to the local cache at once and sync later, so this never waits on the network. */
 export function finishWorkout(uid: string, w: Workout, id?: string) {
@@ -269,13 +287,14 @@ export function useActive(uid: string) {
     [uid],
   );
   const update = (next: Workout | null) => {
-    if (next) next = { ...next, updatedAt: Date.now() };
+    if (next) next = withRemoved(w, { ...next, updatedAt: Date.now() });
     setW(next);
     pending.current = true;
     clearTimeout(timer.current);
     timer.current = window.setTimeout(async () => {
       try {
-        await saveActive(uid, next);
+        if (next) await saveActiveMerged(uid, next);
+        else await saveActive(uid, null);
       } finally {
         pending.current = false;
       }

@@ -71,6 +71,8 @@ export interface Workout {
   avgHr?: number;
   maxHr?: number;
   kcal?: number;
+  /** Exercise and set ids removed during the workout, so merging the phone's and watch's copies doesn't bring them back. */
+  removed?: string[];
   exercises: WExercise[];
 }
 
