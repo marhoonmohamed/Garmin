@@ -12,7 +12,7 @@ import { ReorderSheet } from './Reorder';
 import { ask } from './ask';
 
 /** Full-screen editor for a new or existing routine. */
-export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose: () => void }) {
+export function RoutineEditor({ routine, onClose, title, onSave }: { routine: Routine; onClose: () => void; title?: string; onSave?: (r: Routine) => Promise<void> }) {
   const { uid, exercises, muscleOf, isShared, sides } = useData();
   const [r, setR] = useState<Routine>(routine);
   // "Shared between both gyms" ticks changed here; saved with the routine.
@@ -49,12 +49,18 @@ export function RoutineEditor({ routine, onClose }: { routine: Routine; onClose:
         <button className="secondary small-btn" onClick={() => (changed ? ask({ title: 'Discard changes?', message: 'Your changes to this routine will be lost.', ok: 'Discard Changes', danger: true }) : Promise.resolve(true)).then((y) => y && onClose())}>
           Cancel
         </button>
-        <b>{routine.id ? 'Edit Routine' : 'Create Routine'}</b>
+        <b>{title ?? (routine.id ? 'Edit Routine' : 'Create Routine')}</b>
         <button
           className="small-btn"
           disabled={saving || !r.name.trim() || r.exercises.length === 0}
           onClick={async () => {
             setSaving(true);
+            if (onSave) {
+              await onSave(r);
+              for (const [id, on] of Object.entries(share)) if (on !== isShared(id)) await setSharedFor(uid, id, on);
+              onClose();
+              return;
+            }
             await saveRoutine(uid, { ...r, gym: routineGymValue(r), name: r.name.trim() });
             for (const [id, on] of Object.entries(share)) if (on !== isShared(id)) await setSharedFor(uid, id, on);
             onClose();

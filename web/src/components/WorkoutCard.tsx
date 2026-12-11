@@ -2,7 +2,7 @@ import { deleteWorkout, routineFromWorkout, volume } from '../lib/data';
 import { num, relativeDay, shortDuration } from '../lib/stats';
 import type { Workout } from '../lib/types';
 import { useData } from './dataContext';
-import { IconCopy, IconTrash, Trophy } from './icons';
+import { IconCopy, IconEdit, IconTrash, Trophy } from './icons';
 import { useNav } from './nav';
 import { Avatar, ExThumb, MoreMenu } from './ui';
 import { ask } from './ask';
@@ -71,6 +71,7 @@ export function StatLine({ items }: { items: [string, React.ReactNode][] }) {
 
 export function workoutMenu(w: Workout, uid: string, nav: ReturnType<typeof useNav>) {
   return [
+    { label: 'Edit Workout', icon: <IconEdit />, onClick: () => nav.editWorkout(w) },
     { label: 'Save as Routine', icon: <IconCopy />, onClick: () => nav.editRoutine(routineFromWorkout(w)) },
     {
       label: 'Delete Workout',

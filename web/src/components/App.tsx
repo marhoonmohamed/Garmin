@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
-import { useActive } from '../lib/data';
+import { editableWorkout, saveEditedWorkout, useActive } from '../lib/data';
 import type { Routine, Workout } from '../lib/types';
 import { ActiveWorkout } from './ActiveWorkout';
 import { Calendar } from './Calendar';
@@ -66,6 +66,7 @@ export function Shell() {
   // One stack of pushed screens per tab, like a phone app.
   const [stacks, setStacks] = useState<Record<Tab, Screen[]>>({ home: [], workout: [], profile: [] });
   const [editing, setEditing] = useState<Routine | null>(null);
+  const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
   const stack = stacks[tab];
   const top = stack.at(-1);
 
@@ -83,6 +84,7 @@ export function Shell() {
     push: (s) => setStacks({ ...stacks, [tab]: [...stack, s] }),
     pop: () => setStacks({ ...stacks, [tab]: stack.slice(0, -1) }),
     editRoutine: setEditing,
+    editWorkout: setEditingWorkout,
     startWorkout: async (w: Workout) => {
       if (
         active.w &&
@@ -127,6 +129,14 @@ export function Shell() {
         ))}
       </nav>
       {editing && <RoutineEditor routine={editing} onClose={() => setEditing(null)} />}
+      {editingWorkout && (
+        <RoutineEditor
+          routine={editableWorkout(editingWorkout)}
+          title="Edit Workout"
+          onSave={(r) => saveEditedWorkout(uid, editingWorkout, r)}
+          onClose={() => setEditingWorkout(null)}
+        />
+      )}
     </NavContext.Provider>
   );
 }

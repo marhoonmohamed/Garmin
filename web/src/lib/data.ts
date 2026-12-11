@@ -194,6 +194,45 @@ export function saveRoutine(uid: string, r: Routine) {
 export const deleteRoutine = (uid: string, id: string) => deleteDoc(doc(db, 'users', uid, 'routines', id));
 
 /** Turns a finished workout into a routine (same exercises and sets, no ticks). */
+/** A finished workout in the routine editor's shape (every set kept, in order). */
+export const editableWorkout = (w: Workout): Routine => ({
+  id: w.id,
+  name: w.name,
+  gym: gymOf(w),
+  notes: w.notes ?? '',
+  updatedAt: Date.now(),
+  exercises: w.exercises.map((e) => ({
+    id: e.id,
+    exerciseId: e.exerciseId,
+    name: e.name,
+    note: e.note,
+    restSeconds: e.restSeconds,
+    sets: e.sets.map((s) => ({ kind: s.kind, kg: s.kg, reps: s.reps })),
+  })),
+});
+
+/** Saves edits to a finished workout (all sets count as done). Keeps set ids, sides and RPE where the set is still there. */
+export function saveEditedWorkout(uid: string, w: Workout, r: Routine) {
+  const exercises = r.exercises
+    .map((e) => {
+      const old = w.exercises.find((x) => x.id === e.id && x.exerciseId === e.exerciseId);
+      return {
+        ...(old ?? {}),
+        id: e.id,
+        exerciseId: e.exerciseId,
+        name: e.name,
+        note: e.note ?? '',
+        restSeconds: e.restSeconds,
+        sets: e.sets.map((s, i) => {
+          const o = old?.sets[i];
+          return { ...(o ?? {}), id: o?.id ?? uid4(), kind: s.kind, kg: s.kg, reps: s.reps, rpe: o?.rpe ?? null, done: true };
+        }),
+      };
+    })
+    .filter((e) => e.sets.length > 0);
+  return setDoc(doc(db, 'users', uid, 'workouts', w.id!), clean({ ...w, name: r.name.trim() || w.name, exercises }));
+}
+
 export const routineFromWorkout = (w: Workout): Routine => ({
   name: w.name,
   gym: gymOf(w),
