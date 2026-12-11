@@ -472,7 +472,7 @@ export async function seedRoutines(uid: string, existing: Routine[]) {
  * Saves a Hevy import: adds missing exercises as your own, then writes each
  * workout as workouts/hevy-<start time>, so importing twice doesn't duplicate.
  */
-export async function importHevy(uid: string, plan: import('./hevyImport').HevyPlan, onProgress: (done: number) => void) {
+export async function importHevy(uid: string, plan: import('./hevyImport').HevyPlan, onProgress: (done: number) => void, history: Workout[] = []) {
   const ids = new Map<string, string>();
   for (const m of plan.missing) {
     const ref = await addCustomExercise(uid, { name: m.name, muscle: 'Full body', equipment: m.equipment });
@@ -483,7 +483,11 @@ export async function importHevy(uid: string, plan: import('./hevyImport').HevyP
     const batch = writeBatch(db);
     for (const w of plan.workouts.slice(i, i + 400)) {
       const fixed = { ...w, exercises: w.exercises.map((e) => ({ ...e, exerciseId: ids.get(e.exerciseId) ?? e.exerciseId })) };
-      batch.set(doc(db, 'users', uid, 'workouts', `hevy-${w.startedAt}`), clean(fixed));
+      // The same session already logged in Lift (started within 30 min): fill in its
+      // sets from Hevy and keep its heart rate, calories, gym and times. No duplicate.
+      const same = history.find((h) => h.id && !h.id.startsWith('hevy-') && Math.abs(h.startedAt - w.startedAt) < 30 * 60e3);
+      if (same) batch.set(doc(db, 'users', uid, 'workouts', same.id!), clean({ ...same, exercises: fixed.exercises }));
+      else batch.set(doc(db, 'users', uid, 'workouts', `hevy-${w.startedAt}`), clean(fixed));
     }
     await batch.commit();
     done = Math.min(plan.workouts.length, i + 400);

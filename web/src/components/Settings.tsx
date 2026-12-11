@@ -81,7 +81,7 @@ function PairWatch({ user }: { user: User }) {
 }
 
 function HevyImport() {
-  const { uid, exercises } = useData();
+  const { uid, exercises, history } = useData();
   const [plan, setPlan] = useState<HevyPlan | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -110,7 +110,7 @@ function HevyImport() {
           }
         }}
       />
-      <p className="muted">Or paste a workout shared from Hevy (Share › Copy text). You can paste several at once.</p>
+      <p className="muted">Or paste a workout shared from Hevy (Share › Copy text). You can paste several at once. If Lift already has that session (started within 30 min), its sets are replaced with Hevy's and its heart rate is kept.</p>
       <textarea
         className="paste-box"
         rows={6}
@@ -144,7 +144,7 @@ function HevyImport() {
               setBusy(true);
               setStatus('Importing...');
               try {
-                const n = await importHevy(uid, plan, (d) => setStatus(`Importing... ${d} of ${plan.workouts.length}`));
+                const n = await importHevy(uid, plan, (d) => setStatus(`Importing... ${d} of ${plan.workouts.length}`), history ?? []);
                 setStatus(`Done: ${n} workout${n === 1 ? '' : 's'} added to your history.`);
                 setPlan(null);
                 setPasted('');
