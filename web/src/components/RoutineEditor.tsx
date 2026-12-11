@@ -12,7 +12,21 @@ import { ReorderSheet } from './Reorder';
 import { ask } from './ask';
 
 /** Full-screen editor for a new or existing routine. */
-export function RoutineEditor({ routine, onClose, title, onSave }: { routine: Routine; onClose: () => void; title?: string; onSave?: (r: Routine) => Promise<void> }) {
+export function RoutineEditor({
+  routine,
+  onClose,
+  title,
+  onSave,
+  when: startWhen,
+}: {
+  routine: Routine;
+  onClose: () => void;
+  title?: string;
+  onSave?: (r: Routine, when?: number) => Promise<unknown>;
+  /** Logging a past workout: its start time (ms), editable here. */
+  when?: number;
+}) {
+  const [when, setWhen] = useState(startWhen);
   const { uid, exercises, muscleOf, isShared, sides } = useData();
   const [r, setR] = useState<Routine>(routine);
   // "Shared between both gyms" ticks changed here; saved with the routine.
@@ -56,7 +70,7 @@ export function RoutineEditor({ routine, onClose, title, onSave }: { routine: Ro
           onClick={async () => {
             setSaving(true);
             if (onSave) {
-              await onSave(r);
+              await onSave(r, when);
               for (const [id, on] of Object.entries(share)) if (on !== isShared(id)) await setSharedFor(uid, id, on);
               onClose();
               return;
@@ -71,6 +85,17 @@ export function RoutineEditor({ routine, onClose, title, onSave }: { routine: Ro
       </div>
       <div className="sheet-body">
         <input className="logger-title big" placeholder="Routine title" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} />
+        {when != null && (
+          <label className="when-row">
+            <span className="muted small">Done on</span>
+            <input
+              type="datetime-local"
+              value={localInput(when)}
+              max={localInput(Date.now())}
+              onChange={(e) => e.target.value && setWhen(new Date(e.target.value).getTime())}
+            />
+          </label>
+        )}
         <span className="gym-label">
           <GymTag gym={r.gym === 'both' ? 'both' : gymOf(r)} label={r.gym === 'both' ? 'In both gyms' : `${routineGymLabel(r)} routine`} />
         </span>
@@ -169,7 +194,7 @@ export function RoutineEditor({ routine, onClose, title, onSave }: { routine: Ro
         <button className="wide" onClick={() => setPicking('add')}>
           <IconPlus size={18} /> Add Exercise
         </button>
-        <p className="muted small pad">Leave kg or reps as “-” to use what you did last time.</p>
+        {when == null ? <p className="muted small pad">Leave kg or reps as “-” to use what you did last time.</p> : <p className="muted small pad">Sets left as “-” for both kg and reps are not saved.</p>}
       </div>
       {reordering && (
         <ReorderSheet
@@ -197,4 +222,10 @@ export function RoutineEditor({ routine, onClose, title, onSave }: { routine: Ro
       )}
     </div>
   );
+}
+
+/** ms -> "2026-12-11T17:30" in local time, for <input type="datetime-local">. */
+function localInput(ms: number) {
+  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60e3);
+  return d.toISOString().slice(0, 16);
 }

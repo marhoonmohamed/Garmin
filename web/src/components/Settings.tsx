@@ -7,7 +7,8 @@ import { ScreenHeader } from './ui';
 import { useData } from './dataContext';
 import { importHevy, useMeasurements } from '../lib/data';
 import { backupJson, saveFile, workoutsCsv } from '../lib/export';
-import { parseCsv, planHevyImport, planHevyText, type HevyPlan } from '../lib/hevyImport';
+import { parseCsv, planHevyImport, type HevyPlan } from '../lib/hevyImport';
+import { PasteImport } from './PasteImport';
 
 export function Settings({ user }: { user: User }) {
   return (
@@ -85,7 +86,6 @@ function HevyImport() {
   const [plan, setPlan] = useState<HevyPlan | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const [pasted, setPasted] = useState('');
   return (
     <section className="card">
       <h2>Import from Hevy</h2>
@@ -110,26 +110,8 @@ function HevyImport() {
           }
         }}
       />
-      <p className="muted">Or paste a workout shared from Hevy (Share › Copy text). You can paste several at once. If Lift already has that session (started within 30 min), its sets are replaced with Hevy's and its heart rate is kept.</p>
-      <textarea
-        className="paste-box"
-        rows={6}
-        placeholder={'2. Pull\nSaturday, Dec 5, 2026 at 9:18 PM\n\nLat Pulldown (Machine)\nSet 1: 60 kg x 9'}
-        value={pasted}
-        onChange={(e) => setPasted(e.target.value)}
-      />
-      <button
-        className="secondary"
-        disabled={!pasted.trim()}
-        onClick={() => {
-          setStatus('');
-          const p = planHevyText(pasted, exercises);
-          setPlan(p);
-          if (!p.workouts.length) setStatus("Couldn't read a workout from that text. It needs the title, the date line, then exercises with \"Set 1: 60 kg x 9\" lines.");
-        }}
-      >
-        Read pasted workout
-      </button>
+      <h3>Paste a workout</h3>
+      <PasteImport />
       {plan && plan.workouts.length > 0 && (
         <>
           <p>
@@ -147,7 +129,6 @@ function HevyImport() {
                 const n = await importHevy(uid, plan, (d) => setStatus(`Importing... ${d} of ${plan.workouts.length}`), history ?? []);
                 setStatus(`Done: ${n} workout${n === 1 ? '' : 's'} added to your history.`);
                 setPlan(null);
-                setPasted('');
               } catch (err) {
                 setStatus((err as Error).message);
               } finally {

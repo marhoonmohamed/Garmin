@@ -556,3 +556,6 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .minus span { width: 12px; height: 2.5px; border-radius: 2px; background: #fff; }
 .grip { flex: none; color: var(--muted); padding: 10px 4px 10px 10px; touch-action: none; cursor: grab; }
 .reorder-foot { padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+
+.when-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.when-row input { background: var(--card); color: var(--text); border: none; border-radius: 8px; padding: 8px 10px; font: inherit; }

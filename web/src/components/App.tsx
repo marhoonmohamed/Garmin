@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
-import { editableWorkout, saveEditedWorkout, useActive } from '../lib/data';
+import { editableWorkout, savePastWorkout, saveEditedWorkout, uid4, useActive } from '../lib/data';
+import { gymOf } from '../lib/gyms';
 import type { Routine, Workout } from '../lib/types';
 import { ActiveWorkout } from './ActiveWorkout';
 import { Calendar } from './Calendar';
@@ -67,6 +68,7 @@ export function Shell() {
   const [stacks, setStacks] = useState<Record<Tab, Screen[]>>({ home: [], workout: [], profile: [] });
   const [editing, setEditing] = useState<Routine | null>(null);
   const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+  const [past, setPast] = useState<Routine | null>(null);
   const stack = stacks[tab];
   const top = stack.at(-1);
 
@@ -85,6 +87,7 @@ export function Shell() {
     pop: () => setStacks({ ...stacks, [tab]: stack.slice(0, -1) }),
     editRoutine: setEditing,
     editWorkout: setEditingWorkout,
+    logPast: setPast,
     startWorkout: async (w: Workout) => {
       if (
         active.w &&
@@ -129,6 +132,15 @@ export function Shell() {
         ))}
       </nav>
       {editing && <RoutineEditor routine={editing} onClose={() => setEditing(null)} />}
+      {past && (
+        <RoutineEditor
+          routine={{ ...past, id: undefined, exercises: past.exercises.map((e) => ({ ...e, id: uid4() })) }}
+          title="Log Past Workout"
+          when={Date.now() - 60 * 60e3}
+          onSave={(r, when) => savePastWorkout(uid, r, when ?? Date.now(), past.gym === 'both' || !past.gym ? gymOf(past) : past.gym, past.id)}
+          onClose={() => setPast(null)}
+        />
+      )}
       {editingWorkout && (
         <RoutineEditor
           routine={editableWorkout(editingWorkout)}

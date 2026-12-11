@@ -4,9 +4,11 @@ import { num } from '../lib/stats';
 import type { Workout } from '../lib/types';
 import { BarChart } from './Charts';
 import { useData } from './dataContext';
-import { IconCalendar, IconChart, IconGear, IconLift, IconRuler } from './icons';
+import { IconCalendar, IconChart, IconCopy, IconGear, IconLift, IconPlus, IconRuler } from './icons';
+import { Sheet } from './ask';
+import { PasteImport } from './PasteImport';
 import { useNav } from './nav';
-import { Avatar, Pills } from './ui';
+import { ActionSheet, Avatar, Pills } from './ui';
 import { WorkoutCard } from './WorkoutCard';
 
 type M = 'duration' | 'volume' | 'reps';
@@ -15,10 +17,11 @@ const reps = (w: Workout) => w.exercises.reduce((a, e) => a + e.sets.reduce((b, 
 const hours = (w: Workout) => ((w.endedAt ?? w.startedAt) - w.startedAt) / 36e5;
 
 export function Profile() {
-  const { name, history } = useData();
+  const { name, history, routines } = useData();
   const nav = useNav();
   const [m, setM] = useState<M>('duration');
   const [shown, setShown] = useState(10);
+  const [adding, setAdding] = useState<'menu' | 'paste' | 'routine' | null>(null);
   const all = history ?? [];
   const now = weekStart(Date.now());
   const val = (ws: Workout[]) =>
@@ -45,9 +48,37 @@ export function Profile() {
             </span>
           </div>
         </div>
-        <button className="round-btn" aria-label="Settings" onClick={() => nav.push({ kind: 'settings' })}>
-          <IconGear />
-        </button>
+        <span className="row">
+          <button className="round-btn" aria-label="Add workout" onClick={() => setAdding('menu')}>
+            <IconPlus />
+          </button>
+          <button className="round-btn" aria-label="Settings" onClick={() => nav.push({ kind: 'settings' })}>
+            <IconGear />
+          </button>
+        </span>
+        {adding === 'menu' && (
+          <ActionSheet
+            title="Add a workout"
+            onClose={() => setAdding(null)}
+            items={[
+              { label: 'Paste from Hevy', icon: <IconCopy />, onClick: () => setAdding('paste') },
+              { label: 'Fill in from a routine', icon: <IconLift />, onClick: () => setAdding('routine') },
+            ]}
+          />
+        )}
+        {adding === 'routine' && (
+          <ActionSheet
+            title="Which routine did you do?"
+            onClose={() => setAdding(null)}
+            items={(routines ?? []).map((r) => ({ label: r.name, icon: <IconLift />, onClick: () => nav.logPast(r) }))}
+          />
+        )}
+        {adding === 'paste' && (
+          <Sheet onClose={() => setAdding(null)}>
+            <div className="action-title">Paste from Hevy</div>
+            <PasteImport />
+          </Sheet>
+        )}
       </header>
 
       <div className="ex-head">

@@ -20,6 +20,8 @@ export interface Nav {
   /** Opens a routine editor sheet (new routine when `routine` has no id). */
   editRoutine: (r: Routine) => void;
   editWorkout: (w: Workout) => void;
+  /** Fill in a workout done earlier, starting from this routine. */
+  logPast: (r: Routine) => void;
   /** Starts a workout, asking first if one is already running. */
   startWorkout: (w: import('../lib/types').Workout) => void;
 }

@@ -233,6 +233,24 @@ export function saveEditedWorkout(uid: string, w: Workout, r: Routine) {
   return setDoc(doc(db, 'users', uid, 'workouts', w.id!), clean({ ...w, name: r.name.trim() || w.name, exercises }));
 }
 
+/** Adds a workout done earlier (filled in by hand from a routine). Sets with no kg and no reps are left out. */
+export function savePastWorkout(uid: string, r: Routine, when: number, gym: string, routineId?: string) {
+  const exercises = r.exercises
+    .map((e) => ({
+      id: e.id,
+      exerciseId: e.exerciseId,
+      name: e.name,
+      note: e.note ?? '',
+      restSeconds: e.restSeconds,
+      sets: e.sets
+        .filter((s) => s.kg != null || s.reps != null)
+        .map((s) => ({ id: uid4(), kind: s.kind, kg: s.kg, reps: s.reps, rpe: null, done: true })),
+    }))
+    .filter((e) => e.sets.length > 0);
+  const w: Workout = { name: r.name.trim() || 'Workout', startedAt: when, endedAt: when + 60 * 60e3, notes: '', source: 'web', gym, routineId, exercises };
+  return addDoc(userCol(uid, 'workouts'), clean(w));
+}
+
 export const routineFromWorkout = (w: Workout): Routine => ({
   name: w.name,
   gym: gymOf(w),
