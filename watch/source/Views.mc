@@ -1944,6 +1944,10 @@ class CardMenuDelegate extends WatchUi.InputDelegate {
     }
 
     function onTap(evt) {
+        if (_dragged) {
+            _dragged = false;
+            return true;
+        }
         var fy = evt.getCoordinates()[1].toFloat() / scrH();
         var i = _m.hit(fy);
         if (i != null) {
@@ -1955,8 +1959,45 @@ class CardMenuDelegate extends WatchUi.InputDelegate {
         return true;
     }
 
+    private var _dragY = null;
+    private var _dragFrom = 0.0;
+    private var _dragged = false;
+
+    // Finger drag scrolls; the row in the middle becomes the chosen one.
+    function onDrag(evt) {
+        var t = evt.getType();
+        var fy = evt.getCoordinates()[1].toFloat() / scrH();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            _dragY = fy;
+            _dragFrom = _m.scroll;
+            _dragged = false;
+        } else if (_dragY != null) {
+            var sc = _dragFrom - (fy - _dragY);
+            var m = _m.maxScroll();
+            _m.scroll = sc < 0 ? 0.0 : (sc > m ? m : sc);
+            if ((fy - _dragY).abs() > 0.03) {
+                _dragged = true;
+            }
+            if (_m.topId == null) {
+                var i = _m.hit(0.5);
+                if (i != null) {
+                    _m.focus = i;
+                }
+            }
+            if (t == WatchUi.DRAG_TYPE_STOP) {
+                _dragY = null;
+            }
+            WatchUi.requestUpdate();
+        }
+        return true;
+    }
+
     function onSwipe(evt) {
         var d = evt.getDirection();
+        if (_dragged && (d == WatchUi.SWIPE_UP || d == WatchUi.SWIPE_DOWN)) {
+            _dragged = false;
+            return true;
+        }
         if (d == WatchUi.SWIPE_UP) {
             _m.move(1);
         } else if (d == WatchUi.SWIPE_DOWN) {
@@ -2131,6 +2172,10 @@ class ExListDelegate extends WatchUi.InputDelegate {
     }
 
     function onTap(evt) {
+        if (_dragged) {
+            _dragged = false;  // the finger moved: that was a scroll, not a tap
+            return true;
+        }
         var xy = evt.getCoordinates();
         var fy = xy[1].toFloat() / System.getDeviceSettings().screenHeight;
         var r = _v.hit(fy);
@@ -2148,9 +2193,44 @@ class ExListDelegate extends WatchUi.InputDelegate {
         return true;
     }
 
+    // Finger drag: the list follows the finger (easier than quick swipes).
+    private var _dragY = null;
+    private var _dragFrom = 0.0;
+    private var _dragged = false;
+
+    function onDrag(evt) {
+        var t = evt.getType();
+        var fy = evt.getCoordinates()[1].toFloat() / scrH();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            _dragY = fy;
+            _dragFrom = _v.scroll;
+            _dragged = false;
+        } else if (_dragY != null) {
+            var sc = _dragFrom - (fy - _dragY);
+            var m = _v.maxScroll();
+            _v.scroll = sc < 0 ? 0.0 : (sc > m ? m : sc);
+            if ((fy - _dragY).abs() > 0.03) {
+                _dragged = true;
+            }
+            if (t == WatchUi.DRAG_TYPE_STOP) {
+                _dragY = null;
+            }
+            WatchUi.requestUpdate();
+        }
+        return true;
+    }
+
     function onSwipe(evt) {
         var d = evt.getDirection();
         var m = _v.maxScroll();
+        if (_dragged) {
+            // Already scrolled by the drag; only a swipe up at the very end opens Actions.
+            _dragged = false;
+            if (d == WatchUi.SWIPE_UP && _v.scroll >= m - 0.001 && _dragFrom >= m - 0.001) {
+                openActions();
+            }
+            return true;
+        }
         if (d == WatchUi.SWIPE_UP) {
             if (_v.scroll >= m - 0.001) {
                 openActions();                        // past the end: the actions panel
