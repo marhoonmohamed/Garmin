@@ -530,7 +530,7 @@ class GymTitle {
     }
 
     function drawAt(dc, y0, w, h) {
-        drawGymPillIn(dc, w / 2, y0 + h * 0.62, _gym, vf(scrH() * 0.04, true), w * 0.6, h * 0.5);
+        drawGymPillIn(dc, w / 2, y0 + h * 0.62, _gym, vf(scrH() * 0.058, true), w * 0.6, h * 0.55);
     }
 }
 
@@ -1721,11 +1721,11 @@ class ExItem extends CardItem {
         var tx = x0 + rad * 0.8;
         var maxW = x0 + cw - tx - rad * 0.6;
         if (_sub == null) {
-            drawFit(dc, tx, cy, _name, maxW, [vf(scrH() * 0.056, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+            drawFit(dc, tx, cy, _name, maxW, [vf(scrH() * 0.072, true), vf(scrH() * 0.06, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
             return;
         }
-        drawFit(dc, tx, cy - h * 0.14, _name, maxW, [vf(scrH() * 0.056, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        drawFit(dc, tx, cy + h * 0.17, _sub, maxW, [vf(scrH() * 0.042, false)], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy - h * 0.15, _name, maxW, [vf(scrH() * 0.072, true), vf(scrH() * 0.06, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy + h * 0.19, _sub, maxW, [vf(scrH() * 0.05, false), vf(scrH() * 0.042, false)], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 
@@ -2071,9 +2071,9 @@ function drawExRow(dc, x0, y0, cw, ch, name, sets, current, focused) {
     var dotsW = nd == 0 ? 0 : (nd - 1) * dotGap + dotR * 2;
     var xr = x0 + cw - rad * 0.7 - dotR;
     var maxW = xr + dotR - dotsW - sh * 0.03 - tx;
-    drawFit(dc, tx, ny, parts[0], maxW, [vf(sh * 0.056, true), vf(sh * 0.048, true)], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+    drawFit(dc, tx, ny, parts[0], maxW, [vf(sh * 0.066, true), vf(sh * 0.056, true), vf(sh * 0.048, true)], fin ? C.GREEN : Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
     if (two) {
-        drawFit(dc, tx, cy + ch * 0.22, parts[1], xr + dotR - tx, [vf(sh * 0.038, false)], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy + ch * 0.22, parts[1], xr + dotR - tx, [vf(sh * 0.046, false), vf(sh * 0.038, false)], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
     }
     for (var j = 0; j < nd; j++) {
         dc.setColor(sets[j]["done"] == true ? (fin ? C.GREEN : LIME) : 0x3A3A3C, Graphics.COLOR_TRANSPARENT);
