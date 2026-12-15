@@ -1630,7 +1630,7 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             } else {
                 getApp().stopRest();
             }
-            getApp().selected = :kg;
+            getApp().selected = :reps;
             vibrate(rec ? 600 : 80, rec ? 2 : 1);
             WatchUi.requestUpdate();
             if (rec) {
@@ -1639,7 +1639,7 @@ class WorkoutDelegate extends WatchUi.InputDelegate {
             return true;
         }
         if (!wasDone) {
-            getApp().selected = :kg;
+            getApp().selected = :reps;
             getApp().restNewEx = s.ei != exBefore;
             getApp().startRest(restFor, prs);
             vibrate(rec ? 600 : 80, rec ? 2 : 1);
@@ -2187,6 +2187,7 @@ class ExListDelegate extends WatchUi.InputDelegate {
                 WatchUi.popView(WatchUi.SLIDE_DOWN);  // chosen one again: open it
             } else {
                 s.goToExercise(r);                    // first tap: choose it
+                getApp().selected = :reps;            // a new exercise opens on reps
                 WatchUi.requestUpdate();
             }
         }
