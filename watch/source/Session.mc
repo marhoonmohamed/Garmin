@@ -1722,7 +1722,8 @@ class Session {
         }
         _outboxBusy = true;
         // Already saved from the phone? Then join the two copies.
-        _api.getDoc(Api.userPath("workouts/" + o[0]["id"]), method(:onOutboxRead));
+        var first = o[0] as Dictionary;
+        _api.getDoc(Api.userPath("workouts/" + first["id"]), method(:onOutboxRead));
     }
 
     function onOutboxRead(code, data) {
