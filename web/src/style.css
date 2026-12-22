@@ -559,3 +559,16 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 
 .when-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
 .when-row input { background: var(--card); color: var(--text); border: none; border-radius: 8px; padding: 8px 10px; font: inherit; }
+
+/* Swipe a set left to delete it */
+.swipe { margin: 0 -14px; overflow-x: clip; touch-action: pan-y; }
+.swipe-track { position: relative; }
+.swipe-track.settle { transition: transform 0.2s ease-out; }
+.swipe .log-grid { margin: 0; }
+.swipe .plan-grid { padding: 0 14px; }
+.swipe-delete {
+  position: absolute; left: 100%; top: 0; bottom: 0; width: 88px; padding: 0;
+  justify-content: center; border-radius: 0; background: #d9483b; color: #fff; font-size: 16px; font-weight: 500;
+}
+/* Carries the red on if the row is pulled a little too far. */
+.swipe-delete::after { content: ''; position: absolute; left: 100%; top: 0; bottom: 0; width: 40px; background: inherit; }

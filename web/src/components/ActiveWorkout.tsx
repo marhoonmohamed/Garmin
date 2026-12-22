@@ -15,6 +15,7 @@ import { RestTimer, type Rest } from './RestTimer';
 import { DEFAULT_REST, GymTag, SideTag, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
 import { ExThumb, MoreMenu } from './ui';
 import { ReorderSheet } from './Reorder';
+import { SwipeRow } from './SwipeRow';
 import { ask } from './ask';
 
 const RPE_KEY = 'liftlog.rpe';
@@ -247,84 +248,88 @@ export function ActiveWorkout({
               </span>
             </div>
             {ex.sets.map((s, j) => {
-              if (s.kind !== 'warmup' && s.side !== 'R') n += 1;
+              // A Right shares its Left's number (unless that Left was deleted).
+              if (s.kind !== 'warmup' && !(s.side === 'R' && ex.sets[j - 1]?.side === 'L')) n += 1;
               const p = prev[j];
               const label = `${KIND_LABEL[s.kind] || n}${sideLabel(s)}`;
+              const remove = () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) }));
               return (
-                <div key={s.id} className={`log-grid ${rpeOn ? 'rpe' : ''} ${s.done ? 'done' : ''}`}>
-                  <button
-                    className={`kind ${s.kind}`}
-                    onClick={() =>
-                      setSetMenu({
-                        title: `Set ${label}`,
-                        kind: s.kind,
-                        pick: (k) => setSet(ex.id, s.id, { kind: k }),
-                        remove: () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) })),
-                      })
-                    }
-                  >
-                    {s.done && s.prs?.length ? (
-                      '🏆'
-                    ) : (
-                      <>
-                        {KIND_LABEL[s.kind] || n}
-                        <SideTag side={s.side} />
-                      </>
+                <SwipeRow key={s.id} onDelete={remove}>
+                  <div className={`log-grid ${rpeOn ? 'rpe' : ''} ${s.done ? 'done' : ''}`}>
+                    <button
+                      className={`kind ${s.kind}`}
+                      onClick={() =>
+                        setSetMenu({
+                          title: `Set ${label}`,
+                          kind: s.kind,
+                          pick: (k) => setSet(ex.id, s.id, { kind: k }),
+                          remove,
+                        })
+                      }
+                    >
+                      {s.done && s.prs?.length ? (
+                        '🏆'
+                      ) : (
+                        <>
+                          {KIND_LABEL[s.kind] || n}
+                          <SideTag side={s.side} />
+                        </>
+                      )}
+                    </button>
+                    <button className="prev" disabled={!p} onClick={() => p && setSet(ex.id, s.id, { kg: p.kg, reps: p.reps })}>
+                      {p ? `${fmtKg(p.kg ?? 0)}kg x ${p.reps ?? 0}` : '–'}
+                    </button>
+                    <NumInput value={s.kg} placeholder={p?.kg} decimal onChange={(v) => setSet(ex.id, s.id, { kg: v })} />
+                    <NumInput value={s.reps} placeholder={p?.reps} onChange={(v) => setSet(ex.id, s.id, { reps: v })} />
+                    {rpeOn && (
+                      <select className="rpe" value={s.rpe ?? ''} onChange={(e) => setSet(ex.id, s.id, { rpe: e.target.value ? Number(e.target.value) : null })}>
+                        <option value="">–</option>
+                        {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
                     )}
-                  </button>
-                  <button className="prev" disabled={!p} onClick={() => p && setSet(ex.id, s.id, { kg: p.kg, reps: p.reps })}>
-                    {p ? `${fmtKg(p.kg ?? 0)}kg x ${p.reps ?? 0}` : '–'}
-                  </button>
-                  <NumInput value={s.kg} placeholder={p?.kg} decimal onChange={(v) => setSet(ex.id, s.id, { kg: v })} />
-                  <NumInput value={s.reps} placeholder={p?.reps} onChange={(v) => setSet(ex.id, s.id, { reps: v })} />
-                  {rpeOn && (
-                    <select className="rpe" value={s.rpe ?? ''} onChange={(e) => setSet(ex.id, s.id, { rpe: e.target.value ? Number(e.target.value) : null })}>
-                      <option value="">–</option>
-                      {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <button
-                    className={`tick ${s.done ? 'on' : ''}`}
-                    onClick={() => {
-                      const done = !s.done;
-                      const patch: Partial<WSet> = { done, prs: undefined };
-                      if (done && s.kg == null && p) patch.kg = p.kg;
-                      if (done && s.reps == null && p) patch.reps = p.reps;
-                      if (done) {
-                        // Record check against every earlier workout and the sets already ticked today.
-                        const set = { ...s, kg: patch.kg ?? s.kg, reps: patch.reps ?? s.reps };
-                        const bw = exerciseById.get(ex.exerciseId)?.equipment === 'Bodyweight';
-                        const { prs, text } = liveRecords(hist, w, ex.exerciseId, set, bw);
-                        if (prs.length) {
-                          patch.prs = prs;
-                          setToast({ exerciseId: ex.exerciseId, name: ex.name, text });
-                          celebrate();
-                        } else haptic();
-                      }
-                      // Ticking also marks "still here" for the inactivity check.
-                      const now = Date.now();
-                      update({
-                        ...w,
-                        ...(done ? { lastSetAt: now, aliveAt: now } : {}),
-                        exercises: w.exercises.map((e) =>
-                          e.id === ex.id ? { ...e, sets: e.sets.map((y) => (y.id === s.id ? { ...y, ...patch } : y)) } : e,
-                        ),
-                      });
-                      // Left side done: go straight to the right side, rest after it.
-                      const nextIsRight = s.side === 'L' && ex.sets[j + 1]?.side === 'R' && !ex.sets[j + 1].done;
-                      if (done && !nextIsRight) {
-                        const secs = ex.restSeconds > 0 ? ex.restSeconds : DEFAULT_REST;
-                        setRest({ endsAt: Date.now() + secs * 1000, total: secs });
-                      }
-                    }}
-                  >
-                    <IconCheck size={20} />
-                  </button>
-                </div>
+                    <button
+                      className={`tick ${s.done ? 'on' : ''}`}
+                      onClick={() => {
+                        const done = !s.done;
+                        const patch: Partial<WSet> = { done, prs: undefined };
+                        if (done && s.kg == null && p) patch.kg = p.kg;
+                        if (done && s.reps == null && p) patch.reps = p.reps;
+                        if (done) {
+                          // Record check against every earlier workout and the sets already ticked today.
+                          const set = { ...s, kg: patch.kg ?? s.kg, reps: patch.reps ?? s.reps };
+                          const bw = exerciseById.get(ex.exerciseId)?.equipment === 'Bodyweight';
+                          const { prs, text } = liveRecords(hist, w, ex.exerciseId, set, bw);
+                          if (prs.length) {
+                            patch.prs = prs;
+                            setToast({ exerciseId: ex.exerciseId, name: ex.name, text });
+                            celebrate();
+                          } else haptic();
+                        }
+                        // Ticking also marks "still here" for the inactivity check.
+                        const now = Date.now();
+                        update({
+                          ...w,
+                          ...(done ? { lastSetAt: now, aliveAt: now } : {}),
+                          exercises: w.exercises.map((e) =>
+                            e.id === ex.id ? { ...e, sets: e.sets.map((y) => (y.id === s.id ? { ...y, ...patch } : y)) } : e,
+                          ),
+                        });
+                        // Left side done: go straight to the right side, rest after it.
+                        const nextIsRight = s.side === 'L' && ex.sets[j + 1]?.side === 'R' && !ex.sets[j + 1].done;
+                        if (done && !nextIsRight) {
+                          const secs = ex.restSeconds > 0 ? ex.restSeconds : DEFAULT_REST;
+                          setRest({ endsAt: Date.now() + secs * 1000, total: secs });
+                        }
+                      }}
+                    >
+                      <IconCheck size={20} />
+                    </button>
+                  </div>
+                </SwipeRow>
               );
             })}
             <div className="row">
@@ -378,7 +383,7 @@ export function ActiveWorkout({
               }}
             />
           </label>
-          <p className="muted small">Tip: tap a set number to make it a warm-up, drop or failure set, or to remove it.</p>
+          <p className="muted small">Tip: tap a set number to make it a warm-up, drop or failure set. Swipe a set left to delete it.</p>
         </div>
       )}
 
