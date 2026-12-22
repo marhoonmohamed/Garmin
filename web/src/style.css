@@ -546,6 +546,8 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 
 /* Reorder exercises (full screen) */
 .sheet.reorder { z-index: 60; }
+/* Holding or dragging a row must not start iOS text selection, here or on the page underneath */
+body:has(.sheet.reorder) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .sheet-head.center { justify-content: center; border-bottom: none; padding: 14px; font-size: 17px; }
 .sheet-head.center b { font-weight: 500; }
 .reorder-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; background: var(--bg); position: relative; transition: transform 0.15s; }
