@@ -526,6 +526,18 @@ class Session {
     // ---- Starting ----------------------------------------------------------------
 
     function startRoutine(r) {
+        // Set the workout up first, so "last time" is read at this gym.
+        w = {
+            "name" => r["name"],
+            "startedAt" => nowMs(),
+            "notes" => "",
+            "source" => "watch",
+            "routineId" => r["id"],
+            "exercises" => []
+        };
+        if (r["g"] != null) {
+            w["gym"] = r["g"];
+        }
         var exs = [];
         var list = r["ex"];
         for (var i = 0; i < list.size(); i++) {
@@ -553,17 +565,10 @@ class Session {
             if (sidesOn(e["e"])) {
                 expandSides(exs[exs.size() - 1]);
             }
+            prefillFromLast(exs[exs.size() - 1]);
         }
-        w = {
-            "name" => r["name"],
-            "startedAt" => nowMs(),
-            "notes" => "",
-            "source" => "watch",
-            "routineId" => r["id"],
-            "exercises" => exs
-        };
+        w["exercises"] = exs;
         if (r["g"] != null) {
-            w["gym"] = r["g"];
             pickGym(r["g"]);
         }
         ei = 0;
@@ -571,6 +576,25 @@ class Session {
         _synced = false;
         recorder.start(w["name"]);
         changed();
+    }
+
+    // Fills kg and reps with what was done last time for this exercise (at this
+    // gym, or at either gym when shared), set by set. Sets with no last time keep
+    // the routine's numbers.
+    private function prefillFromLast(e) {
+        var sets = e["sets"];
+        for (var j = 0; j < sets.size(); j++) {
+            var p = previousFor(e["exerciseId"], j);
+            if (p == null) {
+                continue;
+            }
+            if (p[0] != null) {
+                sets[j]["kg"] = p[0];
+            }
+            if (p[1] != null) {
+                sets[j]["reps"] = p[1];
+            }
+        }
     }
 
     // Takes over a workout that was started on the phone.
