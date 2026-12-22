@@ -266,9 +266,10 @@ export const routineFromWorkout = (w: Workout): Routine => ({
 });
 
 /**
- * Starts a workout from a routine, at the routine's gym. Blank targets fall back to
- * last time's numbers (from that gym only, unless the exercise is shared between
- * both gyms). Left/right exercises get both sides.
+ * Starts a workout from a routine, at the routine's gym. Each set starts with last
+ * time's numbers (from that gym only, unless the exercise is shared between both
+ * gyms); sets with no last time keep the routine's numbers. Left/right exercises
+ * get both sides.
  */
 export function workoutFromRoutine(
   r: Routine,
@@ -296,8 +297,8 @@ export function workoutFromRoutine(
         sets: e.sets.map((s, i) => ({
           id: uid4(),
           kind: s.kind,
-          kg: s.kg ?? prev[i]?.kg ?? null,
-          reps: s.reps ?? prev[i]?.reps ?? null,
+          kg: prev[i]?.kg ?? s.kg ?? null,
+          reps: prev[i]?.reps ?? s.reps ?? null,
           rpe: null,
           done: false,
         })),
