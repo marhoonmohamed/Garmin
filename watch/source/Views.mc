@@ -1858,6 +1858,14 @@ class CardMenu extends WatchUi.View {
         scroll = c < 0 ? 0.0 : (c > m ? m : c);
     }
 
+    // Dragged: the chosen row runs from the first (top) to the last (bottom).
+    function onScrolled() {
+        var m = maxScroll();
+        if (topId == null && m > 0) {
+            focus = (scroll / m * (items.size() - 1) + 0.5).toNumber();
+        }
+    }
+
     // Swipe: move the focus one row (or just scroll when the top button is fixed).
     function move(d) {
         if (topId == null) {
@@ -1919,23 +1927,166 @@ function ringWithGaps(dc, color) {
     dc.setPenWidth(1);
 }
 
+// Finger scrolling for our own lists: the list follows the finger, and keeps
+// gliding for a moment when the finger leaves the screen while still moving.
+// The view needs `scroll` and maxScroll(); onScrolled() is called if it has one.
+const GLIDE_SEC = 0.45;      // how long a glide lasts (bigger = further)
+const GLIDE_MAX = 5.0;       // fastest glide, in screen heights per second
+
+class DragScroll {
+    var from = 0.0;          // scroll when the finger went down
+    var pull = 0.0;          // how far the finger went, + = up
+    private var _v;
+    private var _startY = null;
+    private var _lastY = 0.0;
+    private var _lastT = 0;
+    private var _speed = 0.0;    // screen heights per second, + = down the list
+    private var _moved = false;
+    private var _endT = null;    // when the last drag ended
+    private var _timer = null;
+
+    function initialize(v) {
+        _v = v;
+    }
+
+    // Returns true when the finger has just left the screen after a real drag.
+    function onDrag(evt) {
+        var t = evt.getType();
+        var y = evt.getCoordinates()[1].toFloat() / scrH();
+        var now = System.getTimer();
+        if (t == WatchUi.DRAG_TYPE_START) {
+            if (_timer != null) {
+                stop();
+                _endT = now;    // touching a gliding list only stops it
+            }
+            _startY = y;
+            _lastY = y;
+            _lastT = now;
+            _speed = 0.0;
+            _moved = false;
+            from = _v.scroll;
+            pull = 0.0;
+            return false;
+        }
+        if (_startY == null) {
+            return false;
+        }
+        var dt = now - _lastT;
+        var dy = _lastY - y;
+        if (dy != 0 && dt > 0) {
+            var sp = dy * 1000.0 / dt;
+            _speed = _speed == 0.0 ? sp : _speed * 0.4 + sp * 0.6;
+            _lastY = y;
+            _lastT = now;
+        } else if (dt > 150) {
+            _speed = 0.0;    // the finger rested before leaving: no glide
+        }
+        pull = _startY - y;
+        if (pull.abs() > 0.03) {
+            _moved = true;
+        }
+        if (_moved) {
+            moveTo(from + pull);
+        }
+        if (t != WatchUi.DRAG_TYPE_STOP) {
+            return false;
+        }
+        _startY = null;
+        if (!_moved) {
+            return false;
+        }
+        _endT = now;
+        glide();
+        return true;
+    }
+
+    // Was this swipe already handled as a drag?
+    function tookSwipe() {
+        return _moved && (_startY != null || justEnded());
+    }
+
+    // A tap that only ends a drag, or stops a gliding list, opens nothing.
+    function tookTap() {
+        if (_timer != null) {
+            stop();
+            return true;
+        }
+        return justEnded();
+    }
+
+    function stop() {
+        if (_timer != null) {
+            (_timer as Timer.Timer).stop();
+            _timer = null;
+        }
+    }
+
+    private function justEnded() {
+        return _endT != null && System.getTimer() - _endT < 200;
+    }
+
+    // Returns false at either end of the list.
+    private function moveTo(sc) {
+        var m = _v.maxScroll();
+        _v.scroll = sc < 0 ? 0.0 : (sc > m ? m : sc);
+        if (_v has :onScrolled) {
+            _v.onScrolled();
+        }
+        WatchUi.requestUpdate();
+        return sc > 0 && sc < m;
+    }
+
+    private function glide() {
+        if (_speed > GLIDE_MAX) { _speed = GLIDE_MAX; }
+        if (_speed < -GLIDE_MAX) { _speed = -GLIDE_MAX; }
+        if (_speed.abs() < 0.25) {
+            return;
+        }
+        try {
+            var t = new Timer.Timer();
+            t.start(method(:onGlide), 50, true);
+            _timer = t;
+            _lastT = System.getTimer();
+        } catch (e) {
+            // The watch allows only a few timers at once: jump there instead.
+            moveTo(_v.scroll + _speed * GLIDE_SEC);
+        }
+    }
+
+    function onGlide() as Void {
+        var now = System.getTimer();
+        var dt = (now - _lastT) / 1000.0;
+        _lastT = now;
+        if (dt > 0.2) { dt = 0.2; }
+        var inside = moveTo(_v.scroll + _speed * dt);
+        _speed = _speed * (1.0 - dt / GLIDE_SEC);
+        if (!inside || _speed.abs() < 0.08) {
+            stop();
+        }
+    }
+}
+
 class CardMenuDelegate extends WatchUi.InputDelegate {
     private var _m;
     private var _h;
+    private var _drag;
 
     function initialize(m, h) {
         InputDelegate.initialize();
         _m = m;
         _h = h;
+        _drag = new DragScroll(m);
     }
 
     private function pick(i) {
+        _drag.stop();
         if (i != null && i >= 0 && i < _m.items.size()) {
             _h.onSelect(_m.items[i]);
         }
     }
 
     private function back() {
+        _drag.stop();
         if (_h has :onBack) {
             _h.onBack();
         } else {
@@ -1944,8 +2095,7 @@ class CardMenuDelegate extends WatchUi.InputDelegate {
     }
 
     function onTap(evt) {
-        if (_dragged) {
-            _dragged = false;
+        if (_drag.tookTap()) {
             return true;
         }
         var fy = evt.getCoordinates()[1].toFloat() / scrH();
@@ -1959,43 +2109,14 @@ class CardMenuDelegate extends WatchUi.InputDelegate {
         return true;
     }
 
-    private var _dragY = null;
-    private var _dragFrom = 0.0;
-    private var _dragged = false;
-
-    // Finger drag scrolls; the row in the middle becomes the chosen one.
     function onDrag(evt) {
-        var t = evt.getType();
-        var fy = evt.getCoordinates()[1].toFloat() / scrH();
-        if (t == WatchUi.DRAG_TYPE_START) {
-            _dragY = fy;
-            _dragFrom = _m.scroll;
-            _dragged = false;
-        } else if (_dragY != null) {
-            var sc = _dragFrom - (fy - _dragY);
-            var m = _m.maxScroll();
-            _m.scroll = sc < 0 ? 0.0 : (sc > m ? m : sc);
-            if ((fy - _dragY).abs() > 0.03) {
-                _dragged = true;
-            }
-            if (_m.topId == null) {
-                var i = _m.hit(0.5);
-                if (i != null) {
-                    _m.focus = i;
-                }
-            }
-            if (t == WatchUi.DRAG_TYPE_STOP) {
-                _dragY = null;
-            }
-            WatchUi.requestUpdate();
-        }
+        _drag.onDrag(evt);
         return true;
     }
 
     function onSwipe(evt) {
         var d = evt.getDirection();
-        if (_dragged && (d == WatchUi.SWIPE_UP || d == WatchUi.SWIPE_DOWN)) {
-            _dragged = false;
+        if ((d == WatchUi.SWIPE_UP || d == WatchUi.SWIPE_DOWN) && _drag.tookSwipe()) {
             return true;
         }
         if (d == WatchUi.SWIPE_UP) {
@@ -2165,16 +2286,17 @@ class ExListView extends WatchUi.View {
 
 class ExListDelegate extends WatchUi.InputDelegate {
     private var _v;
+    private var _drag;
 
     function initialize(v) {
         InputDelegate.initialize();
         _v = v;
+        _drag = new DragScroll(v);
     }
 
     function onTap(evt) {
-        if (_dragged) {
-            _dragged = false;  // the finger moved: that was a scroll, not a tap
-            return true;
+        if (_drag.tookTap()) {
+            return true;  // the finger moved, or stopped the glide: not a choice
         }
         var xy = evt.getCoordinates();
         var fy = xy[1].toFloat() / System.getDeviceSettings().screenHeight;
@@ -2194,29 +2316,12 @@ class ExListDelegate extends WatchUi.InputDelegate {
         return true;
     }
 
-    // Finger drag: the list follows the finger (easier than quick swipes).
-    private var _dragY = null;
-    private var _dragFrom = 0.0;
-    private var _dragged = false;
-
+    // The list follows the finger. Pulling up when it was already at the end
+    // opens the actions panel.
     function onDrag(evt) {
-        var t = evt.getType();
-        var fy = evt.getCoordinates()[1].toFloat() / scrH();
-        if (t == WatchUi.DRAG_TYPE_START) {
-            _dragY = fy;
-            _dragFrom = _v.scroll;
-            _dragged = false;
-        } else if (_dragY != null) {
-            var sc = _dragFrom - (fy - _dragY);
-            var m = _v.maxScroll();
-            _v.scroll = sc < 0 ? 0.0 : (sc > m ? m : sc);
-            if ((fy - _dragY).abs() > 0.03) {
-                _dragged = true;
-            }
-            if (t == WatchUi.DRAG_TYPE_STOP) {
-                _dragY = null;
-            }
-            WatchUi.requestUpdate();
+        if (_drag.onDrag(evt) && _drag.pull > 0.1 && _drag.from >= _v.maxScroll() - 0.001) {
+            _drag.stop();
+            openActions();
         }
         return true;
     }
@@ -2224,12 +2329,7 @@ class ExListDelegate extends WatchUi.InputDelegate {
     function onSwipe(evt) {
         var d = evt.getDirection();
         var m = _v.maxScroll();
-        if (_dragged) {
-            // Already scrolled by the drag; only a swipe up at the very end opens Actions.
-            _dragged = false;
-            if (d == WatchUi.SWIPE_UP && _v.scroll >= m - 0.001 && _dragFrom >= m - 0.001) {
-                openActions();
-            }
+        if (_drag.tookSwipe()) {
             return true;
         }
         if (d == WatchUi.SWIPE_UP) {
@@ -2249,6 +2349,7 @@ class ExListDelegate extends WatchUi.InputDelegate {
 
     // Top button: back to the chosen exercise. Bottom: End Workout menu.
     function onKey(evt) {
+        _drag.stop();
         var k = evt.getKey();
         if (k == WatchUi.KEY_ENTER) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
