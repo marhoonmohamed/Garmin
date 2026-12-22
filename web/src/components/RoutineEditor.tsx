@@ -9,6 +9,7 @@ import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, Gy
 import { sidesByPosition } from '../lib/sides';
 import { ExThumb, MoreMenu } from './ui';
 import { ReorderSheet } from './Reorder';
+import { SwipeRow } from './SwipeRow';
 import { ask } from './ask';
 
 /** Full-screen editor for a new or existing routine. */
@@ -155,25 +156,28 @@ export function RoutineEditor({
               return ex.sets.map((s, j) => {
                 if (s.kind !== 'warmup' && sd[j] !== 'R') n += 1;
                 const label = KIND_LABEL[s.kind] || n;
+                const remove = () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((_, i2) => i2 !== j) }));
                 return (
-                  <div key={j} className="plan-grid">
-                    <button
-                      className={`kind ${s.kind}`}
-                      onClick={() =>
-                        setSetMenu({
-                          title: `Set ${label}${sd[j] ?? ''}`,
-                          kind: s.kind,
-                          pick: (k) => setSet(ex.id, j, { kind: k }),
-                          remove: () => setEx(ex.id, (x) => ({ ...x, sets: x.sets.filter((_, i2) => i2 !== j) })),
-                        })
-                      }
-                    >
-                      {label}
-                      <SideTag side={sd[j]} />
-                    </button>
-                    <NumInput value={s.kg} placeholder="-" decimal onChange={(v) => setSet(ex.id, j, { kg: v })} />
-                    <NumInput value={s.reps} placeholder="-" onChange={(v) => setSet(ex.id, j, { reps: v })} />
-                  </div>
+                  <SwipeRow key={j} onDelete={remove}>
+                    <div className="plan-grid">
+                      <button
+                        className={`kind ${s.kind}`}
+                        onClick={() =>
+                          setSetMenu({
+                            title: `Set ${label}${sd[j] ?? ''}`,
+                            kind: s.kind,
+                            pick: (k) => setSet(ex.id, j, { kind: k }),
+                            remove,
+                          })
+                        }
+                      >
+                        {label}
+                        <SideTag side={sd[j]} />
+                      </button>
+                      <NumInput value={s.kg} placeholder="-" decimal onChange={(v) => setSet(ex.id, j, { kg: v })} />
+                      <NumInput value={s.reps} placeholder="-" onChange={(v) => setSet(ex.id, j, { reps: v })} />
+                    </div>
+                  </SwipeRow>
                 );
               });
             })()}
