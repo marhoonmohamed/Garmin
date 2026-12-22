@@ -3300,11 +3300,15 @@ function setsText(sets) {
 // ============================================================================
 
 const PAD_BLUE = 0x2C2C2E;  // app dark gray keys
-const PAD_ROWS = [0.33, 0.47, 0.61, 0.76];
-const PAD_COLS = [0.3, 0.5, 0.7];
+// Keys as big as the round screen allows, clear of the button lines.
+const PAD_ROWS = [0.285, 0.45, 0.615, 0.78];
+const PAD_COLS = [0.255, 0.5, 0.745];
+const PAD_KEY_W = 0.235;
+const PAD_KEY_H = 0.155;
+const PAD_VALUE_Y = 0.135;  // middle of the value box
 
 const LB_PER_KG = 2.20462262;
-const PAD_LB_X = 0.78;  // the KG / LB switch, right of the value box
+const PAD_LB_X = 0.66;  // the KG / LB switch, right of the value box
 
 // Exercises whose machine is marked in lb: the pad opens in lb for them.
 function lbExercise(id) {
@@ -3411,7 +3415,7 @@ class KeypadView extends WatchUi.View {
             if (Graphics has :getVectorFont) {
                 var f = Graphics.getVectorFont({
                     :face => ["RobotoCondensedRegular", "RobotoRegular", "BionicRegular"],
-                    :size => (h * 0.045).toNumber()
+                    :size => (h * 0.055).toNumber()
                 });
                 if (f != null) { _tiny = f; }
             }
@@ -3422,16 +3426,16 @@ class KeypadView extends WatchUi.View {
     private function key(dc, x, y, label, small) {
         var w = dc.getWidth();
         var h = dc.getHeight();
-        // Dark gray rounded key, like the app's buttons. The 0 key is taller to fit .5.
-        var kw = w * 0.17;
-        var kh = small != null ? h * 0.15 : h * 0.115;
+        // Dark gray rounded key, like the app's buttons.
+        var kw = w * PAD_KEY_W;
+        var kh = h * PAD_KEY_H;
         // Same dark card as the set screen
         dc.setColor(CARD, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(x - kw / 2, y - kh / 2, kw, kh, h * 0.03);
-        var kf = vf(h * 0.062, true);
+        dc.fillRoundedRectangle(x - kw / 2, y - kh / 2, kw, kh, h * 0.035);
+        var kf = vf(h * (small != null ? 0.09 : 0.12), true);
         if (small != null) {
             text(dc, x, y - h * 0.024, kf, Graphics.COLOR_WHITE, label);
-            text(dc, x, y + h * 0.045, tinyFont(h), SUBTLE, small);
+            text(dc, x, y + h * 0.046, tinyFont(h), SUBTLE, small);
         } else {
             text(dc, x, y, kf, Graphics.COLOR_WHITE, label);
         }
@@ -3444,34 +3448,34 @@ class KeypadView extends WatchUi.View {
         buttonLines(dc, C.GREEN, Graphics.COLOR_WHITE);  // top = save, bottom = cancel
         // Value on a highlighted box (typed value, or the current one dimmed)
         var shown = str.length() > 0 ? str : current();
-        var f = vf(h * 0.075, true);
-        var tw = dc.getTextWidthInPixels(shown, f) + w * 0.06;
-        var th = h * 0.11;
+        var f = vf(h * 0.095, true);
+        var tw = dc.getTextWidthInPixels(shown, f) + w * 0.08;
+        var th = h * 0.115;
+        var vy = h * PAD_VALUE_Y;
         // Value box like the set screen: black with a blue border.
         // On the kg pad it moves left to make room for the KG / LB switch.
-        tw = tw + w * 0.06;
-        var bx = isKg ? w * 0.45 : w / 2;
-        if (tw < w * 0.26) { tw = w * 0.26; }
+        var bx = isKg ? w * 0.42 : w / 2;
+        if (tw < w * 0.24) { tw = w * 0.24; }
         dc.setColor(OLIVE, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(bx - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
+        dc.fillRoundedRectangle(bx - tw / 2, vy - th / 2, tw, th, th * 0.22);
         dc.setPenWidth(3);
         dc.setColor(lb ? C.GOLD : C.BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.drawRoundedRectangle(bx - tw / 2, h * 0.17 - th / 2, tw, th, th * 0.22);
+        dc.drawRoundedRectangle(bx - tw / 2, vy - th / 2, tw, th, th * 0.22);
         dc.setPenWidth(1);
-        text(dc, bx, h * 0.17, f, str.length() > 0 ? Graphics.COLOR_WHITE : SUBTLE, shown);
+        text(dc, bx, vy, f, str.length() > 0 ? Graphics.COLOR_WHITE : SUBTLE, shown);
         if (isKg) {
             // Switch: shows the unit you are typing in; tap to change.
-            var pw = w * 0.12;
-            var ph = h * 0.075;
+            var pw = w * 0.13;
+            var ph = h * 0.085;
             var px = w * PAD_LB_X;
             dc.setColor(lb ? C.GOLD : CARD, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(px - pw / 2, h * 0.17 - ph / 2, pw, ph, ph / 2);
+            dc.fillRoundedRectangle(px - pw / 2, vy - ph / 2, pw, ph, ph / 2);
             dc.setColor(lb ? Graphics.COLOR_BLACK : LIME, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(px, h * 0.17, vf(h * 0.04, true), lb ? "LB" : "KG", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(px, vy, vf(h * 0.052, true), lb ? "LB" : "KG", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             if (lb && str.length() > 0) {
-                // What it will be saved as
+                // What it will be saved as (under the 0 key)
                 dc.setColor(C.GRAY, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(bx, h * 0.25, tinyFont(h), "= " + fmtKg(round1(str.toFloat() / LB_PER_KG)) + " kg",
+                dc.drawText(w / 2, h * 0.905, tinyFont(h), "= " + fmtKg(round1(str.toFloat() / LB_PER_KG)) + " kg",
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             }
         }
@@ -3483,23 +3487,23 @@ class KeypadView extends WatchUi.View {
         var by = h * PAD_ROWS[3];
         // Delete: red backspace shape (pointed left side) with a white x
         var dx = w * PAD_COLS[0];
-        var d = w * 0.05;
+        var d = w * 0.075;
         dc.setColor(0xFF5A52, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon([[dx - d, by], [dx - d * 0.45, by - d * 0.6], [dx + d * 0.9, by - d * 0.6],
             [dx + d * 0.9, by + d * 0.6], [dx - d * 0.45, by + d * 0.6]]);
         var qx = dx + d * 0.25;
         var q = d * 0.27;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(3);
+        dc.setPenWidth(5);
         dc.drawLine(qx - q, by - q, qx + q, by + q);
         dc.drawLine(qx - q, by + q, qx + q, by - q);
         // 0 (with .5 for kg)
         key(dc, w * PAD_COLS[1], by, "0", isKg ? ".5" : null);
         // Green tick: save
         var cx = w * PAD_COLS[2];
-        var c = w * 0.035;
+        var c = w * 0.055;
         dc.setColor(C.GREEN, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(6);
+        dc.setPenWidth(9);
         dc.drawLine(cx - c, by, cx - c / 3, by + c * 0.7);
         dc.drawLine(cx - c / 3, by + c * 0.7, cx + c, by - c * 0.7);
         dc.setPenWidth(1);
@@ -3519,7 +3523,7 @@ class KeypadDelegate extends WatchUi.InputDelegate {
         var dev = System.getDeviceSettings();
         var fx = xy[0].toFloat() / dev.screenWidth;
         var fy = xy[1].toFloat() / dev.screenHeight;
-        if (fy < 0.26 || fy > 0.86 || fx < 0.19 || fx > 0.81) {
+        if (fy < 0.2 || fy > 0.88 || fx < 0.12 || fx > 0.88) {
             return null;
         }
         var row = 3;
@@ -3529,14 +3533,14 @@ class KeypadDelegate extends WatchUi.InputDelegate {
                 break;
             }
         }
-        var col = fx < 0.4 ? 0 : (fx < 0.6 ? 1 : 2);
+        var col = fx < (PAD_COLS[0] + PAD_COLS[1]) / 2 ? 0 : (fx < (PAD_COLS[1] + PAD_COLS[2]) / 2 ? 1 : 2);
         return [row, col, fy];
     }
 
     function onTap(evt) {
         var xy = evt.getCoordinates();
         var dev = System.getDeviceSettings();
-        if (_v.isKg && xy[1] < dev.screenHeight * 0.26 && xy[0] > dev.screenWidth * (PAD_LB_X - 0.1)) {
+        if (_v.isKg && xy[1] < dev.screenHeight * 0.2 && xy[0] > dev.screenWidth * (PAD_LB_X - 0.08)) {
             _v.toggleLb();
             return true;
         }
