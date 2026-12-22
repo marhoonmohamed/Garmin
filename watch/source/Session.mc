@@ -876,10 +876,10 @@ class Session {
         return prs;
     }
 
-    // Hevy's record rules (same as the phone app). Weight & reps exercises:
-    // Heaviest Weight, Best 1RM, Best Set Volume, Best Session Volume.
-    // Bodyweight exercises: Most Reps, Most Session Reps (unweighted sets),
-    // Heaviest Weight and Best Set Volume (sets with added weight).
+    // Hevy's live record rules (same as the phone app): only what the set beats on
+    // its own; session totals show on the finished workout. Weight & reps exercises:
+    // Heaviest Weight, Best 1RM, Best Set Volume. Bodyweight exercises: Most Reps
+    // (unweighted sets), Heaviest Weight and Best Set Volume (sets with added weight).
     // Bests are [kg, 1RM, set volume, session volume, reps, session reps, bodyweight flag].
     private function checkRecords(e, s) {
         var out = [];
@@ -891,8 +891,6 @@ class Session {
         var b = bestsFor(e["exerciseId"]);
         var bw = b[6] > 0;
         // Fold in the sets already done today.
-        var sessVol = 0.0;
-        var sessReps = 0;
         var sets = e["sets"];
         for (var j = 0; j < sets.size(); j++) {
             var x = sets[j];
@@ -904,10 +902,8 @@ class Session {
                 b[0] = max(b[0], xk);
                 b[1] = max(b[1], orm(xk, x["reps"]));
                 b[2] = max(b[2], xk * x["reps"]);
-                sessVol += xk * x["reps"];
             } else {
                 b[4] = max(b[4], x["reps"].toFloat());
-                sessReps += x["reps"];
             }
         }
         if (kg > 0) {
@@ -920,15 +916,9 @@ class Session {
             if (b[2] > 0 && kg * reps > b[2]) {
                 out.add("Best Set Volume");
             }
-            if (!bw && b[3] > 0 && sessVol <= b[3] && sessVol + kg * reps > b[3]) {
-                out.add("Best Session Volume");
-            }
         } else if (bw) {
             if (b[4] > 0 && reps > b[4]) {
                 out.add("Most Reps");
-            }
-            if (b[5] > 0 && sessReps <= b[5] && sessReps + reps > b[5]) {
-                out.add("Most Session Reps");
             }
         }
         return out;

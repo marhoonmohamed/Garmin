@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doneSets, saveRoutine, uid4, volume } from '../lib/data';
 import { celebrate } from '../lib/feedback';
-import { num, prLabel, shortDuration, weekStreak } from '../lib/stats';
+import { computeRecords, num, prLabel, shortDuration, weekStreak } from '../lib/stats';
 import { pairCount, plain } from '../lib/sides';
 import type { Routine, Workout } from '../lib/types';
 import { useData } from './dataContext';
@@ -157,11 +157,16 @@ const ordinal = (n: number) => {
 
 /** "Nice work!" screen with swipeable cards and confetti. */
 export function Celebration({ w, onDone }: { w: Workout; onDone: () => void }) {
-  const { history } = useData();
+  const { history, exercises, isShared } = useData();
   const all = useMemo(() => [w, ...(history ?? []).filter((h) => h.startedAt !== w.startedAt)], []); // eslint-disable-line
   const count = all.length;
   const streak = weekStreak(all);
-  const prs = w.exercises.flatMap((e) => e.sets.filter((s) => s.done && s.prs?.length).map((s) => ({ name: e.name, s })));
+  // Counted the same way as the feed and the workout page, session records included.
+  const bySet = useMemo(
+    () => computeRecords(all, new Set(exercises.filter((e) => e.equipment === 'Bodyweight').map((e) => e.id)), isShared).bySet,
+    [], // eslint-disable-line
+  );
+  const prs = w.exercises.flatMap((e) => e.sets.flatMap((s) => (bySet.has(s.id) ? [{ name: e.name, s, prs: bySet.get(s.id)! }] : [])));
   const [page, setPage] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -196,7 +201,7 @@ export function Celebration({ w, onDone }: { w: Workout; onDone: () => void }) {
         <div>
           <span>Records</span>
           <b>
-            <Trophy /> {prs.reduce((a, p) => a + (p.s.prs?.length ?? 0), 0)}
+            <Trophy /> {prs.reduce((a, p) => a + p.prs.length, 0)}
           </b>
         </div>
       </div>
@@ -220,11 +225,11 @@ export function Celebration({ w, onDone }: { w: Workout; onDone: () => void }) {
               {prs.length} new record{prs.length === 1 ? '' : 's'}
             </h2>
             <ul className="card-list">
-              {prs.slice(0, 6).map(({ name, s }) => (
+              {prs.slice(0, 6).map(({ name, s, prs: got }) => (
                 <li key={s.id}>
                   <b>{name}</b>
                   <span className="gold">
-                    {s.kg} kg × {s.reps} · {s.prs!.map(prLabel).join(', ')}
+                    {s.kg} kg × {s.reps} · {got.map(prLabel).join(', ')}
                   </span>
                 </li>
               ))}

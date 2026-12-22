@@ -8,13 +8,31 @@
   --muted: #8e8e93;
   --accent: #2f8cff;
   --accent-ink: #ffffff;
-  --done: #1f7a3a;
-  --done-tick: #34c759;
+  /* Finished sets and trophy: sampled from Hevy (sRGB here, exact wide-colour values below). */
+  --done: #163008;
+  --done-kind: #142a07;
+  --done-tick: #55bc22;
+  --gold: #f6d000;
+  --log-blue: #008cfe;
+  --log-finish: #0281ed;
+  --log-muted: #83888f;
   --input-line: #3a3a3c;
   --watch: #f2a541;
   --danger: #ff5a52;
   --tab-h: 64px;
   color-scheme: dark;
+}
+/* iPhone screens show wider colours than sRGB can name; these are Hevy's exact values. */
+@supports (color: color(display-p3 0 0 0)) {
+  :root {
+    --done: color(display-p3 0.1098 0.1843 0.0549);
+    --done-kind: color(display-p3 0.098 0.1608 0.0471);
+    --done-tick: color(display-p3 0.4431 0.7294 0.2549);
+    --gold: color(display-p3 0.9412 0.8196 0.2745);
+    --log-blue: color(display-p3 0.2392 0.5412 0.9647);
+    --log-finish: color(display-p3 0.2196 0.498 0.898);
+    --log-muted: color(display-p3 0.5176 0.5333 0.5569);
+  }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -51,7 +69,7 @@ a { color: var(--accent); }
   display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px;
   background: var(--card2); color: var(--watch); font-size: 11px; vertical-align: middle;
 }
-.trophy { font-size: 0.9em; }
+.trophy { width: 1.1em; height: 1.1em; color: var(--gold); vertical-align: -0.18em; }
 
 /* Controls (16px stops iOS zooming into inputs) */
 button, input, select, textarea { font: inherit; font-size: 16px; color: inherit; }
@@ -325,7 +343,7 @@ img.ex-thumb { object-fit: cover; background: #fff; }
   animation: drop 0.25s ease-out;
 }
 .pr-toast > div { display: flex; flex-direction: column; }
-.pr-toast span { color: #f5c542; font-size: 14px; font-weight: 600; }
+.pr-toast span { color: var(--gold); font-size: 14px; font-weight: 600; }
 @keyframes drop { from { transform: translateY(-30px); opacity: 0; } }
 .lifted .rest-bar { bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 84px); }
 img.ex-thumb { object-fit: contain; padding: 3px; }
@@ -344,7 +362,7 @@ button { font-weight: 500; }
 .ex-thumb { width: 46px; height: 46px; background: #fff; }
 .ex-name { color: var(--accent); font-weight: 500; font-size: 19px; gap: 12px; }
 .chip { background: #2c2c2e; border-radius: 8px; padding: 8px 12px; font-size: 16px; font-weight: 400; gap: 8px; }
-.log-grid { grid-template-columns: 38px 1.15fr 1fr 1fr 40px; gap: 10px; padding: 5px 14px; }
+.log-grid { grid-template-columns: 38px 1.45fr 1fr 0.9fr 40px; gap: 10px; padding: 5px 14px; }
 .log-grid.rpe { grid-template-columns: 34px 1fr 0.9fr 0.8fr 0.8fr 38px; gap: 6px; }
 .log-grid.head, .plan-grid.head { font-size: 13px; color: var(--muted); }
 .log-grid.head > :nth-child(2) { text-align: left; padding-left: 4px; }
@@ -358,8 +376,15 @@ button { font-weight: 500; }
 .tick { background: #2c2c2e; color: var(--muted); height: 38px; padding: 0; border-radius: 8px; }
 .log-grid.done { background: var(--done); }
 .log-grid.done input, .log-grid.done select { border-color: transparent; background: transparent; }
-.log-grid.done .prev { color: rgba(255, 255, 255, 0.6); }
-.log-grid.done .kind { background: rgba(255, 255, 255, 0.12); }
+.log-grid.done .kind { background: var(--done-kind); }
+.log-grid.done .trophy { width: 25px; height: 25px; vertical-align: middle; }
+/* Finished rows touch, so they read as one green block. */
+.swipe:has(.log-grid.done) + .swipe:has(.log-grid.done) { margin-top: -6px; }
+.swipe:has(.log-grid.done) + .swipe .log-grid.done { padding-top: 11px; }
+/* Live workout screen: Hevy's blue and greys. */
+.logger { --accent: var(--log-blue); --muted: var(--log-muted); --input-line: #2c2c2e; }
+.logger .finish-btn { background: var(--log-finish); }
+.logger .chip, .logger .kind, .logger .tick:not(.on), .logger .ghost-btn { background: #1c1c1e; }
 .tick.on { background: var(--done-tick); color: #fff; }
 .ghost-btn { background: #2c2c2e; font-weight: 400; font-size: 17px; border-radius: 8px; }
 .row .ghost-btn, .ex-block .ghost-btn { justify-content: center; }

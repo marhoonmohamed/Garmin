@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { doneSets, e1rm, finishWorkout, fmtKg, formatDuration, previousSets, setSharedFor, setSidesFor, uid4, volume } from '../lib/data';
-import { liveRecords, num } from '../lib/stats';
+import { liveRecords, num, setOnly } from '../lib/stats';
 import { suggestNext, suggestText } from '../lib/suggest';
 import { plain, prevMatches, sideLabel, withSides } from '../lib/sides';
 import { GYMS, gymName, gymOf, historyAt, type Gym } from '../lib/gyms';
@@ -9,7 +9,7 @@ import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { Celebration, SaveWorkout, updateRoutineFrom } from './FinishFlow';
-import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPin, IconPlus, IconSearch, IconSwap, IconTrash, IconUp, IconReorder } from './icons';
+import { IconCheck, IconChevron, IconClock, IconDown, IconLift, IconMoreV, IconNote, IconPin, IconPlus, IconSearch, IconSwap, IconTrash, IconUp, IconReorder, Trophy } from './icons';
 import { useNav } from './nav';
 import { RestTimer, type Rest } from './RestTimer';
 import { DEFAULT_REST, GymTag, SideTag, KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, newSet, restLabel } from './shared';
@@ -267,8 +267,8 @@ export function ActiveWorkout({
                         })
                       }
                     >
-                      {s.done && s.prs?.length ? (
-                        '🏆'
+                      {s.done && setOnly(s.prs).length ? (
+                        <Trophy />
                       ) : (
                         <>
                           {KIND_LABEL[s.kind] || n}
@@ -402,7 +402,9 @@ export function ActiveWorkout({
           <ExThumb id={toast.exerciseId} />
           <div>
             <b>{toast.name}</b>
-            <span>🏆 {toast.text}</span>
+            <span>
+              <Trophy /> {toast.text}
+            </span>
           </div>
         </div>
       )}

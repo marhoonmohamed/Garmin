@@ -16,6 +16,11 @@ export type PR =
 const LEGACY: Record<string, PR> = { Weight: 'Heaviest Weight', '1RM': 'Best 1RM', Volume: 'Best Set Volume' };
 export const prLabel = (p: string) => LEGACY[p] ?? p;
 
+/** Whole-session records: listed on the finished workout, never as a live trophy on a set (same as Hevy). */
+const isSession = (p: string) => p === 'Best Session Volume' || p === 'Most Session Reps';
+/** The records a set beat on its own. */
+export const setOnly = <T extends string>(prs: T[] | undefined): T[] => (prs ?? []).filter((p) => !isSession(p));
+
 /** Best values for one exercise (0 = nothing logged yet for that record). */
 export interface Best {
   kg: number;
@@ -114,7 +119,8 @@ export function computeRecords(history: Workout[] | null, bodyweight: Set<string
 
 /**
  * Live check while ticking a set: records against all earlier workouts and the
- * sets already done today (the set itself left out).
+ * sets already done today (the set itself left out). Like Hevy, only what the set
+ * beats on its own counts; session totals show on the finished workout.
  */
 export function liveRecords(history: Workout[], w: Workout, exerciseId: string, set: WSet, bodyweight: boolean) {
   const b = { ...(computeRecords(history.filter((h) => h.id !== w.id), new Set()).best.get(exerciseId) ?? zero()) };
@@ -126,21 +132,17 @@ export function liveRecords(history: Workout[], w: Workout, exerciseId: string, 
           addSet(b, s);
           tally(t, s);
         }
-  const prs = setRecords(b, set, t, bodyweight);
-  tally(t, set);
-  return { prs, text: prs.length ? prText(prs, set, t) : '' };
+  const prs = setOnly(setRecords(b, set, t, bodyweight));
+  return { prs, text: prs.length ? prText(prs[0], set) : '' };
 }
 
 /** Toast text for the most important record a set beat. */
-function prText(prs: PR[], s: WSet, total: { vol: number; reps: number }) {
+function prText(p: PR, s: WSet) {
   const kg = Math.round((s.kg ?? 0) * 10) / 10;
-  const p = prs[0];
   if (p === 'Heaviest Weight') return `${p} · ${kg} kg`;
   if (p === 'Best 1RM') return `${p} · ${Math.round(e1rm(s.kg ?? 0, s.reps ?? 0) * 10) / 10} kg`;
   if (p === 'Best Set Volume') return `${p} · ${kg} kg x ${s.reps}`;
-  if (p === 'Best Session Volume') return `${p} · ${num(total.vol)} kg`;
-  if (p === 'Most Reps') return `${p} · ${s.reps} reps`;
-  return `${p} · ${total.reps} reps`;
+  return `${p} · ${s.reps} reps`;
 }
 
 export type Group = 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core' | 'Other';

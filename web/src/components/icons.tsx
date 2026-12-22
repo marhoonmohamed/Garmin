@@ -134,7 +134,13 @@ export const IconChevron = (p: P) => (
     <path d="m6 9 6 6 6-6" />
   </Svg>
 );
-export const Trophy = () => <span className="trophy">🏆</span>;
+/** Flat gold cup, filled. Sized by the text around it. */
+export const Trophy = () => (
+  <svg className="trophy" viewBox="0 0 24 24" fill="currentColor" aria-label="Record" role="img">
+    <path d="M6 2h12v8.5a6 6 0 0 1-4.4 5.8V19l2.7 1.2q.7.4.7 1.1V22H7v-.7q0-.7.7-1.1l2.7-1.2v-2.7A6 6 0 0 1 6 10.5z" />
+    <path d="M6 5H3.3v3.2A3 3 0 0 0 6.3 11.2M18 5h2.7v3.2a3 3 0 0 1-3 3" fill="none" stroke="currentColor" strokeWidth={1.7} />
+  </svg>
+);
 export const IconSwap = (p: P) => (
   <Svg {...p}>
     <path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8" />
