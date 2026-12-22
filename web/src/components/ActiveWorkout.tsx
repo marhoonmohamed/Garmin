@@ -418,7 +418,7 @@ export function ActiveWorkout({
             update(null);
           }}
           onSave={(final, updRoutine) => {
-            const done = finishWorkout(uid, final);
+            const done = finishWorkout(uid, final, w, history);
             const r = routines?.find((x) => x.id === final.routineId);
             if (updRoutine && r) updateRoutineFrom(uid, r, final).catch(console.error);
             setSaving(false);

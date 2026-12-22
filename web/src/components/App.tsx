@@ -61,7 +61,7 @@ const TABS: [Tab, string, () => React.ReactNode][] = [
 ];
 
 export function Shell() {
-  const { uid, user } = useData();
+  const { uid, user, history } = useData();
   const active = useActive(uid);
   const [tab, setTabState] = useState<Tab>('workout');
   // One stack of pushed screens per tab, like a phone app.
@@ -122,7 +122,7 @@ export function Shell() {
         />
       </main>
       <AskHost />
-      <IdleCheck uid={uid} w={active.w} update={active.update} />
+      <IdleCheck uid={uid} history={history} w={active.w} update={active.update} />
       <nav className="tabbar">
         {TABS.map(([id, label, icon]) => (
           <button key={id} className={tab === id ? 'active' : ''} onClick={() => nav.setTab(id)}>
@@ -136,8 +136,8 @@ export function Shell() {
         <RoutineEditor
           routine={{ ...past, id: undefined, exercises: past.exercises.map((e) => ({ ...e, id: uid4() })) }}
           title="Log Past Workout"
-          when={Date.now() - 60 * 60e3}
-          onSave={(r, when) => savePastWorkout(uid, r, when ?? Date.now(), past.gym === 'both' || !past.gym ? gymOf(past) : past.gym, past.id)}
+          time={{ start: Date.now() - 60 * 60e3, end: Date.now() }}
+          onSave={(r, t) => savePastWorkout(uid, r, t!.start, past.gym === 'both' || !past.gym ? gymOf(past) : past.gym, past.id, t!.end)}
           onClose={() => setPast(null)}
         />
       )}
@@ -145,7 +145,8 @@ export function Shell() {
         <RoutineEditor
           routine={editableWorkout(editingWorkout)}
           title="Edit Workout"
-          onSave={(r) => saveEditedWorkout(uid, editingWorkout, r)}
+          time={{ start: editingWorkout.startedAt, end: editingWorkout.endedAt ?? editingWorkout.startedAt }}
+          onSave={(r, t) => saveEditedWorkout(uid, editingWorkout, r, t!.start, t!.end)}
           onClose={() => setEditingWorkout(null)}
         />
       )}

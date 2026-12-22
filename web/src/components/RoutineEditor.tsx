@@ -5,7 +5,7 @@ import type { Exercise, RExercise, RSet, Routine } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
 import { IconSwap, IconClock, IconLift, IconDown, IconMoreV, IconNote, IconPlus, IconSearch, IconTrash, IconUp, IconReorder } from './icons';
-import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, GymTag, ShareTick, SideTag, restLabel } from './shared';
+import { KIND_LABEL, NumInput, SetKindSheet, type SetMenuState, REST_CHOICES, GymTag, ShareTick, SideTag, TimeRows, restLabel } from './shared';
 import { sidesByPosition } from '../lib/sides';
 import { ExThumb, MoreMenu } from './ui';
 import { ReorderSheet } from './Reorder';
@@ -18,16 +18,16 @@ export function RoutineEditor({
   onClose,
   title,
   onSave,
-  when: startWhen,
+  time: startTime,
 }: {
   routine: Routine;
   onClose: () => void;
   title?: string;
-  onSave?: (r: Routine, when?: number) => Promise<unknown>;
-  /** Logging a past workout: its start time (ms), editable here. */
-  when?: number;
+  onSave?: (r: Routine, time?: { start: number; end: number }) => Promise<unknown>;
+  /** For a workout (not a routine): when it started and ended (ms), editable here. */
+  time?: { start: number; end: number };
 }) {
-  const [when, setWhen] = useState(startWhen);
+  const [time, setTime] = useState(startTime);
   const { uid, exercises, muscleOf, isShared, sides } = useData();
   const [r, setR] = useState<Routine>(routine);
   // "Shared between both gyms" ticks changed here; saved with the routine.
@@ -38,7 +38,7 @@ export function RoutineEditor({
   const [setMenu, setSetMenu] = useState<SetMenuState | null>(null);
   const [notes, setNotes] = useState<Record<string, boolean>>({});
   const [reordering, setReordering] = useState(false);
-  const changed = JSON.stringify(r) !== JSON.stringify(routine) || Object.keys(share).length > 0;
+  const changed = JSON.stringify(r) !== JSON.stringify(routine) || JSON.stringify(time) !== JSON.stringify(startTime) || Object.keys(share).length > 0;
 
   const setEx = (id: string, fn: (e: RExercise) => RExercise | null) =>
     setR({ ...r, exercises: r.exercises.map((e) => (e.id === id ? fn(e) : e)).filter((e): e is RExercise => !!e) });
@@ -71,7 +71,7 @@ export function RoutineEditor({
           onClick={async () => {
             setSaving(true);
             if (onSave) {
-              await onSave(r, when);
+              await onSave(r, time);
               for (const [id, on] of Object.entries(share)) if (on !== isShared(id)) await setSharedFor(uid, id, on);
               onClose();
               return;
@@ -86,16 +86,8 @@ export function RoutineEditor({
       </div>
       <div className="sheet-body">
         <input className="logger-title big" placeholder="Routine title" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} />
-        {when != null && (
-          <label className="when-row">
-            <span className="muted small">Done on</span>
-            <input
-              type="datetime-local"
-              value={localInput(when)}
-              max={localInput(Date.now())}
-              onChange={(e) => e.target.value && setWhen(new Date(e.target.value).getTime())}
-            />
-          </label>
+        {time && (
+          <TimeRows start={time.start} end={time.end} onChange={(start, end) => setTime({ start, end })} />
         )}
         <span className="gym-label">
           <GymTag gym={r.gym === 'both' ? 'both' : gymOf(r)} label={r.gym === 'both' ? 'In both gyms' : `${routineGymLabel(r)} routine`} />
@@ -198,7 +190,7 @@ export function RoutineEditor({
         <button className="wide" onClick={() => setPicking('add')}>
           <IconPlus size={18} /> Add Exercise
         </button>
-        {when == null ? <p className="muted small pad">Leave kg or reps as “-” to use what you did last time.</p> : <p className="muted small pad">Sets left as “-” for both kg and reps are not saved.</p>}
+        {!time ? <p className="muted small pad">Leave kg or reps as “-” to use what you did last time.</p> : <p className="muted small pad">Sets left as “-” for both kg and reps are not saved.</p>}
       </div>
       {reordering && (
         <ReorderSheet
@@ -226,10 +218,4 @@ export function RoutineEditor({
       )}
     </div>
   );
-}
-
-/** ms -> "2026-12-11T17:30" in local time, for <input type="datetime-local">. */
-function localInput(ms: number) {
-  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60e3);
-  return d.toISOString().slice(0, 16);
 }

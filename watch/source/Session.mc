@@ -1187,19 +1187,114 @@ class Session {
             _pushing = false;
             return;
         }
-        if (code < 0) {
-            onPushed(code, null);  // no link to the phone: try again later
+        if (code != 200 && code != 404) {
+            onPushed(code, null);  // couldn't check the phone's copy: try again later
             return;
         }
+        if (code == 404 && _synced) {
+            // Finished on the phone while this watch still had unsent sets:
+            // add them to the saved workout instead of reopening it.
+            _pushing = false;
+            _again = false;
+            var rest = closedCopy(w);
+            recorder.save();
+            if (rest != null) {
+                addToOutbox({"id" => savedId(rest), "w" => rest});
+            }
+            clearLocal();
+            flushOutbox();
+            return;
+        }
+        var old = null;
         if (code == 200 && data instanceof Dictionary) {
             var remote = Fs.decFields(data["fields"]);
             if (sameWorkout(w, remote)) {
                 w = merge(w, remote);
                 clampPtr();
                 persist();
+            } else if (ms(remote["startedAt"]) > ms(w["startedAt"])) {
+                // A newer workout is live: never put this older one over it.
+                _pushing = false;
+                _again = false;
+                giveWay(remote);
+                return;
+            } else {
+                old = closedCopy(remote);
             }
         }
-        _api.commit([{"update" => {"name" => Api.docName(Api.userPath("state/active")), "fields" => Fs.encFields(w)}}], method(:onPushed));
+        var writes = [{"update" => {"name" => Api.docName(Api.userPath("state/active")), "fields" => Fs.encFields(w)}}];
+        if (old != null) {
+            // An older workout was still open on the phone: save its sets
+            // before this one takes its place.
+            writes.add({"update" => {"name" => Api.docName(Api.userPath("workouts/" + savedId(old))), "fields" => Fs.encFields(old)}});
+        }
+        _api.commit(writes, method(:onPushed));
+    }
+
+    // The same id on both devices, so finishing on both never saves twice.
+    static function savedId(o) {
+        return "auto-" + ms(o["startedAt"]).toString();
+    }
+
+    // Start of the workout last finished or discarded on this watch.
+    private static function endedHere(o) {
+        var e = Application.Storage.getValue("ended");
+        return e != null && ms(o["startedAt"]) == ms(e);
+    }
+
+    // A finished copy of an open workout: ticked sets only, ending at the last
+    // one. Null when nothing is ticked, or when it was already ended here.
+    private function closedCopy(o) {
+        if (endedHere(o)) {
+            return null;
+        }
+        var keep = [];
+        var exs = listOf(o, "exercises");
+        for (var i = 0; i < exs.size(); i++) {
+            var sets = listOf(exs[i], "sets");
+            var done = [];
+            for (var j = 0; j < sets.size(); j++) {
+                if (sets[j]["done"] == true) {
+                    done.add(sets[j]);
+                }
+            }
+            if (done.size() > 0) {
+                exs[i]["sets"] = done;
+                keep.add(exs[i]);
+            }
+        }
+        if (keep.size() == 0) {
+            return null;
+        }
+        o["exercises"] = keep;
+        o["endedAt"] = o["lastSetAt"] != null ? ms(o["lastSetAt"]) : ms(o["startedAt"]);
+        return o;
+    }
+
+    // Switches to the newer workout that is live on the phone. Sets here that
+    // were never sent are saved as a finished workout first.
+    private function giveWay(remote) {
+        var old = _dirty ? closedCopy(w) : null;
+        if (old != null) {
+            addToOutbox({"id" => savedId(old), "w" => old});
+        }
+        w = remote;
+        ei = 0;
+        si = 0;
+        _dirty = false;
+        _synced = true;
+        clampPtr();
+        persist();
+        flushOutbox();
+    }
+
+    private function addToOutbox(item) {
+        var outbox = Application.Storage.getValue("outbox");
+        if (outbox == null) {
+            outbox = [];
+        }
+        outbox.add(item);
+        Application.Storage.setValue("outbox", outbox);
     }
 
     function onPushed(code, data) {
@@ -1230,7 +1325,20 @@ class Session {
         var result = :none;
         if (code == 200 && data instanceof Dictionary) {
             var remote = Fs.decFields(data["fields"]);
-            if (w == null) {
+            if (endedHere(remote)) {
+                // Finished or discarded here, but the phone still shows it (the
+                // message didn't get through): close it there now. A finished
+                // one still waiting to be sent closes it by itself.
+                Application.Storage.deleteValue("remoteActive");
+                if (w != null) {
+                    if (!_pushing) {
+                        _dirty = true;
+                        push();  // put the running one back
+                    }
+                } else if (outboxCount() == 0) {
+                    discardRemote();
+                }
+            } else if (w == null) {
                 result = :found;
                 Application.Storage.setValue("remoteActive", remote);
             } else if (!_pushing && sameWorkout(w, remote) && ms(remote["updatedAt"]) != ms(w["updatedAt"])) {
@@ -1242,12 +1350,15 @@ class Session {
                     push();  // our own unsent changes, now with the phone's added
                 }
                 result = :updated;
-            } else if (!_dirty && !_pushing && remote["updatedAt"] != null &&
-                       (w["updatedAt"] == null || remote["updatedAt"].toLong() > w["updatedAt"].toLong())) {
-                w = remote;
-                clampPtr();
-                persist();
-                result = :updated;
+            } else if (!_pushing && !sameWorkout(w, remote)) {
+                if (ms(remote["startedAt"]) > ms(w["startedAt"])) {
+                    giveWay(remote);  // a newer workout was started on the phone
+                    result = :updated;
+                } else {
+                    // An older workout came back on the phone: put this one back.
+                    _dirty = true;
+                    push();
+                }
             }
         } else if (code == 404) {
             Application.Storage.deleteValue("remoteActive");
@@ -1555,19 +1666,15 @@ class Session {
             }
         }
         recorder.save();
+        Application.Storage.setValue("ended", ms(w["startedAt"]));
         if (keep.size() > 0) {
-            var outbox = Application.Storage.getValue("outbox");
-            if (outbox == null) {
-                outbox = [];
-            }
-            var item = {"id" => _auto ? "auto-" + ms(w["startedAt"]).toString() : newId(20), "w" => w};
+            var item = {"id" => savedId(w), "w" => w};
             if (_routineWrite != null) {
                 item["rw"] = _routineWrite;
             }
-            outbox.add(item);
-            Application.Storage.setValue("outbox", outbox);
+            addToOutbox(item);
         } else {
-            discardRemote();
+            pull(null);  // closes it on the phone
         }
         clearLocal();
         flushOutbox();
@@ -1575,8 +1682,11 @@ class Session {
 
     function discard() {
         recorder.discard();
-        discardRemote();
+        if (w != null) {
+            Application.Storage.setValue("ended", ms(w["startedAt"]));
+        }
         clearLocal();
+        pull(null);  // closes it on the phone (checked again every 15 s)
     }
 
     private function discardRemote() {
@@ -1599,7 +1709,7 @@ class Session {
         return o == null ? 0 : o.size();
     }
 
-    // Sends finished workouts one by one; each also clears the phone's "in progress".
+    // Sends finished workouts one by one, then clears the phone's "in progress".
     function flushOutbox() {
         if (Demo.ON) {
             // Demo workouts are never sent anywhere.
@@ -1611,11 +1721,41 @@ class Session {
             return;
         }
         _outboxBusy = true;
-        var item = o[0] as Dictionary;
-        var writes = [{"update" => {"name" => Api.docName(Api.userPath("workouts/" + item["id"])), "fields" => Fs.encFields(item["w"])}}];
-        if (w == null) {
-            writes.add({"delete" => Api.docName(Api.userPath("state/active"))});
+        // Already saved from the phone? Then join the two copies.
+        _api.getDoc(Api.userPath("workouts/" + o[0]["id"]), method(:onOutboxRead));
+    }
+
+    function onOutboxRead(code, data) {
+        var o = Application.Storage.getValue("outbox");
+        if ((code != 200 && code != 404) || o == null || o.size() == 0) {
+            _outboxBusy = false;  // no link: retry() tries again
+            return;
         }
+        var item = o[0] as Dictionary;
+        var fin = item["w"];
+        if (code == 200 && data instanceof Dictionary) {
+            var there = Fs.decFields(data["fields"]);
+            // Times, title and notes set on the phone's Save page stay.
+            var own = ["startedAt", "endedAt", "name", "notes"];
+            var kept = {};
+            for (var i = 0; i < own.size(); i++) {
+                kept[own[i]] = there[own[i]];
+            }
+            var body = ["avgHr", "maxHr", "kcal"];
+            for (var i = 0; i < body.size(); i++) {
+                if (fin[body[i]] != null) {
+                    kept[body[i]] = fin[body[i]];
+                }
+            }
+            fin = merge(fin, there);
+            var keys = kept.keys();
+            for (var i = 0; i < keys.size(); i++) {
+                if (kept[keys[i]] != null) {
+                    fin[keys[i]] = kept[keys[i]];
+                }
+            }
+        }
+        var writes = [{"update" => {"name" => Api.docName(Api.userPath("workouts/" + item["id"])), "fields" => Fs.encFields(fin)}}];
         if (item["rw"] != null) {
             writes.add(item["rw"]);
         }
@@ -1628,6 +1768,9 @@ class Session {
             var o = Application.Storage.getValue("outbox");
             if (o != null && o.size() > 0) {
                 Application.Storage.setValue("outbox", o.slice(1, null));
+            }
+            if (w == null && outboxCount() == 0) {
+                pull(null);  // closes it on the phone, unless a newer one is running there
             }
             flushOutbox();
         }
