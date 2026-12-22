@@ -781,8 +781,12 @@ function splitLines(str) {
     return out;
 }
 
+var _scrH = 0;  // asked once: the settings call is slow and drawing needs it a lot
 function scrH() {
-    return System.getDeviceSettings().screenHeight;
+    if (_scrH == 0) {
+        _scrH = System.getDeviceSettings().screenHeight;
+    }
+    return _scrH;
 }
 function fTitle() { return bf(Graphics.FONT_TINY); }      // screen / menu titles
 function fName() { return vf(scrH() * 0.044, true); }    // names, buttons, menu rows
@@ -1809,6 +1813,8 @@ class CardMenu extends WatchUi.View {
     var bottomLine;
     var ring = null;           // a ring round the edge (stop menu), with gaps for the lines
     var topId = null;          // the top button always picks this row
+    var mover = null;          // weak reference to the DragScroll that moves this list
+    private var _rows = new RowCache();
 
     function initialize(t, top, bottom) {
         View.initialize();
@@ -1884,23 +1890,34 @@ class CardMenu extends WatchUi.View {
     function onUpdate(dc) {
         var w = dc.getWidth();
         var h = dc.getHeight();
+        stepList(mover);
         clear(dc);
-        var off = scroll * h;
+        var off = (scroll * h).toNumber();
         if (title != null) {
             title.drawAt(dc, -off, w, h * CM_TITLE);
         }
         var ih = itemHeight();
         for (var i = 0; i < items.size(); i++) {
-            var y = h * CM_TITLE + i * ih - off;
+            var y = (h * CM_TITLE).toNumber() + i * ih - off;
             if (y > h || y + ih < 0) {
                 continue;
             }
-            items[i].drawAt(dc, y, w, ih, i == focus);
+            _rows.draw(dc, i * 2 + (i == focus ? 1 : 0), 0, y, w, ih, self);
         }
         if (ring != null) {
             ringWithGaps(dc, ring);
         }
         buttonLines(dc, topLine, bottomLine);
+    }
+
+    // For RowCache: key = row * 2, + 1 when it is the chosen one.
+    function drawRow(dc, key, x, y) {
+        items[key / 2].drawAt(dc, y, scrH(), itemHeight(), key % 2 == 1);
+    }
+
+    function onHide() {
+        stopList(mover);
+        _rows.clear();
     }
 
     // Row under a screen point (fraction of the height), or null.
@@ -1929,24 +1946,48 @@ function ringWithGaps(dc, color) {
 
 // Finger scrolling for our own lists: the list follows the finger, and keeps
 // gliding for a moment when the finger leaves the screen while still moving.
-// The view needs `scroll` and maxScroll(); onScrolled() is called if it has one.
+// The position is worked out from the clock each time the view draws, so it moves
+// as often as the watch can draw. The view needs `scroll`, `mover` and maxScroll(),
+// and calls stepList(mover) first in onUpdate; onScrolled() is called if it has one.
 const GLIDE_SEC = 0.45;      // how long a glide lasts (bigger = further)
 const GLIDE_MAX = 5.0;       // fastest glide, in screen heights per second
+const FOLLOW_SEC = 0.03;     // evens out the steps between touch events
+
+// Moves the list for this frame. Returns true while it is still moving.
+function stepList(mover) {
+    var m = mover == null ? null : mover.get();
+    if (m == null) {
+        return false;
+    }
+    m.step();
+    return m.moving();
+}
+
+function stopList(mover) {
+    var m = mover == null ? null : mover.get();
+    if (m != null) {
+        m.stop();
+    }
+}
 
 class DragScroll {
     var from = 0.0;          // scroll when the finger went down
     var pull = 0.0;          // how far the finger went, + = up
     private var _v;
+    private var _target = 0.0;   // where the list is heading
     private var _startY = null;
     private var _lastY = 0.0;
     private var _lastT = 0;
+    private var _stepT = null;   // when the list last moved; null = at rest
     private var _speed = 0.0;    // screen heights per second, + = down the list
+    private var _gliding = false;
     private var _moved = false;
     private var _endT = null;    // when the last drag ended
     private var _timer = null;
 
     function initialize(v) {
         _v = v;
+        v.mover = weak();  // weak: the view and this one must not keep each other alive
     }
 
     // Returns true when the finger has just left the screen after a real drag.
@@ -1955,10 +1996,10 @@ class DragScroll {
         var y = evt.getCoordinates()[1].toFloat() / scrH();
         var now = System.getTimer();
         if (t == WatchUi.DRAG_TYPE_START) {
-            if (_timer != null) {
-                stop();
+            if (_gliding) {
                 _endT = now;    // touching a gliding list only stops it
             }
+            stop();
             _startY = y;
             _lastY = y;
             _lastT = now;
@@ -1983,21 +2024,20 @@ class DragScroll {
         }
         pull = _startY - y;
         if (pull.abs() > 0.03) {
-            _moved = true;
+            _moved = true;   // no longer a tap
         }
-        if (_moved) {
-            moveTo(from + pull);
+        _target = clamp(from + pull);
+        if (t == WatchUi.DRAG_TYPE_STOP) {
+            _startY = null;
+            if (_moved) {
+                _endT = now;
+                if (_speed > GLIDE_MAX) { _speed = GLIDE_MAX; }
+                if (_speed < -GLIDE_MAX) { _speed = -GLIDE_MAX; }
+                _gliding = _speed.abs() >= 0.25;
+            }
         }
-        if (t != WatchUi.DRAG_TYPE_STOP) {
-            return false;
-        }
-        _startY = null;
-        if (!_moved) {
-            return false;
-        }
-        _endT = now;
-        glide();
-        return true;
+        run();
+        return t == WatchUi.DRAG_TYPE_STOP && _moved;
     }
 
     // Was this swipe already handled as a drag?
@@ -2007,7 +2047,7 @@ class DragScroll {
 
     // A tap that only ends a drag, or stops a gliding list, opens nothing.
     function tookTap() {
-        if (_timer != null) {
+        if (_gliding) {
             stop();
             return true;
         }
@@ -2015,53 +2055,155 @@ class DragScroll {
     }
 
     function stop() {
-        if (_timer != null) {
-            (_timer as Timer.Timer).stop();
-            _timer = null;
+        _gliding = false;
+        _target = _v.scroll;
+        rest();
+    }
+
+    function moving() {
+        return _stepT != null;
+    }
+
+    // Moves the list on to where it should be now.
+    function step() {
+        if (_stepT == null) {
+            return;
         }
+        var now = System.getTimer();
+        var dt = (now - _stepT) / 1000.0;
+        _stepT = now;
+        if (dt > 0.2) { dt = 0.2; }
+        if (_gliding) {
+            var to = _target + _speed * dt;
+            _target = clamp(to);
+            _speed = _speed * (1.0 - dt / GLIDE_SEC);
+            if (_target != to || _speed.abs() < 0.08) {
+                _gliding = false;
+            }
+        }
+        var left = _target - _v.scroll;
+        if (left.abs() < 0.001) {
+            _v.scroll = _target;
+            if (!_gliding) {
+                rest();
+            }
+        } else {
+            _v.scroll = _v.scroll + left * dt / (dt + FOLLOW_SEC);
+        }
+        if (_v has :onScrolled) {
+            _v.onScrolled();
+        }
+        if (_stepT != null) {
+            WatchUi.requestUpdate();  // the next frame, as soon as the watch can
+        }
+    }
+
+    function onTick() as Void {
+        WatchUi.requestUpdate();
     }
 
     private function justEnded() {
         return _endT != null && System.getTimer() - _endT < 200;
     }
 
-    // Returns false at either end of the list.
-    private function moveTo(sc) {
+    private function clamp(sc) {
         var m = _v.maxScroll();
-        _v.scroll = sc < 0 ? 0.0 : (sc > m ? m : sc);
-        if (_v has :onScrolled) {
-            _v.onScrolled();
+        return sc < 0 ? 0.0 : (sc > m ? m : sc);
+    }
+
+    // Starts drawing frames, with a timer behind it in case one is skipped.
+    private function run() {
+        if (_stepT == null) {
+            _stepT = System.getTimer() - 30;  // so the first frame already moves
+        }
+        if (_timer == null) {
+            try {
+                var t = new Timer.Timer();
+                t.start(method(:onTick), 50, true);
+                _timer = t;
+            } catch (e) {
+                _timer = null;  // only a few timers at once: carry on without
+            }
         }
         WatchUi.requestUpdate();
-        return sc > 0 && sc < m;
     }
 
-    private function glide() {
-        if (_speed > GLIDE_MAX) { _speed = GLIDE_MAX; }
-        if (_speed < -GLIDE_MAX) { _speed = -GLIDE_MAX; }
-        if (_speed.abs() < 0.25) {
+    private function rest() {
+        _stepT = null;
+        if (_timer != null) {
+            (_timer as Timer.Timer).stop();
+            _timer = null;
+        }
+    }
+}
+
+// Rows drawn once and kept as pictures, so scrolling only slides pictures
+// instead of drawing all the text and shapes again for every frame.
+const ROWS_KEPT = 8;
+
+class RowCache {
+    private var _bmp = {};    // row key -> picture
+    private var _used = {};   // row key -> when it was last on screen
+    private var _n = 0;
+    private var _off = false; // no memory for pictures: rows are drawn directly
+
+    function clear() {
+        _bmp = {};
+        _used = {};
+    }
+
+    // Draws row `key` at x, y. owner.drawRow(dc, key, x, y) does the real drawing.
+    function draw(dc, key, x, y, w, h, owner) {
+        _n += 1;
+        var b = _bmp[key];
+        if (b == null && !_off) {
+            b = make(key, w, h, owner);
+        }
+        if (b == null) {
+            owner.drawRow(dc, key, x, y);
             return;
         }
+        _used[key] = _n;
+        dc.drawBitmap(x, y, b);
+    }
+
+    private function make(key, w, h, owner) {
+        if (!(Graphics has :createBufferedBitmap)) {
+            _off = true;
+            return null;
+        }
+        if (_bmp.size() >= ROWS_KEPT) {
+            dropOldest();
+        }
         try {
-            var t = new Timer.Timer();
-            t.start(method(:onGlide), 50, true);
-            _timer = t;
-            _lastT = System.getTimer();
+            var b = Graphics.createBufferedBitmap({:width => w, :height => h}).get();
+            if (b == null) {
+                _off = true;
+                return null;
+            }
+            var d = (b as Graphics.BufferedBitmap).getDc();
+            $.clear(d);
+            owner.drawRow(d, key, 0, 0);
+            _bmp[key] = b;
+            return b;
         } catch (e) {
-            // The watch allows only a few timers at once: jump there instead.
-            moveTo(_v.scroll + _speed * GLIDE_SEC);
+            _off = true;
+            clear();
+            return null;
         }
     }
 
-    function onGlide() as Void {
-        var now = System.getTimer();
-        var dt = (now - _lastT) / 1000.0;
-        _lastT = now;
-        if (dt > 0.2) { dt = 0.2; }
-        var inside = moveTo(_v.scroll + _speed * dt);
-        _speed = _speed * (1.0 - dt / GLIDE_SEC);
-        if (!inside || _speed.abs() < 0.08) {
-            stop();
+    private function dropOldest() {
+        var keys = _used.keys();
+        var old = null;
+        for (var i = 0; i < keys.size(); i++) {
+            if (old == null || _used[keys[i]] < _used[old]) {
+                old = keys[i];
+            }
+        }
+        if (old != null) {
+            _bmp.remove(old);
+            _used.remove(old);
         }
     }
 }
@@ -2146,7 +2288,7 @@ class CardMenuDelegate extends WatchUi.InputDelegate {
 }
 
 function itemHeight() {
-    return (System.getDeviceSettings().screenHeight * 0.23).toNumber();
+    return (scrH() * 0.23).toNumber();
 }
 
 function showMenu(view, handler, replace) {
@@ -2226,6 +2368,9 @@ const LIST_ROW = 0.2;    // row pitch
 
 class ExListView extends WatchUi.View {
     var scroll = 0.0;    // fraction of the screen height scrolled
+    var mover = null;    // weak reference to the DragScroll that moves this list
+    private var _rows = new RowCache();
+    private var _sig = null;  // what the kept rows show
 
     function initialize() {
         View.initialize();
@@ -2248,25 +2393,64 @@ class ExListView extends WatchUi.View {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var s = getApp().session;
+        var moving = stepList(mover);
         clear(dc);
         if (s.w == null) {
             return;
         }
-        var off = scroll * h;
+        if (_sig == null || !moving) {
+            // Something ticked, chosen or changed by the phone: draw the rows again.
+            var sig = signature();
+            if (!sig.equals(_sig)) {
+                _rows.clear();
+                _sig = sig;
+            }
+        }
+        var off = (scroll * h).toNumber();
         drawFit(dc, w / 2, h * 0.17 - off, s.w["name"], w * 0.6, [fTitle()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_CENTER);
         var exs = s.exercises();
         for (var i = 0; i < exs.size(); i++) {
-            var y = h * (LIST_TOP + i * LIST_ROW) - off;
+            var y = (h * (LIST_TOP + i * LIST_ROW)).toNumber() - off;
             if (y > h || y + h * LIST_ROW < 0) {
                 continue;
             }
-            drawExRow(dc, w * 0.12, y + 4, w * 0.75, h * LIST_ROW - 8, exs[i]["name"], exs[i]["sets"], i == s.ei, false);
+            _rows.draw(dc, i, (w * 0.12).toNumber() - 2, y + 2, (w * 0.75).toNumber() + 4, (h * LIST_ROW).toNumber() - 4, self);
         }
         var ay = h * (LIST_TOP + exs.size() * LIST_ROW + 0.06) - off;
         dc.setColor(SUBTLE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w / 2, ay, vf(h * 0.042, true), "ACTIONS", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         drawChevronUD(dc, w / 2, ay + h * 0.05, w * 0.03, false, SUBTLE);
         buttonLines(dc, LIME, RED);  // top = open the chosen exercise, bottom = End Workout menu
+    }
+
+    // For RowCache: row i, with 2 px round it for the border.
+    function drawRow(dc, i, x, y) {
+        var s = getApp().session;
+        var exs = s.exercises();
+        var h = scrH();
+        if (i < exs.size()) {
+            drawExRow(dc, x + 2, y + 2, (h * 0.75).toNumber(), (h * LIST_ROW).toNumber() - 8, exs[i]["name"], exs[i]["sets"], i == s.ei, false);
+        }
+    }
+
+    // Everything the rows show, in one string.
+    private function signature() {
+        var s = getApp().session;
+        var exs = s.exercises();
+        var out = "" + s.ei;
+        for (var i = 0; i < exs.size(); i++) {
+            out += "|" + exs[i]["name"];
+            var sets = exs[i]["sets"];
+            for (var j = 0; j < sets.size(); j++) {
+                out += sets[j]["done"] == true ? "1" : "0";
+            }
+        }
+        return out;
+    }
+
+    function onHide() {
+        stopList(mover);
+        _rows.clear();
     }
 
     // Row under a screen point: exercise index, :actions, or null.
