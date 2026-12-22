@@ -962,12 +962,12 @@ function drawCardNew(dc, x0, y0, x1, y1, value, label, selected, done, sub) {
     dc.setColor(selected ? Graphics.COLOR_WHITE : 0xCFCFCF, Graphics.COLOR_TRANSPARENT);
     dc.drawText(cx, y0 + bh * 0.43, nf, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     dc.setColor(selected ? LIME : C.GRAY, Graphics.COLOR_TRANSPARENT);
-    var ly = sub == null ? 0.735 : 0.7;
+    var ly = sub == null ? 0.735 : 0.675;
     dc.drawText(cx, y0 + bh * ly, vf(h * 0.045, true), label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     if (sub != null) {
-        // Very small extra line, e.g. the weight in lb
-        dc.setColor(0x8E8E93, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y0 + bh * 0.8, vf(h * 0.028, false), sub, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // The weight in lb: easy to read, between the label and the lower arrow
+        dc.setColor(0xCFCFCF, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y0 + bh * 0.8, fitVf(dc, sub, bw * 0.86, h * 0.062, true), sub, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
