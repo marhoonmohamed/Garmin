@@ -530,7 +530,7 @@ class GymTitle {
     }
 
     function drawAt(dc, y0, w, h) {
-        drawGymPillIn(dc, w / 2, y0 + h * 0.62, _gym, vf(scrH() * 0.058, true), w * 0.6, h * 0.55);
+        drawGymPillIn(dc, w / 2, y0 + h * 0.62, _gym, vf(scrH() * 0.07, true), w * 0.6, h * 0.55);
     }
 }
 
@@ -1721,11 +1721,11 @@ class ExItem extends CardItem {
         var tx = x0 + rad * 0.8;
         var maxW = x0 + cw - tx - rad * 0.6;
         if (_sub == null) {
-            drawFit(dc, tx, cy, _name, maxW, [vf(scrH() * 0.072, true), vf(scrH() * 0.06, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+            drawFit(dc, tx, cy, _name, maxW, [vf(scrH() * 0.088, true), vf(scrH() * 0.072, true), vf(scrH() * 0.06, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
             return;
         }
-        drawFit(dc, tx, cy - h * 0.15, _name, maxW, [vf(scrH() * 0.072, true), vf(scrH() * 0.06, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
-        drawFit(dc, tx, cy + h * 0.19, _sub, maxW, [vf(scrH() * 0.05, false), vf(scrH() * 0.042, false)], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy - h * 0.16, _name, maxW, [vf(scrH() * 0.088, true), vf(scrH() * 0.072, true), vf(scrH() * 0.06, true), fName()], Graphics.COLOR_WHITE, Graphics.TEXT_JUSTIFY_LEFT);
+        drawFit(dc, tx, cy + h * 0.22, _sub, maxW, [vf(scrH() * 0.062, false), vf(scrH() * 0.05, false), vf(scrH() * 0.042, false)], SUBTLE, Graphics.TEXT_JUSTIFY_LEFT);
     }
 }
 
