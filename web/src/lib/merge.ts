@@ -1,5 +1,15 @@
 import type { Workout } from './types';
 
+/** One id per workout, used by both devices, so finishing it on both never saves it twice. */
+export const savedId = (w: Workout) => `auto-${w.startedAt}`;
+
+/** What to do with a change to the live workout, given what's stored now. */
+export function liveChange(w: Workout, stored: Workout | null, wasStored: boolean): 'write' | 'merge' | 'ended' | 'replaced' {
+  if (!stored) return wasStored ? 'ended' : 'write';
+  if (stored.startedAt === w.startedAt) return 'merge';
+  return stored.startedAt > w.startedAt ? 'replaced' : 'write';
+}
+
 /**
  * Joins two copies of the same live workout (phone and watch) instead of letting
  * one replace the other: exercises and sets are matched by id, anything added on

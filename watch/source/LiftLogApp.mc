@@ -150,6 +150,10 @@ class LiftLogApp extends Application.AppBase {
         if (Api.isPaired() && screen == :home && _ticks % 30 == 0) {
             session.fetchPayload(null);
         }
+        // A finished workout is sent again every 5 seconds until it gets through.
+        if (Api.isPaired() && _ticks % 5 == 0 && session.outboxCount() > 0) {
+            session.flushOutbox();
+        }
         if (Api.isPaired() && _ticks % 15 == 0) {
             session.retry();
             if (session.w != null || screen == :home) {

@@ -3200,7 +3200,7 @@ class DoneView extends WatchUi.View {
             fmtTime(_sum["time"]) + "  ·  " + _sum["sets"] + " sets  ·  " + _sum["volume"] + " kg");
         var waiting = getApp().session.outboxCount();
         text(dc, w / 2, h * 0.58, fSub(), SUBTLE,
-            waiting > 0 ? "Sending to phone..." : "Saved to phone and Garmin");
+            waiting > 0 ? "Sending, keep Lift open" : "Saved to phone and Garmin");
         bottomButton(dc, "Done", LIME);
     }
 }

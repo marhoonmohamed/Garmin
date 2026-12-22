@@ -5,13 +5,13 @@ import { computeRecords, num, prLabel, shortDuration, weekStreak } from '../lib/
 import { pairCount, plain } from '../lib/sides';
 import type { Routine, Workout } from '../lib/types';
 import { useData } from './dataContext';
-import { IconBack, IconCalendar, IconList, IconTrash, Trophy } from './icons';
+import { IconBack, IconList, IconTrash, Trophy } from './icons';
 import { Sheet, ask as askSheet } from './ask';
+import { TimeRows } from './shared';
 
-const toLocalInput = (t: number) => {
-  const d = new Date(t);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-};
+const QUIET = 30 * 60e3;
+/** When a workout being saved now ended: now, or at its last ticked set if that was over 30 minutes ago. */
+const endOf = (w: Workout) => (w.lastSetAt && Date.now() - w.lastSetAt > QUIET ? w.lastSetAt : Date.now());
 
 /** "Save Workout" page shown after Finish. */
 export function SaveWorkout({
@@ -28,11 +28,11 @@ export function SaveWorkout({
   const { routines } = useData();
   const [name, setName] = useState(w.name);
   const [notes, setNotes] = useState(w.notes);
-  const [start, setStart] = useState(w.startedAt);
+  const [time, setTime] = useState(() => ({ start: w.startedAt, end: endOf(w) }));
   const [ask, setAsk] = useState<string | null>(null);
-  const duration = Date.now() - w.startedAt;
+  const duration = time.end - time.start;
   const routine = routines?.find((r) => r.id === w.routineId);
-  const save = (upd: boolean) => onSave({ ...w, name: name.trim(), notes, startedAt: start, endedAt: start + duration }, upd);
+  const save = (upd: boolean) => onSave({ ...w, name: name.trim(), notes, startedAt: time.start, endedAt: time.end }, upd);
   return (
     <div className="sheet">
       <div className="sheet-head">
@@ -76,11 +76,7 @@ export function SaveWorkout({
             <b>{doneSets(w)}</b>
           </div>
         </div>
-        <label className="save-row">
-          <IconCalendar />
-          <span className="grow">Date</span>
-          <input type="datetime-local" value={toLocalInput(start)} max={toLocalInput(Date.now())} onChange={(e) => e.target.value && setStart(new Date(e.target.value).getTime())} />
-        </label>
+        <TimeRows start={time.start} end={time.end} onChange={(start, end) => setTime({ start, end })} />
         <button className="discard-link" onClick={() => askSheet({ title: 'Discard workout?', message: 'Nothing from this workout will be saved.', ok: 'Discard Workout', danger: true }).then((y) => y && onDiscard())}>
           <IconTrash size={18} /> Discard Workout
         </button>

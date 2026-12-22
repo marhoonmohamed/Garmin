@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { uid4 } from '../lib/data';
 import type { SetKind, WSet } from '../lib/types';
 import { ActionSheet } from './ui';
-import { IconCheck } from './icons';
+import { IconCalendar, IconCheck, IconClock } from './icons';
 import { gymName, type Gym } from '../lib/gyms';
 
 export const KIND_LABEL: Record<SetKind, string> = { warmup: 'W', normal: '', drop: 'D', failure: 'F' };
@@ -23,15 +23,53 @@ export const DEFAULT_REST = 120;
 export const restLabel = (s: number) =>
   s === 0 ? 'Default (2min)' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}min${s % 60 ? ` ${s % 60}s` : ''}`;
 
+const localInput = (t: number) => {
+  const d = new Date(t);
+  return new Date(t - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+};
+
+/** Start and duration of a workout, both editable. Changing the start keeps the duration. */
+export function TimeRows({ start, end, onChange }: { start: number; end: number; onChange: (start: number, end: number) => void }) {
+  const mins = Math.max(0, Math.round((end - start) / 6e4));
+  const setMins = (h: number, m: number) => onChange(start, start + Math.max(0, h * 60 + m) * 6e4);
+  return (
+    <>
+      <label className="save-row">
+        <IconCalendar />
+        <span className="grow">Start</span>
+        <input
+          type="datetime-local"
+          value={localInput(start)}
+          max={localInput(Date.now())}
+          onChange={(e) => {
+            const t = e.target.value ? new Date(e.target.value).getTime() : NaN;
+            if (!Number.isNaN(t)) onChange(t, t + (end - start));
+          }}
+        />
+      </label>
+      <div className="save-row">
+        <IconClock />
+        <span className="grow">Duration</span>
+        <span className="dur">
+          <NumInput label="Hours" value={Math.floor(mins / 60)} onChange={(h) => setMins(Math.floor(h ?? 0), mins % 60)} /> h
+          <NumInput label="Minutes" value={mins % 60} onChange={(m) => setMins(Math.floor(mins / 60), Math.min(59, Math.floor(m ?? 0)))} /> min
+        </span>
+      </div>
+    </>
+  );
+}
+
 export function NumInput({
   value,
   placeholder,
   decimal,
+  label,
   onChange,
 }: {
   value: number | null;
   placeholder?: number | string | null;
   decimal?: boolean;
+  label?: string;
   onChange: (v: number | null) => void;
 }) {
   const [text, setText] = useState(value == null ? '' : String(value));
@@ -42,6 +80,7 @@ export function NumInput({
   return (
     <input
       className="num"
+      aria-label={label}
       inputMode={decimal ? 'decimal' : 'numeric'}
       placeholder={placeholder == null ? '' : String(placeholder)}
       value={text}

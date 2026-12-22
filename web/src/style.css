@@ -407,8 +407,10 @@ button.wide { border-radius: 8px; font-size: 17px; font-weight: 500; }
 .clear-btn { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: #3a3a3c; color: #fff; font-size: 14px; flex: none; }
 .save-notes { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 4px 0 14px; font-size: 18px; min-height: 50px; }
 .save-stats { padding: 6px 0 14px; border-bottom: 1px solid var(--line); gap: 0; justify-content: space-between; padding-right: 60px; }
-.save-row { flex-direction: row; align-items: center; gap: 14px; color: var(--text); font-size: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.save-row { display: flex; flex-direction: row; align-items: center; gap: 14px; color: var(--text); font-size: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
 .save-row input[type='datetime-local'] { width: auto; background: transparent; color: var(--muted); text-align: right; padding: 0; border: 0; font-size: 16px; }
+.save-row .dur { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 16px; }
+.save-row .dur .num { width: 52px; }
 .switch { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
 .discard-link { background: none; color: var(--danger); font-size: 18px; padding: 18px 0; }
 

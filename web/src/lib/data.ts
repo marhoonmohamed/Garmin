@@ -28,7 +28,7 @@ import type { Best } from './stats';
 import { applySides, pairCount, plain } from './sides';
 import { DEFAULT_GYM, gymOf, historyAt, isGym, recKey, routineGyms, startGym, type Gym, type IsShared } from './gyms';
 import { suggestNext } from './suggest';
-import { mergeActive, withRemoved } from './merge';
+import { liveChange, mergeActive, savedId, withRemoved } from './merge';
 
 export const uid4 = () => Math.random().toString(36).slice(2, 10);
 
@@ -115,22 +115,37 @@ export const saveActive = (uid: string, w: Workout | null) =>
 
 /**
  * Writes the live workout without losing what the watch changed meanwhile: reads
- * the stored copy and merges it in (same workout only). Offline, it just writes.
+ * the stored copy and merges it in (same workout only). A workout that was ended
+ * on the watch, or replaced by a newer one, is not brought back: then this returns
+ * what is live now (null = nothing). Offline, it just writes.
  */
-async function saveActiveMerged(uid: string, w: Workout) {
+async function saveActiveMerged(uid: string, w: Workout, wasStored: boolean): Promise<Workout | null | undefined> {
   try {
-    await runTransaction(db, async (tx) => {
+    return await runTransaction(db, async (tx) => {
       const snap = await tx.get(activeDoc(uid));
       const cur = snap.exists() ? (snap.data() as Workout) : null;
-      tx.set(activeDoc(uid), clean(cur && cur.startedAt === w.startedAt ? mergeActive(w, cur) : w));
+      const what = liveChange(w, cur, wasStored);
+      if (what === 'ended' || what === 'replaced') return cur;
+      tx.set(activeDoc(uid), clean(what === 'merge' ? mergeActive(w, cur!) : w));
+      return undefined;
     });
   } catch {
     await saveActive(uid, w);
+    return undefined;
   }
 }
 
-/** Saves a finished workout. Writes go to the local cache at once and sync later, so this never waits on the network. */
-export function finishWorkout(uid: string, w: Workout, id?: string) {
+/**
+ * Saves a finished workout. Writes go to the local cache at once and sync later, so this never waits on the network.
+ * `live` is the workout as it was running (its start gives the id). If the watch already saved it, the two copies are joined.
+ */
+export function finishWorkout(uid: string, w: Workout, live: Workout, history: Workout[] | null) {
+  const id = savedId(live);
+  const saved = history?.find((h) => h.id === id);
+  if (saved) {
+    const { id: _, ...both } = { ...saved, ...w, exercises: mergeActive(w, saved).exercises };
+    w = both;
+  }
   const done: Workout = {
     ...w,
     endedAt: w.endedAt ?? Date.now(),
@@ -138,8 +153,7 @@ export function finishWorkout(uid: string, w: Workout, id?: string) {
       .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }))
       .filter((e) => e.sets.length > 0),
   };
-  // A fixed id (used by auto-save) means the phone and watch write the same document, never two.
-  (id ? setDoc(doc(db, 'users', uid, 'workouts', id), clean(done)) : addDoc(userCol(uid, 'workouts'), clean(done))).catch(console.error);
+  setDoc(doc(db, 'users', uid, 'workouts', id), clean(done)).catch(console.error);
   saveActive(uid, null).catch(console.error);
   return done;
 }
@@ -212,7 +226,7 @@ export const editableWorkout = (w: Workout): Routine => ({
 });
 
 /** Saves edits to a finished workout (all sets count as done). Keeps set ids, sides and RPE where the set is still there. */
-export function saveEditedWorkout(uid: string, w: Workout, r: Routine) {
+export function saveEditedWorkout(uid: string, w: Workout, r: Routine, startedAt = w.startedAt, endedAt = w.endedAt) {
   const exercises = r.exercises
     .map((e) => {
       const old = w.exercises.find((x) => x.id === e.id && x.exerciseId === e.exerciseId);
@@ -230,11 +244,11 @@ export function saveEditedWorkout(uid: string, w: Workout, r: Routine) {
       };
     })
     .filter((e) => e.sets.length > 0);
-  return setDoc(doc(db, 'users', uid, 'workouts', w.id!), clean({ ...w, name: r.name.trim() || w.name, exercises }));
+  return setDoc(doc(db, 'users', uid, 'workouts', w.id!), clean({ ...w, name: r.name.trim() || w.name, startedAt, endedAt, exercises }));
 }
 
 /** Adds a workout done earlier (filled in by hand from a routine). Sets with no kg and no reps are left out. */
-export function savePastWorkout(uid: string, r: Routine, when: number, gym: string, routineId?: string) {
+export function savePastWorkout(uid: string, r: Routine, when: number, gym: string, routineId?: string, ended = when + 60 * 60e3) {
   const exercises = r.exercises
     .map((e) => ({
       id: e.id,
@@ -247,7 +261,7 @@ export function savePastWorkout(uid: string, r: Routine, when: number, gym: stri
         .map((s) => ({ id: uid4(), kind: s.kind, kg: s.kg, reps: s.reps, rpe: null, done: true })),
     }))
     .filter((e) => e.sets.length > 0);
-  const w: Workout = { name: r.name.trim() || 'Workout', startedAt: when, endedAt: when + 60 * 60e3, notes: '', source: 'web', gym, routineId, exercises };
+  const w: Workout = { name: r.name.trim() || 'Workout', startedAt: when, endedAt: ended, notes: '', source: 'web', gym, routineId, exercises };
   return addDoc(userCol(uid, 'workouts'), clean(w));
 }
 
@@ -336,9 +350,11 @@ export function useActive(uid: string) {
   const [w, setW] = useState<Workout | null | undefined>(undefined);
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef(false);
+  const stored = useRef<number | null>(null); // start of the workout last seen on the server
   useEffect(
     () =>
       onSnapshot(activeDoc(uid), (snap) => {
+        if (snap.exists() && !snap.metadata.hasPendingWrites) stored.current = (snap.data() as Workout).startedAt;
         if (pending.current || snap.metadata.hasPendingWrites) return;
         setW(snap.exists() ? (snap.data() as Workout) : null);
       }),
@@ -349,14 +365,20 @@ export function useActive(uid: string) {
     setW(next);
     pending.current = true;
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(async () => {
+    const mine = window.setTimeout(async () => {
       try {
-        if (next) await saveActiveMerged(uid, next);
-        else await saveActive(uid, null);
+        if (next) {
+          const live = await saveActiveMerged(uid, next, stored.current === next.startedAt);
+          // Ended or replaced from the watch meanwhile: show what's live now.
+          if (live !== undefined && timer.current === mine) setW(live);
+        } else await saveActive(uid, null);
+      } catch (e) {
+        console.error(e);
       } finally {
-        pending.current = false;
+        if (timer.current === mine) pending.current = false;
       }
     }, 400);
+    timer.current = mine;
   };
   return { w, update };
 }
