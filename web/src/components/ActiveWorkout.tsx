@@ -4,7 +4,7 @@ import { liveRecords, num, setOnly } from '../lib/stats';
 import { suggestNext, suggestText } from '../lib/suggest';
 import { plain, prevMatches, sideLabel, withSides } from '../lib/sides';
 import { GYMS, gymName, gymOf, historyAt, type Gym } from '../lib/gyms';
-import { celebrate, haptic } from '../lib/feedback';
+import { celebrate } from '../lib/feedback';
 import type { Exercise, WExercise, WSet, Workout } from '../lib/types';
 import { useData } from './dataContext';
 import { ExercisePicker } from './ExercisePicker';
@@ -16,6 +16,7 @@ import { DEFAULT_REST, GymTag, SideTag, KIND_LABEL, NumInput, SetKindSheet, type
 import { ExThumb, MoreMenu } from './ui';
 import { ReorderSheet } from './Reorder';
 import { SwipeRow } from './SwipeRow';
+import { TapHaptic } from './TapHaptic';
 import { ask } from './ask';
 
 const RPE_KEY = 'liftlog.rpe';
@@ -293,8 +294,9 @@ export function ActiveWorkout({
                     )}
                     <button
                       className={`tick ${s.done ? 'on' : ''}`}
-                      onClick={() => {
+                      onClick={(e) => {
                         const done = !s.done;
+                        if (!done) e.preventDefault(); // un-ticking: no vibration
                         const patch: Partial<WSet> = { done, prs: undefined };
                         if (done && s.kg == null && p) patch.kg = p.kg;
                         if (done && s.reps == null && p) patch.reps = p.reps;
@@ -307,7 +309,7 @@ export function ActiveWorkout({
                             patch.prs = prs;
                             setToast({ exerciseId: ex.exerciseId, name: ex.name, text });
                             celebrate();
-                          } else haptic();
+                          } else navigator.vibrate?.(30);
                         }
                         // Ticking also marks "still here" for the inactivity check.
                         const now = Date.now();
@@ -327,6 +329,7 @@ export function ActiveWorkout({
                       }}
                     >
                       <IconCheck size={20} />
+                      <TapHaptic />
                     </button>
                   </div>
                 </SwipeRow>

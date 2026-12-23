@@ -1,5 +1,6 @@
 // Haptic and sound feedback. Web pages on iPhone can't call vibrate(), but tapping
-// the label of a hidden iOS "switch" checkbox gives a real haptic tick (iOS 18+).
+// the label of a hidden iOS "switch" checkbox gives a real haptic tick (iOS 18 to 26.4).
+// From iOS 26.5 only a real finger tap on the label works: use <TapHaptic /> for buttons.
 let label: HTMLLabelElement | null = null;
 
 function ensureSwitch() {

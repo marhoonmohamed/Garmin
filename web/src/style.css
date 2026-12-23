@@ -601,3 +601,8 @@ body:has(.sheet.reorder) { -webkit-user-select: none; user-select: none; -webkit
 }
 /* Carries the red on if the row is pulled a little too far. */
 .swipe-delete::after { content: ''; position: absolute; left: 100%; top: 0; bottom: 0; width: 40px; background: inherit; }
+
+/* Invisible label over a button: a real tap on it makes the iPhone vibrate (TapHaptic.tsx). */
+.tick { position: relative; }
+.tap-haptic { position: absolute; inset: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tap-haptic input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; visibility: hidden; }
