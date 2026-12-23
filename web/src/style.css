@@ -606,3 +606,32 @@ body:has(.sheet.reorder) { -webkit-user-select: none; user-select: none; -webkit
 .tick { position: relative; }
 .tap-haptic { position: absolute; inset: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .tap-haptic input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; visibility: hidden; }
+/* Live workout: compact, so more sets fit on the screen */
+.logger { gap: 6px; }
+.logger-head { padding-bottom: 6px; }
+.logger-head .round-btn { width: 36px; height: 36px; }
+.logger .finish-btn { padding: 6px 16px; font-size: 16px; }
+.logger-stats { align-items: center; flex-wrap: nowrap; gap: 8px; white-space: nowrap; padding: 4px 14px 6px; }
+.logger-stats span { font-size: 12px; }
+.logger-stats b { font-size: 16px; line-height: 1.25; }
+.logger-stats .gym-chip { align-self: center; }
+.logger-stats .gym-tag, .logger-stats .gym-tag span { font-size: 14px; }
+.logger-stats .gym-tag { color: var(--sitra); }
+.logger-stats .gym-tag.salmaniya { color: var(--salmaniya); }
+.logger .chip { padding: 5px 10px; font-size: 14px; gap: 6px; }
+.logger .ex-block { gap: 4px; margin-top: 8px; }
+.logger .ex-head { gap: 10px; }
+.logger .ex-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.logger .ex-title .ex-name { font-size: 16px; line-height: 1.2; }
+.logger .ex-head .ex-thumb { width: 44px; height: 44px; }
+.logger .ex-head .icon-btn { padding: 10px 0 10px 6px; }
+.logger .kind { gap: 2px; }
+.logger .kind .side-tag { margin-left: 0; }
+.logger .log-grid { padding: 2px 14px; }
+.logger .log-grid.head { font-size: 12px; padding: 0 14px; }
+.logger .log-grid input, .logger .log-grid select, .logger .kind, .logger .tick { height: 36px; }
+.logger .swipe + .swipe { margin-top: -4px; }
+.logger .swipe:has(.log-grid.done) + .swipe .log-grid.done { padding-top: 2px; }
+.logger .ex-block .ghost-btn { padding: 6px 14px; font-size: 16px; }
+.logger .tip { margin-top: 0; padding: 6px 12px; font-size: 14px; }
+.logger .rest-bar { padding: 6px 8px; }
