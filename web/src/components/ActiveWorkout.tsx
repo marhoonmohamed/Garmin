@@ -149,17 +149,17 @@ export function ActiveWorkout({
           <span>Sets</span>
           <b>{doneSets(w)}</b>
         </div>
+        <label className="chip gym-chip">
+          <GymTag gym={gymOf(w)} />
+          <select value={gymOf(w)} onChange={(e) => update({ ...w, gym: e.target.value as Gym })}>
+            {GYMS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <label className="chip gym-chip">
-        <GymTag gym={gymOf(w)} />
-        <select value={gymOf(w)} onChange={(e) => update({ ...w, gym: e.target.value as Gym })}>
-          {GYMS.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
       {w.source === 'watch' && <p className="watch-note">Started on your watch. Changes here sync both ways.</p>}
 
       {w.exercises.map((ex, i) => {
@@ -169,13 +169,33 @@ export function ActiveWorkout({
         const hist = historyAt(history, gymOf(w), shared);
         const prev = prevMatches(ex.sets, previousSets(hist, ex.exerciseId));
         const tip = suggestNext(hist, ex.exerciseId, lib?.equipment);
+        const openExercise = () => lib && nav.push({ kind: 'exercise', exercise: lib });
         let n = 0;
         return (
           <section key={ex.id} className="ex-block">
             <div className="ex-head">
-              <div className="ex-name" onClick={() => lib && nav.push({ kind: 'exercise', exercise: lib })}>
+              <div className="ex-name" onClick={openExercise}>
                 <ExThumb id={ex.exerciseId} muscle={muscleOf.get(ex.exerciseId)} />
-                <span>{ex.name}</span>
+              </div>
+              <div className="ex-title">
+                <div className="ex-name" onClick={openExercise}>
+                  {ex.name}
+                </div>
+                <div className="chips">
+                  <label className="chip">
+                    <IconClock size={16} /> Rest: {ex.restSeconds ? restLabel(ex.restSeconds) : '2min'}
+                    <select value={ex.restSeconds} onChange={(e) => setEx(ex.id, (x) => ({ ...x, restSeconds: Number(e.target.value) }))}>
+                      {REST_CHOICES.map((r) => (
+                        <option key={r} value={r}>
+                          {restLabel(r)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="chip" onClick={() => setNotesOpen({ ...notesOpen, [ex.id]: !notesOpen[ex.id] })}>
+                    <IconNote size={16} /> Note
+                  </button>
+                </div>
               </div>
               <MoreMenu
                 title={ex.name}
@@ -199,21 +219,6 @@ export function ActiveWorkout({
                   { label: 'Remove Exercise', icon: <IconTrash />, danger: true, onClick: () => setEx(ex.id, () => null) },
                 ]}
               />
-            </div>
-            <div className="chips">
-              <label className="chip">
-                <IconClock size={16} /> Rest: {ex.restSeconds ? restLabel(ex.restSeconds) : '2min'}
-                <select value={ex.restSeconds} onChange={(e) => setEx(ex.id, (x) => ({ ...x, restSeconds: Number(e.target.value) }))}>
-                  {REST_CHOICES.map((r) => (
-                    <option key={r} value={r}>
-                      {restLabel(r)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className="chip" onClick={() => setNotesOpen({ ...notesOpen, [ex.id]: !notesOpen[ex.id] })}>
-                <IconNote size={16} /> Note
-              </button>
             </div>
             {tip && ex.sets.some((s) => !s.done) && (
               <button
