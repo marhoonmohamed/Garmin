@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { e1rm, fmtKg, shortDate } from '../lib/data';
-import { exImage, howTo } from '../lib/howto';
+import { exPicture, howTo } from '../lib/howto';
+import { ExercisePicture } from './ExercisePicture';
 import { MuscleMap } from './MuscleMap';
 import { fullDate, num } from '../lib/stats';
 import type { Exercise, WSet } from '../lib/types';
@@ -24,23 +25,6 @@ const METRICS: [Metric, string, string][] = [
 type Tab = 'summary' | 'history' | 'howto';
 
 const working = (sets: WSet[]) => sets.filter((s) => s.kind !== 'warmup' && (s.reps ?? 0) > 0);
-
-/** Start and end pictures, swapped every second like a short animation. */
-export function ExercisePicture({ id }: { id: string }) {
-  const [f, setF] = useState<0 | 1>(0);
-  useEffect(() => {
-    const t = window.setInterval(() => setF((x) => (x ? 0 : 1)), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const a = exImage(id, 0);
-  if (!a) return null;
-  return (
-    <div className="ex-picture">
-      <img src={a} alt="" style={{ opacity: f ? 0 : 1 }} />
-      <img src={exImage(id, 1)!} alt="" style={{ opacity: f ? 1 : 0 }} />
-    </div>
-  );
-}
 
 export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
   const { history, records, uid, sides, isShared, lastGym } = useData();
@@ -242,11 +226,16 @@ export function ExerciseDetail({ exercise }: { exercise: Exercise }) {
                 ))}
               </ol>
               <p className="muted small">
-                Works: {[...info.primary, ...info.secondary].join(', ')}. Drawings: Everkinetic (CC BY-SA 4.0). Steps: Free Exercise DB (public domain).
+                Works: {[...info.primary, ...info.secondary].join(', ')}. Steps: Free Exercise DB (public domain).
               </p>
             </>
           ) : (
             <p className="muted">No instructions for this exercise yet.</p>
+          )}
+          {exPicture(exercise.id) && (
+            <p className="muted small">
+              3D pictures: TalktoFit 3D Exercises, gym machines by gym3d (both <a href="/ex3d/LICENSE.txt">MIT</a>).
+            </p>
           )}
         </>
       )}

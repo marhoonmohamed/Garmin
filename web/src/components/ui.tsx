@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { exImage } from '../lib/howto';
+import { exThumb } from '../lib/howto';
 import { IconBack, IconMore } from './icons';
 import { useNav } from './nav';
 import { Sheet } from './ask';
@@ -69,7 +69,7 @@ export function MoreMenu({ title, items, vertical }: { title?: string; items: Sh
 
 /** Round exercise picture; falls back to the muscle's first letters. */
 export function ExThumb({ id, muscle, size }: { id: string; muscle?: string; size?: number }) {
-  const src = exImage(id);
+  const src = exThumb(id);
   const style = size ? { width: size, height: size } : undefined;
   return src ? (
     <img className="ex-thumb" src={src} alt="" loading="lazy" style={style} />

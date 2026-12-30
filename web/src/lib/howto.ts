@@ -1,8 +1,9 @@
 // Steps from Free Exercise DB (public domain): https://github.com/yuhonas/free-exercise-db
-// Drawings from Everkinetic (CC BY-SA 4.0): https://github.com/everkinetic/data
-// Each exercise has a start and end drawing in /public/ex/<id>-0.png and -1.png.
+// Pictures from TalktoFit 3D Exercises (MIT): https://github.com/cihataykas/talktofit-3d-exercises
+// pictures.json maps our exercise ids to theirs. /public/ex3d holds, for each of those, a round
+// thumbnail, a still picture (first frame) and the files of the moving 3D figure.
 import data from './howto.json';
-import drawings from './drawings.json';
+import pictures from './pictures.json';
 
 interface HowTo {
   steps: string[];
@@ -12,8 +13,16 @@ interface HowTo {
 const HOWTO = data as Record<string, HowTo>;
 
 export const howTo = (exerciseId: string): HowTo | undefined => HOWTO[exerciseId];
-const DRAWINGS = drawings as Record<string, string>;
-export const exImage = (exerciseId: string, frame: 0 | 1 = 0) => {
-  const d = DRAWINGS[exerciseId];
-  return d ? `/ex/${d}-${frame}.png` : null;
+
+export const EX3D = '/ex3d';
+const PICTURES = pictures.exercises as Record<string, string>;
+const MUSCLES = pictures.muscles as Record<string, number[]>;
+export const exThumb = (exerciseId: string) => {
+  const id = PICTURES[exerciseId];
+  return id ? `${EX3D}/thumb/${id}.webp` : null;
+};
+/** The still picture, the 3D clip, and how hard each of its muscles works (0 to 1). */
+export const exPicture = (exerciseId: string) => {
+  const id = PICTURES[exerciseId];
+  return id ? { clip: id, still: `${EX3D}/poster/${id}.webp`, muscles: MUSCLES[id] ?? [] } : null;
 };

@@ -20,9 +20,6 @@ import {
 import { db } from './firebase';
 import { BUILT_IN } from './exercises';
 import { alternativesFor } from './alternatives';
-import drawings from './drawings.json';
-
-const DRAWINGS = drawings as Record<string, string>;
 import type { Exercise, Measurement, Routine, WSet, Workout } from './types';
 import type { Best } from './stats';
 import { applySides, pairCount, plain } from './sides';
@@ -458,7 +455,8 @@ export function syncWatchPayload(
   // "|previous|best" at Salmaniya (the first pair is Sitra).
   const groups: Record<string, string> = {};
   for (const x of exercises) {
-    const fields = [x.id, x.name.replace(/[|;]/g, ' '), DRAWINGS[x.id] ?? ''];
+    // The empty field was the drawing; the watch no longer shows pictures but still counts the fields.
+    const fields = [x.id, x.name.replace(/[|;]/g, ' '), ''];
     const add = (gym: Gym) => {
       const b = best(x.id, gym);
       fields.push(prevText(x.id, gym), b ? b.join('/') : '');
